@@ -32,4 +32,5 @@ be looked at in a browser (face.js stands in for the app when `Deck90Android` is
 `version.txt` holds the version. Every push to main runs the tests and builds the APK; when the version has no
 release yet, the APK is signed with the app's key (the secrets DECK90_KEYSTORE_B64, DECK90_KEYSTORE_PASSWORD,
 DECK90_KEY_ALIAS, DECK90_KEY_PASSWORD) and published, where Obtainium finds it. Without the key nothing is
-published: a release signed with another key couldn't update the installed app. Push only when Damián says so.
+published: a release signed with another key couldn't update the installed app. Damián lets Claude push and publish
+on its own (said 2026-11-28): commit, push, and watch the run until the release is out.
