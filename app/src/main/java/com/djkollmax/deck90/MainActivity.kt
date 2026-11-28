@@ -815,12 +815,13 @@ class MainActivity : AppCompatActivity() {
         Thread {
             runCatching {
                 val c = java.net.URL("https://api.open-meteo.com/v1/forecast?latitude=$la&longitude=$lo" +
-                    "&current=temperature_2m&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1").openConnection() as java.net.HttpURLConnection
+                    "&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1").openConnection() as java.net.HttpURLConnection
                 c.connectTimeout = 10000; c.readTimeout = 10000
                 c.setRequestProperty("User-Agent", "Deck90-Android/" + BuildConfigInfo.version)
                 val o = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
                 val d = o.getJSONObject("daily")
-                wx = JSONObject().put("t", o.getJSONObject("current").getDouble("temperature_2m"))
+                val now = o.getJSONObject("current")
+                wx = JSONObject().put("t", now.getDouble("temperature_2m")).put("code", now.optInt("weather_code", -1))   // 0.1.35: the sky
                     .put("max", d.getJSONArray("temperature_2m_max").getDouble(0)).put("min", d.getJSONArray("temperature_2m_min").getDouble(0))
                     .put("place", placeName(la, lo))
                 main.post { refresh() }

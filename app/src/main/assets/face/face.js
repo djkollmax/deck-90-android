@@ -32,7 +32,7 @@ const DDIN = { img: 'img/front-ddin.jpg', w: 1683, h: 935, display: [466, 297, 9
 const el = id => document.getElementById(id);
 const app = window.Deck90Android || {                              // a browser: a stand-in, for a look at the face
   state: () => JSON.stringify({ band: 'FM1', slot: 3, freq: '95.1', station: 'Metro', song: 'Un tema de prueba', playing: true, power: true, quality: 'AAC 128', path: 'FLAC · c2.android.flac.decoder · SOFTWARE → PCM 16/44.1 → BLUETOOTH EDIFIER S1000MK II',
-    memories: ['Aspen', '80s80s', 'Metro', 'Rock & Pop', 'La 100', 'Vorterix', '', '', '', '', '', ''], wx: { t: 24.3, max: 28, min: 17, place: 'Buenos Aires' } }),
+    memories: ['Aspen', '80s80s', 'Metro', 'Rock & Pop', 'La 100', 'Vorterix', '', '', '', '', '', ''], wx: { t: 24.3, max: 28, min: 17, code: 1, place: 'Buenos Aires' } }),
   search: (q, cc) => setTimeout(() => faceFound([{ name: 'Radio de prueba ' + (q || cc), url: 'http://x', codec: 'FLAC', bitrate: 0, cc: cc || 'AR', place: 'Buenos Aires' },
     { name: 'Otra radio', url: 'http://y', codec: 'MP3', bitrate: 128, cc: 'UY', place: '' }]), 300),
   tune: j => toast('sintonizo ' + JSON.parse(j).name),
@@ -329,9 +329,21 @@ function dispText(s) {
   if (d === 'time') return 'LIVE';
   return '';
 }
+// 0.1.35: the sky in words, as the PC's clock says it (src/ui/header/clock.js), and the day's highest and lowest as
+// MAX and MIN: the display's letters have no arrows (↑ ↓ came out as ?), and a display writes them without accents
+const WX_TEXT = { 0: 'DESPEJADO', 1: 'CASI DESPEJADO', 2: 'ALGO NUBLADO', 3: 'NUBLADO', 45: 'NIEBLA', 48: 'NIEBLA',
+  51: 'LLOVIZNA', 53: 'LLOVIZNA', 55: 'LLOVIZNA', 56: 'LLOVIZNA HELADA', 57: 'LLOVIZNA HELADA',
+  61: 'LLUVIA DÉBIL', 63: 'LLUVIA', 65: 'LLUVIA FUERTE', 66: 'LLUVIA HELADA', 67: 'LLUVIA HELADA',
+  71: 'NIEVE', 73: 'NIEVE', 75: 'NIEVE FUERTE', 77: 'NIEVE', 80: 'CHAPARRONES', 81: 'CHAPARRONES', 82: 'CHAPARRONES FUERTES',
+  85: 'NEVADAS', 86: 'NEVADAS', 95: 'TORMENTA', 96: 'TORMENTA CON GRANIZO', 99: 'TORMENTA CON GRANIZO' };
+const wxSky = s => s.wx && typeof s.wx.code === 'number' ? WX_TEXT[s.wx.code] || '' : '';
+const wxRange = (s, sep) => s.wx && typeof s.wx.max === 'number' && typeof s.wx.min === 'number'
+  ? 'MAX ' + Math.round(s.wx.max) + '°' + sep + 'MIN ' + Math.round(s.wx.min) + '°' : '';
 function context(s) {
-  if (look.disp === 'temp' && wxTemp(s))
-    return (s.wx.place || 'TEMPERATURE') + (typeof s.wx.max === 'number' ? ' · ↑' + Math.round(s.wx.max) + '° ↓' + Math.round(s.wx.min) + '°' : '');
+  if (look.disp === 'temp' && wxTemp(s)) {   // the place and the sky; MAX and MIN on the double DIN's line under it,
+    const range = ddin ? '' : wxRange(s, ' · ');  // on the DP940's single line taking turns with them (4 s each)
+    return range && Math.floor(Date.now() / 4000) % 2 ? range : [s.wx.place || 'TEMPERATURA', wxSky(s)].filter(Boolean).join(' · ');
+  }
   return s.station ? (s.freq ? s.band + ' ' + s.freq + ' · ' : '') + s.station : s.band;
 }
 // the display told only what changed. setPlayback(false) zeroes its meters, so it is called once (it is already in
@@ -449,7 +461,7 @@ function read() {
   const u = s.mode === 'usb' && s.usb || s.mode === 'cd' && s.cd || s.mode === 'server' && s.jf || s.mode === 'aux' && s.aux, usbOn = !!u && !greet;
   const radio = greet ? { band: '', frequency: greet, preset: s.slot || 1, live: false, name: '', mono: false, local: false, quality: '' }
     : extra
-    ? { band: '', frequency: extra, preset: s.slot || 1, live, name: context(s), mono: !!s.mono, local: s.band === 'LOCAL' && !s.tuned, quality: corner }
+    ? { band: '', frequency: extra, preset: s.slot || 1, live, name: context(s), line2: ddin ? (look.disp === 'temp' && wxTemp(s) ? wxRange(s, ' · ') : line2) : '', mono: !!s.mono, local: s.band === 'LOCAL' && !s.tuned, quality: corner }
     : { band: s.memo ? 'A.MEM' : s.tuned ? '' : s.band, frequency: s.freq || shortName(s.station).toUpperCase(), preset: s.slot || 1, live, name: line, line2, mono: !!s.mono, local: s.band === 'LOCAL' && !s.tuned, quality: corner };
   const track = usbOn ? (s.mode === 'cd' ? cdTrack(s, u, extra) : s.mode === 'server' ? jfTrack(s, u, extra) : s.mode === 'aux' ? auxTrack(s, u, extra) : usbTrack(s, u, extra)) : null;
   if (track && ddin) ddTrack(track, s, u);

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.35
+
+- DISP on the temperature: the day's high and low were written with ↑ and ↓, which neither the 16-segment font nor the
+  dot letters have (they came out as ?): now `MAX 31° · MIN 21°`, on the double DIN's second line (`line2`, which the
+  clock and temperature views also set now instead of keeping the last one), taking turns every 4 s with the place on
+  the DP940's single line.
+- The weather asks Open-Meteo for `weather_code` too (`wx.code`); the place is followed by the sky in words, the PC
+  clock's `WX_TEXT`.
+
 ## 0.1.34
 
 - Face synced from deck-90 87768a9: the double DIN's bottom row is laid out from its words' measured widths

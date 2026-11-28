@@ -1,5 +1,15 @@
 # Novedades
 
+## 0.1.35 — 2026-11-28
+
+### Arreglado
+- **DISP en TEMPERATURA:** la máxima y la mínima salían como "?31° ?21°", porque el display no tiene flechas. Ahora
+  dicen MAX 31° · MIN 21°. En el doble DIN van en la línea de abajo; en el DP940 se turnan cada 4 segundos con el lugar.
+
+### Nuevo
+- **El clima en palabras** al lado del lugar: QUILMES · DESPEJADO (o NUBLADO, LLUVIA, TORMENTA…), igual que el reloj
+  de la PC.
+
 ## 0.1.34 — 2026-11-28
 
 ### Cambiado
