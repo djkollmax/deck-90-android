@@ -1,5 +1,16 @@
 # Novedades
 
+## 0.1.28 — 2026-11-28
+
+### Nuevo
+- **Ecualizador DE-90, el de la PC:** diez bandas de 31 Hz a 16 kHz, ±12 dB, con las curvas de la PC (FLAT, ROCK,
+  POP, JAZZ, CLASSIC, VOCAL, BASS, LOUD) y tres tuyas, USER 1, 2 y 3 (mantenelas apretadas para guardar la curva que
+  suena). Se abre con **SEL mantenido** o con la tecla **EQ** de abajo. Vale para todo lo que suena en Deck 90: la
+  radio, USB, CD, SERVER, TEL y el auto; no para AUX, que es el sonido de otra app. Los VU y el espectro miden el
+  sonido ya ecualizado, y un refuerzo grande no satura.
+- **Siete colores nuevos para el espectro**, de equipos de los 90: AZUL FL, LED 3 COLORES, LED ROJO, SHOWROOM, DP940
+  (el film magenta del estéreo), ZAFIRO y HIELO. Se cambian tocando el espectro, como antes.
+
 ## 0.1.27 — 2026-11-27
 
 ### Cambiado

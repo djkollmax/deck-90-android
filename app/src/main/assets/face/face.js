@@ -54,6 +54,11 @@ const app = window.Deck90Android || {                              // a browser:
       : kind === 'search' ? [{ t: 'artist', id: 'r2', name: 'Jon Hopkins' }, albums[0], { ...songs[1], t: 'found' }] : albums;
     faceJfList(req, { kind, id, items, title: kind === 'album' ? 'Immunity' : '' });
   }, 150),
+  // the equalizer, for a look in a browser
+  eq: () => JSON.stringify(window.eqDemo || (window.eqDemo = { on: true, preset: 'ROCK', gains: [5, 4, 3, 1, -1, -1, 1, 3, 4, 5], users: [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [3, 2, 0, 0, 0, 0, 0, 2, 3, 4], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]],
+    presets: ['FLAT', 'ROCK', 'POP', 'JAZZ', 'CLASSIC', 'VOCAL', 'BASS', 'LOUD'], bands: [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] })),
+  eqOn: on => { window.eqDemo.on = on; },
+  eqUse: () => true, eqBand: () => {}, eqKeep: () => true,
   key: (k, hold) => { if (k === 'loc' && hold) setTimeout(() => faceNear('Mar del Plata', [{ name: 'Radio de la costa', url: 'http://x', codec: 'MP3', bitrate: 128, cc: 'AR', place: 'Mar del Plata' }, { name: 'Onda Atlántica', url: 'http://y', codec: 'AAC', bitrate: 64, cc: 'AR', place: '' }]), 300); else toast('tecla ' + k); },
 };
 const face = el('stFace');
@@ -189,6 +194,7 @@ function key(k, hold) {
     read.last = ''; read(); return;
   }
   if (k === 'scan' && hold && (view.mode || 'radio') === 'radio') { finderOpen(true); return; }   // as on the PC: held, any station in the world
+  if ((k === 'sel' && hold) || k === 'eq') { eqOpen(); return; }   // 0.1.28: SEL held (or EQ standing up): the equalizer
   app.key(k, !!hold);
   setTimeout(read, 60);
 }
@@ -203,7 +209,7 @@ function key(k, hold) {
       volT = setTimeout(function rep() { key(k); volT = setTimeout(rep, 100); }, 350);
       return;
     }
-    if (/^(m[1-6]|sdm|band|scan|pwr|loc|mode|hdb)$/.test(k)) holdT = setTimeout(() => { held = true; key(k, true); }, 1000);
+    if (/^(m[1-6]|sdm|band|scan|pwr|loc|mode|hdb|sel)$/.test(k)) holdT = setTimeout(() => { held = true; key(k, true); }, 1000);
   });
   const up = () => { clearTimeout(holdT); clearTimeout(volT); face.querySelectorAll('.st-hot.down').forEach(b => b.classList.remove('down')); };
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => face.addEventListener(ev, up));
@@ -227,6 +233,7 @@ const BANDS = ['FM1', 'FM2', 'FM3', 'FM4', 'FM5', 'HI-FI', 'AM', 'LOCAL'];   // 
     const m = e.target.closest('[data-m]'), k = e.target.closest('[data-k]'); held = false;
     if (m && (view.mode || 'radio') === 'radio') holdT = setTimeout(() => { held = true; app.key('keep' + m.dataset.m, true); setTimeout(read, 80); }, 1000);
     else if (k && k.dataset.k === 'scan') holdT = setTimeout(() => { held = true; key('scan', true); }, 1000);   // as on the face: the world search
+    else if (k && k.dataset.k === 'sel') holdT = setTimeout(() => { held = true; eqOpen(); }, 1000);   // 0.1.28: the equalizer, as on the face
   });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => pad.addEventListener(ev, () => clearTimeout(holdT)));
   pad.addEventListener('click', e => {
@@ -475,10 +482,20 @@ const VU_SKINS = [
   { name: 'CREMA', paper: ['#fff9e7', '#e8dac0', '#a99980'], ink: '#28201a', red: '#ae281d', needle: '#361713' },
   { name: 'HI-FI 90', paper: ['#213847', '#12212d', '#050a11'], ink: '#c9e9f6', red: '#ff8053', needle: '#fff1bc' }
 ];
+// 0.1.28: seven more, from the displays of good '90s gear: the blue of a late minisystem, a deck's LED ladder,
+// red LEDs, a showroom's teal and magenta, the DP940's own (its magenta film), sapphire and ice. glass: the window
+// behind the bars (top, middle, bottom); label: its letters
 const SPEC_SKINS = [
   { name: 'FL 90', colors: ['#42ef94', '#ffe27b', '#ff8453'], peak: '#ffe8a3' },
   { name: 'CIAN', colors: ['#28dccf', '#a7f7ff', '#e2fcff'], peak: '#d8ffff' },
-  { name: 'ÁMBAR', colors: ['#eb9a35', '#ffcf70', '#ffe7ac'], peak: '#fff2b8' }
+  { name: 'ÁMBAR', colors: ['#eb9a35', '#ffcf70', '#ffe7ac'], peak: '#fff2b8' },
+  { name: 'AZUL FL', colors: ['#2f8dff', '#6fc9ff', '#e4f6ff'], peak: '#ffffff', glass: ['#0d1626', '#050a14', '#070c16'], label: '#8fb8e6' },
+  { name: 'LED 3 COLORES', colors: ['#2fe05a', '#f2e23c', '#ff3b2f'], peak: '#ff6a5a', glass: ['#141414', '#070707', '#0a0a0a'], label: '#b9c2b5' },
+  { name: 'LED ROJO', colors: ['#d8242a', '#ff4e3a', '#ffae96'], peak: '#ffd2c0', glass: ['#1a0c0c', '#0b0505', '#0e0707'], label: '#d79a8e' },
+  { name: 'SHOWROOM', colors: ['#2ff3e0', '#7fb8ff', '#ff5fd2'], peak: '#ffc2f0', glass: ['#0e1420', '#06080f', '#0a0b14'], label: '#9fc8e6' },
+  { name: 'DP940', colors: ['#7fe3c4', '#c9f7e6', '#ffffff'], peak: '#ffffff', glass: ['#4d203c', '#681e43', '#3c162b'], label: '#c9f7e6', ghost: '30' },
+  { name: 'ZAFIRO', colors: ['#2b4cff', '#6a6cff', '#c9b8ff'], peak: '#efe6ff', glass: ['#0a1430', '#04091c', '#060c22'], label: '#9fc0f0' },
+  { name: 'HIELO', colors: ['#bfe6ff', '#eaf7ff', '#ffffff'], peak: '#ffffff', glass: ['#122230', '#081420', '#0b1824'], label: '#cfe6f6' }
 ];
 function skinIndex(value, skins) {
   return Number.isInteger(value) && skins[value] ? value : 0;
@@ -742,10 +759,10 @@ function drawNeedle(dial, value, peak) {
 function spectrumArtwork(g, w, h) {
   const skin = SPEC_SKINS[skinIndex(look.specSkin, SPEC_SKINS)];
   panel(g, 0, 0, w, h);
-  const glass = g.createLinearGradient(0, 5, 0, h - 5);
-  glass.addColorStop(0, '#131e1b');
-  glass.addColorStop(.2, '#070d0c');
-  glass.addColorStop(1, '#090e0c');
+  const glass = g.createLinearGradient(0, 5, 0, h - 5), gl = skin.glass || ['#131e1b', '#070d0c', '#090e0c'];
+  glass.addColorStop(0, gl[0]);
+  glass.addColorStop(.2, gl[1]);
+  glass.addColorStop(1, gl[2]);
   g.fillStyle = glass;
   g.fillRect(5, 5, w - 10, h - 10);
   const fs = Math.max(9, Math.min(15, Math.round(Math.min(w, h) / 40)));   // letters grow on a tablet
@@ -759,17 +776,17 @@ function spectrumArtwork(g, w, h) {
   }));
   const ledW = bw - gap, ledH = sh * .76;
   for (const { y, zone } of segments) {
-    g.fillStyle = skin.colors[zone] + '16';
+    g.fillStyle = skin.colors[zone] + (skin.ghost || '16');
     for (const x of columns) g.fillRect(x, y, ledW, ledH);
   }
   g.font = '700 ' + fs + 'px Consolas, monospace';
   g.textBaseline = 'middle';
-  g.fillStyle = '#a4beb0';
+  g.fillStyle = skin.label || '#a4beb0';
   g.textAlign = 'left';
   g.fillText('ESPECTRO / ' + skin.name, x0, 8 + fs * .9);
   g.textAlign = 'right';
   g.fillText(BARS + ' BANDAS', w - x0, 8 + fs * .9);
-  g.fillStyle = '#9aa991';
+  g.fillStyle = skin.label || '#9aa991';
   g.textAlign = 'center';
   for (const [f, text] of SPEC_LABELS) {
     const half = g.measureText(text).width / 2;
@@ -805,6 +822,108 @@ function drawSpectrum({ d, skin, columns, segments, rows, ledW, ledH }) {
   cx.restore();
 }
 
+
+// ═══ THE EQUALIZER (0.1.28; SEL held, or EQ standing up): the PC's DE-90, ten bands, ±12 dB. The app keeps it and
+// plays it (Eq.kt): here its faders, its curves (the PC's presets) and USER 1–3, the person's own (held 1 s: the
+// curve playing kept there). A band moved or a curve chosen turns it on. Not for AUX: another app's sound
+const EQ_LABELS = ['31', '62', '125', '250', '500', '1K', '2K', '4K', '8K', '16K'];
+let eqS = null;
+const eqRead = () => { try { eqS = JSON.parse(app.eq ? app.eq() : 'null'); } catch (_) { eqS = null; } return eqS; };
+const eqDb = v => (v > 0 ? '+' : '') + (Number.isInteger(v) ? v : v.toFixed(1));
+(function eqBuild() {
+  el('eqFaders').append(...EQ_LABELS.map((f, i) => {
+    const b = document.createElement('div'); b.className = 'eq-band'; b.dataset.i = i;
+    b.innerHTML = '<b>0</b><div class="eq-track" role="slider" aria-label="' + f + ' Hz" aria-valuemin="-12" aria-valuemax="12" tabindex="0"><span class="eq-fill"></span><span class="eq-knob"></span></div><small>' + f + '</small>';
+    return b;
+  }));
+  el('eqUsers').append(...[1, 2, 3].map(n => { const x = document.createElement('button'); x.type = 'button'; x.dataset.user = n; x.textContent = 'USER ' + n; return x; }));
+  // a fader: where the finger is is the gain (half dB steps); two touches put it back to 0
+  let drag = null, lastTap = { i: -1, t: 0 }, sendT = 0;
+  const at = (track, y) => { const r = track.getBoundingClientRect(), k = (y - r.top - 8) / Math.max(1, r.height - 16); return Math.round((12 - Math.max(0, Math.min(1, k)) * 24) * 2) / 2; };
+  const set = (i, v, now) => {
+    if (!eqS) return;
+    eqS.gains[i] = v; eqS.preset = 'USER';
+    if (!eqS.on) { eqS.on = true; app.eqOn(true); }
+    eqPaint();
+    clearTimeout(sendT);
+    if (now) app.eqBand(i, v); else sendT = setTimeout(() => app.eqBand(i, v), 60);
+  };
+  el('eqFaders').addEventListener('pointerdown', e => {
+    const tr = e.target.closest('.eq-track'); if (!tr) return;
+    e.preventDefault(); tr.setPointerCapture(e.pointerId);
+    const i = +tr.parentElement.dataset.i, t = Date.now();
+    if (lastTap.i === i && t - lastTap.t < 350) { set(i, 0, true); lastTap = { i: -1, t: 0 }; drag = null; return; }
+    lastTap = { i, t }; drag = { i, tr };
+    set(i, at(tr, e.clientY));
+  });
+  el('eqFaders').addEventListener('pointermove', e => { if (drag) set(drag.i, at(drag.tr, e.clientY)); });
+  const end = () => { if (drag) { app.eqBand(drag.i, eqS.gains[drag.i]); drag = null; } };
+  ['pointerup', 'pointercancel'].forEach(ev => el('eqFaders').addEventListener(ev, end));
+  el('eqFaders').addEventListener('keydown', e => {
+    const tr = e.target.closest('.eq-track'); if (!tr || !eqS) return;
+    const i = +tr.parentElement.dataset.i, d = e.key === 'ArrowUp' ? .5 : e.key === 'ArrowDown' ? -.5 : 0;
+    if (d) { e.preventDefault(); set(i, Math.max(-12, Math.min(12, eqS.gains[i] + d)), true); }
+  });
+  el('eqPower').addEventListener('click', () => { if (!eqS) return; eqS.on = !eqS.on; app.eqOn(eqS.on); eqPaint(); toast(eqS.on ? 'EQ · ' + eqS.preset : 'EQ APAGADO'); });
+  el('eqPresets').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || !eqS) return;
+    eqUse(b.dataset.p);
+  });
+  // USER 1–3: touched, that curve; held 1 s, the one playing kept there
+  let uT = 0, uHeld = false;
+  el('eqUsers').addEventListener('pointerdown', e => {
+    const b = e.target.closest('button'); if (!b) return; uHeld = false;
+    uT = setTimeout(() => {
+      uHeld = true;
+      if (eqS && app.eqKeep(+b.dataset.user)) { eqS.users[+b.dataset.user - 1] = eqS.gains.slice(); eqS.preset = 'USER ' + b.dataset.user; eqPaint(); toast('Guardada en USER ' + b.dataset.user); }
+    }, 1000);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el('eqUsers').addEventListener(ev, () => clearTimeout(uT)));
+  el('eqUsers').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (uHeld) { uHeld = false; return; }
+    eqUse('USER ' + b.dataset.user);
+  });
+  el('eqUsers').addEventListener('contextmenu', e => e.preventDefault());
+  el('eqClose').addEventListener('click', () => el('eqBox').classList.remove('show'));
+  el('eqBox').addEventListener('click', e => { if (e.target.id === 'eqBox') el('eqBox').classList.remove('show'); });
+})();
+function eqUse(name) {
+  if (!eqS || !app.eqUse(name)) return;
+  const u = /^USER ([1-3])$/.exec(name);
+  eqS.gains = (u ? eqS.users[u[1] - 1] : EQ_CURVES[name] || eqS.gains).slice(); eqS.preset = name;
+  if (!eqS.on) { eqS.on = true; app.eqOn(true); }
+  eqPaint(); toast('EQ · ' + name);
+}
+// the PC's presets (Eq.kt has the same): what a curve's faders show before the app says
+const EQ_CURVES = { FLAT: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ROCK: [5, 4, 3, 1, -1, -1, 1, 3, 4, 5], POP: [-1, 1, 3, 4, 3, 0, -1, -1, 1, 2],
+  JAZZ: [3, 2, 1, 2, -1, -1, 0, 1, 2, 3], CLASSIC: [4, 3, 2, 1, -1, -1, 0, 2, 3, 4], VOCAL: [-2, -1, 0, 2, 4, 4, 3, 1, 0, -1],
+  BASS: [7, 6, 5, 3, 1, 0, 0, 0, 0, 0], LOUD: [6, 4, 1, 0, -1, -1, 0, 1, 4, 6] };
+function eqPaint() {
+  if (!eqS) return;
+  el('eqBox').classList.toggle('off', !eqS.on);
+  el('eqPower').setAttribute('aria-pressed', String(!!eqS.on));
+  el('eqName').textContent = eqS.on ? eqS.preset : 'APAGADO';
+  el('eqFaders').querySelectorAll('.eq-band').forEach(b => {
+    const v = eqS.gains[+b.dataset.i] || 0, k = (12 - v) / 24;
+    b.querySelector('b').textContent = eqDb(v);
+    const tr = b.querySelector('.eq-track'); tr.setAttribute('aria-valuenow', v);
+    b.querySelector('.eq-knob').style.top = 'calc(8px + (100% - 16px) * ' + k + ')';
+    const f = b.querySelector('.eq-fill');
+    f.style.top = 'calc(8px + (100% - 16px) * ' + Math.min(k, .5) + ')';
+    f.style.height = 'calc((100% - 16px) * ' + Math.abs(k - .5) + ')';
+  });
+  if (!el('eqPresets').children.length) el('eqPresets').append(...(eqS.presets || Object.keys(EQ_CURVES)).map(p => { const x = document.createElement('button'); x.type = 'button'; x.dataset.p = p; x.textContent = p; return x; }));
+  el('eqPresets').querySelectorAll('button').forEach(b => b.classList.toggle('on', eqS.on && b.dataset.p === eqS.preset));
+  el('eqUsers').querySelectorAll('button').forEach(b => b.classList.toggle('on', eqS.on && eqS.preset === 'USER ' + b.dataset.user));
+}
+function eqOpen() {
+  if (!eqRead()) { toast('El ecualizador necesita la versión nueva de la app'); return; }
+  eqPaint();
+  el('eqHelp').textContent = (view.mode === 'aux' ? 'AUX es el sonido de otra app: ahí el ecualizador no llega. ' : '') +
+    'Tocá una curva o mové las bandas (dos toques: 0 dB). USER 1, 2 y 3 son tuyas: mantenelas apretadas para guardar ahí la curva que suena. Vale para la radio, USB, CD, SERVER, TEL y el auto.';
+  el('eqBox').classList.add('show');
+}
 
 // ═══ RADIO SEARCH (SCAN held, as on the PC: src/ui/tuner/finder.js): any station in the world, by name and/or
 // country, from Radio Browser (the app asks it: search(), the answer in faceFound). A station touched plays (a tuned

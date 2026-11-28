@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.28
+
+- The equalizer (`Eq.kt`), deck-90's DE-90 (src/core/eq.js): ten bands (31 Hz … 16 kHz, ±12 dB, a low and a high
+  shelf at the ends and Q 1.1 peaks between, Web Audio's biquads), half the highest boost taken off before them and a
+  limiter after (-1.5 dBFS, 120 ms release), the PC's eight presets and three USER curves (`Eq.keep`). `EqProcessor`
+  (a Media3 `BaseAudioProcessor`, 16-bit or float PCM) goes before the meters' tap in the player's audio sink, so
+  everything the player plays is equalized (the radio, USB, CD, SERVER, TEL, Android Auto) and the meters see it; AUX
+  is another app's sound and isn't. On and off cross over in 40 ms and a new curve glides in 30 ms. Kept in the
+  preferences (`eq`). The face's panel (SEL held, or the new EQ key standing up): the faders (half-dB steps, two taps
+  to 0), the presets, USER 1–3 (held 1 s to keep); a band moved or a curve chosen turns it on. Bridge: `eq`, `eqOn`,
+  `eqUse`, `eqBand`, `eqKeep`.
+- The spectrum's looks: seven more (AZUL FL, LED 3 COLORES, LED ROJO, SHOWROOM, DP940, ZAFIRO, HIELO), each with its
+  own glass behind the bars and its letters' color.
+- Tests: `EqTest` (off is bit-exact, flat keeps the level, a band raises its frequency and not a far one, the limiter,
+  presets and USER curves, what's kept comes back).
+
 ## 0.1.27
 
 - Android Auto: the root is three tabs, RADIO (the bands as folders, each with its first stations as subtitle), LOCALES

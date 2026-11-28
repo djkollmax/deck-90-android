@@ -33,7 +33,8 @@ de vuelta al frente.
 - **RADIO:** las bandas y las doce memorias como teclas grandes, con el nombre de cada radio. Una memoria mantenida
   guarda ahí la que suena.
 - **VU:** dos VU de aguja. Tocándolos cambian de cara: ÁMBAR, CREMA o HI-FI 90.
-- **ESPECTRO:** un analizador de 14 bandas. Tocándolo cambia de color: FL 90, CIAN o ÁMBAR.
+- **ESPECTRO:** un analizador de 14 bandas. Tocándolo cambia de color, con diez de equipos de los 90: FL 90, CIAN,
+  ÁMBAR, AZUL FL, LED 3 COLORES, LED ROJO, SHOWROOM, DP940, ZAFIRO y HIELO.
 
 Los VU y el espectro miden el sonido que sale por el parlante, en el momento en que se escucha.
 
@@ -41,7 +42,7 @@ Los VU y el espectro miden el sonido que sale por el parlante, en el momento en 
 
 Son las mismas que en la PC:
 
-- **SEL** pone pausa o vuelve a sonar.
+- **SEL** pone pausa o vuelve a sonar. **Mantenido** abre el [ecualizador](#el-ecualizador).
 - **BAND** pasa de banda. Mantenida, guarda la que suena: A.MEM y después un número.
 - **1 a 6** son las memorias; mantenidos, de la 7 a la 12.
 - **◀◀ ▶▶** pasan de radio dentro de la banda. **SCAN** prueba cada una 8 segundos.
@@ -64,6 +65,17 @@ Son las mismas que en la PC:
   apagada.
 - **MODE** pasa de la radio a **USB**, al **CD** y a **SERVER**, y de vuelta a la radio.
 - **AUX** (el botón redondo de la derecha) pasa a la música de otra app: ver [AUX](#aux-la-música-de-otras-apps).
+
+## El ecualizador
+
+El DE-90 de la PC: diez bandas de 31 Hz a 16 kHz, de −12 a +12 dB. Se abre con **SEL mantenido** o con la tecla
+**EQ** de abajo.
+
+- Las curvas de la PC: **FLAT**, **ROCK**, **POP**, **JAZZ**, **CLASSIC**, **VOCAL**, **BASS** y **LOUD**.
+- Tres tuyas: **USER 1**, **2** y **3**. Mové las bandas y mantené apretada una USER para guardar ahí la curva que
+  suena. Dos toques en una banda la vuelven a 0.
+- Vale para todo lo que suena en Deck 90: la radio, USB, CD, SERVER, TEL y el auto. No para AUX, que es el sonido de
+  otra app. Los VU y el espectro miden el sonido ya ecualizado, y un refuerzo grande no satura.
 
 ## USB y CD
 
@@ -176,4 +188,3 @@ Android Auto muestra solo las apps de Play Store, salvo que lo habilites una vez
 - Una búsqueda de radios mejor.
 - Ver la radio en la tele desde la tablet, con la tablet apagada.
 - El historial de temas y Last.fm.
-- El ecualizador DE-90.

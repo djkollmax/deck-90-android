@@ -120,6 +120,7 @@ class RadioService : MediaLibraryService() {
         Usb.load(this)
         Jf.load(this)
         Music.load(this)
+        Eq.load(this)
         val http = DefaultHttpDataSource.Factory().setUserAgent("Deck90-Android/" + BuildConfigInfo.version)
             .setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(10_000).setReadTimeoutMs(15_000)
         val data = ResolvingDataSource.Factory(CdOrDefault.Factory(DefaultDataSource.Factory(this, http)), Resolver(store))   // the CD's own (Cd.kt)
@@ -521,10 +522,10 @@ class RadioService : MediaLibraryService() {
         }
     }
 
-    // the player's speakers, with the meters' tap in between (Levels)
+    // the player's speakers, with the equalizer (0.1.28: Eq.kt) and then the meters' tap (Levels) in between
     private class MeterRenderers(context: Context) : DefaultRenderersFactory(context) {
         override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink =
-            DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(TeeAudioProcessor(Levels))).build()
+            DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(EqProcessor(), TeeAudioProcessor(Levels))).build()
 
         override fun buildAudioRenderers(context: Context, extensionRendererMode: Int, mediaCodecSelector: MediaCodecSelector,
             enableDecoderFallback: Boolean, audioSink: AudioSink, eventHandler: Handler, eventListener: AudioRendererEventListener,

@@ -28,7 +28,7 @@
     <div class="pad-views" id="padViews" aria-label="Vistas"><button data-v="radio">RADIO</button><button data-v="vu">VU</button><button data-v="spec">ESPECTRO</button><button data-v="stereo">ESTÉREO</button></div>
     <div class="pad-row">
       <button data-k="prev" aria-label="Anterior">◀◀</button><button data-k="sel" aria-label="Reproducir o pausar" class="sel">▶ ❚❚</button><button data-k="next" aria-label="Siguiente">▶▶</button>
-      <button data-k="scan">SCAN</button><button data-k="disp">DISP</button>
+      <button data-k="scan">SCAN</button><button data-k="disp">DISP</button><button data-k="eq">EQ</button>
     </div>
   </section>
 </main>
@@ -71,6 +71,21 @@
       Fuera de casa, con Tailscale prendido en el celular, poné la dirección de Tailscale de la PC (100.x.x.x:8096).</div>
     <button type="button" id="jfOut">SALIR DEL SERVIDOR</button>
     <button type="button" id="jfUseTel" class="jf-alt">¿SIN SERVIDOR? LA MÚSICA DEL TELÉFONO</button>
+  </div>
+</div>
+<!-- 0.1.28: the equalizer (SEL held, or EQ): the PC's DE-90, ten bands; face.js builds the faders and the curves -->
+<div id="eqBox" class="sheet" role="dialog" aria-label="Ecualizador">
+  <div class="rf-card eq-card">
+    <div class="rf-head"><span>DE-90 · ECUALIZADOR · 10 BANDAS</span><button type="button" id="eqClose" aria-label="Cerrar">✕</button></div>
+    <div class="eq-top">
+      <button type="button" id="eqPower" aria-pressed="false"><i></i><span>EQ</span></button>
+      <div class="eq-name" id="eqName">FLAT</div>
+    </div>
+    <div class="eq-faders" id="eqFaders"></div>
+    <div class="eq-presets" id="eqPresets"></div>
+    <div class="eq-users" id="eqUsers"></div>
+    <div class="rf-help" id="eqHelp">Tocá una curva o mové las bandas (dos toques: 0 dB). USER 1, 2 y 3 son tuyas: mantenelas
+      apretadas para guardar ahí la curva que suena. Vale para la radio, USB, CD, SERVER, TEL y el auto.</div>
   </div>
 </div>
 <div id="toast" role="status"></div>

@@ -873,6 +873,12 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface fun spectrum(): String = if (AuxMeter.on) AuxMeter.spectrumNow() else Levels.spectrumNow()
         @JavascriptInterface fun key(k: String, hold: Boolean) { main.post { this@MainActivity.key(k, hold) } }
         @JavascriptInterface fun version(): String = BuildConfigInfo.version
+        // 0.1.28: the equalizer (Eq.kt): its state, and what the panel changes
+        @JavascriptInterface fun eq(): String { Eq.load(this@MainActivity); return Eq.json().toString() }
+        @JavascriptInterface fun eqOn(on: Boolean) { Eq.setOn(on) }
+        @JavascriptInterface fun eqUse(name: String): Boolean = Eq.use(name)
+        @JavascriptInterface fun eqBand(i: Int, db: Double) { Eq.band(i, db.toFloat()) }
+        @JavascriptInterface fun eqKeep(slot: Int): Boolean = Eq.keep(slot)
         @JavascriptInterface fun discs(): String = discsJson()
         // SERVER (Jellyfin): sign in (the password goes to the server and is forgotten: the token is kept), the lists, play
         @JavascriptInterface fun jfSignIn(server: String, user: String, pw: String) {

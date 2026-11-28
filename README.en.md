@@ -35,7 +35,8 @@ back to the face.
 - **RADIO:** the bands and the twelve memories as big keys, with each station's name. A memory held keeps the station
   playing there.
 - **VU:** two needle VU meters. Touching them changes their face: ÁMBAR, CREMA or HI-FI 90.
-- **ESPECTRO:** a 14-band analyzer. Touching it changes its colour: FL 90, CIAN or ÁMBAR.
+- **ESPECTRO:** a 14-band analyzer. Touching it changes its colour, ten of them from '90s gear: FL 90, CIAN, ÁMBAR,
+  AZUL FL, LED 3 COLORES, LED ROJO, SHOWROOM, DP940, ZAFIRO and HIELO.
 
 The VU meters and the spectrum measure the sound coming out of the speaker, at the moment it's heard.
 
@@ -43,7 +44,7 @@ The VU meters and the spectrum measure the sound coming out of the speaker, at t
 
 They're the same as on the PC:
 
-- **SEL** pauses or plays again.
+- **SEL** pauses or plays again. **Held**, it opens the [equalizer](#the-equalizer).
 - **BAND** changes band. Held, it keeps the station playing: A.MEM, then a number.
 - **1 to 6** are the memories; held, 7 to 12.
 - **◀◀ ▶▶** go to the previous or next station in the band. **SCAN** tries each for 8 seconds.
@@ -66,6 +67,16 @@ They're the same as on the PC:
   off.
 - **MODE** goes from the radio to **USB**, **CD** and **SERVER**, and back to the radio.
 - **AUX** (the round key on the right) goes to another app's music: see [AUX](#aux-other-apps-music).
+
+## The equalizer
+
+The PC's DE-90: ten bands from 31 Hz to 16 kHz, from −12 to +12 dB. **SEL held** or the **EQ** key below opens it.
+
+- The PC's curves: **FLAT**, **ROCK**, **POP**, **JAZZ**, **CLASSIC**, **VOCAL**, **BASS** and **LOUD**.
+- Three of your own: **USER 1**, **2** and **3**. Move the bands and hold a USER key to keep the curve playing there.
+  Two taps on a band put it back to 0.
+- It works on everything Deck 90 plays: the radio, USB, CD, SERVER, TEL and the car. Not on AUX, which is another
+  app's sound. The VU meters and the spectrum measure the equalized sound, and a big boost doesn't clip.
 
 ## USB and CD
 
@@ -181,4 +192,3 @@ Android Auto only shows apps from the Play Store, unless you allow others once o
 - A better station search.
 - Showing the radio on the TV from the tablet, with the tablet off.
 - The song history and Last.fm.
-- The DE-90 equalizer.
