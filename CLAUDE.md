@@ -15,7 +15,7 @@ README.md) is in that Spanish (README.en.md is its English twin: change both); c
   notification listener; `AuxMeter`, its meters from Android's Visualizer of the mix), `CarArt.kt` (the car's pictures:
   the DP940 displays drawn with the face's font, the icons, the covers, served as content:// by `ArtProvider`), `Eq.kt` (the equalizer, the PC's DE-90: its state, `EqDsp`, and
   `EqProcessor` in the player's sound before the meters' tap), `LastFm.kt` (Last.fm: the person's API account, the
-  sign-in, the scrobble queue, and `Scrobbler`, fed by RadioService's watch), `AudioPath.kt` (the line under the song: decoder, PCM, output),
+  sign-in, the scrobble queue, and `Scrobbler`, fed by RadioService's watch), `AudioPath.kt` (the line under the song: decoder, PCM, output), `Voice.kt` (what's said to Google: a memory, a band, the music, a radio of the world; RadioService's `said()` plays it),
   `MainActivity.kt` (the WebView with the face and its keys).
 - `app/src/main/assets/face/`: the stereo's face. `stereo-face.css`, `dp940-display.js` and `img/front.jpg` are
   deck-90's own, copied by `scripts/sync-face.sh` (don't edit them here); `index.html`, `face.css`, `face.js` are

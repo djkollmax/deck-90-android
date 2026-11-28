@@ -1,5 +1,13 @@
 # Novedades
 
+## 0.1.37 — 2026-11-28
+
+### Nuevo
+- **Con la voz:** "Ok Google, poné Metro en Deck 90" pone esa memoria, en cualquier banda. También funciona con una
+  banda ("poné FM2"), con tu música de SERVER o TEL (un artista, un disco o un tema) y, si no lo encuentra, con una
+  radio del mundo con ese nombre. "Poné Deck 90" sigue con lo último. Anda en el celular, en la tablet y en el auto, y
+  en Android Auto la lupa busca lo mismo.
+
 ## 0.1.36 — 2026-11-28
 
 ### Cambiado

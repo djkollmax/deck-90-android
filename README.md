@@ -81,6 +81,18 @@ El DE-90 de la PC: diez bandas de 31 Hz a 16 kHz, de −12 a +12 dB. Se abre con
 - Vale para todo lo que suena en Deck 90: la radio, USB, CD, SERVER, TEL y el auto. No para AUX, que es el sonido de
   otra app. Los VU y el espectro miden el sonido ya ecualizado, y un refuerzo grande no satura.
 
+## Con la voz (Google)
+
+Decile a Google **"Ok Google, poné Metro en Deck 90"**, en el celular, en la tablet o en el auto, y Deck 90 lo busca:
+
+- **una memoria** por su nombre (Metro, La 100, Paradise), en cualquier banda;
+- **una banda**: "poné FM2 en Deck 90", "la HI-FI", "las locales";
+- **tu música** de SERVER o TEL: un artista ("poné Depeche Mode en Deck 90", sus discos mezclados), un disco o un tema;
+- y si no está en ninguna parte, **una radio del mundo** con ese nombre, que se sintoniza como con SCAN mantenido.
+
+"Ok Google, poné Deck 90" sigue con lo último que sonaba. Pausar, pasar de tema y el volumen ya andaban con la voz. En
+el auto, la lupa de Android Auto busca lo mismo.
+
 ## Last.fm
 
 Como en la PC: manda a tu perfil de Last.fm lo que suena en Deck 90 (la radio, el CD, USB, SERVER y TEL; AUX no,

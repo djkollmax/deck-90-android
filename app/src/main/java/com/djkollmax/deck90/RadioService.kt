@@ -356,7 +356,7 @@ class RadioService : MediaLibraryService() {
         override fun onGetLibraryRoot(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?): ListenableFuture<LibraryResult<MediaItem>> =
             Futures.immediateFuture(LibraryResult.ofItem(folder("root", "Deck 90", type = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
                 LibraryParams.Builder().setRecent(params?.isRecent == true).setOffline(params?.isOffline == true).setSuggested(params?.isSuggested == true)
-                    .setExtras(style()).build()))
+                    .setExtras(style().apply { putBoolean("android.media.browse.SEARCH_SUPPORTED", true) }).build()))   // 0.1.37: the car's search
 
         override fun onGetChildren(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
             val list = when {
@@ -511,6 +511,7 @@ class RadioService : MediaLibraryService() {
         // a memory asked for (by the car or the phone, with only its id): its whole band, starting there
         override fun onSetMediaItems(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
             val askedId = mediaItems.getOrNull(if (startIndex == C.INDEX_UNSET) 0 else startIndex)?.mediaId
+            mediaItems.singleOrNull()?.takeIf { it.mediaId.isEmpty() }?.let { return said(it.requestMetadata.searchQuery.orEmpty()) }   // 0.1.37
             if (mediaItems.size <= 1 && (askedId?.startsWith("jflgo:") == true || askedId?.startsWith("jfl:") == true)) return listQueue(askedId)
             if (mediaItems.size <= 1 && (askedId == "jfshuffle" || askedId == "telshuffle" || Jf.parse(askedId) != null)) return serverQueue(askedId!!)
             Cd.parse(askedId)?.let { n -> if (mediaItems.size <= 1) { val (items, at) = Cd.playlist(n); Now.error = ""
@@ -532,26 +533,89 @@ class RadioService : MediaLibraryService() {
             return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(full, startIndex.coerceIn(0, maxOf(0, full.size - 1)), C.TIME_UNSET))
         }
 
-        override fun onAddMediaItems(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>): ListenableFuture<MutableList<MediaItem>> =
-            Futures.immediateFuture(mediaItems.mapNotNull { m -> store.itemFor(m.mediaId) }.toMutableList())
+        override fun onAddMediaItems(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>): ListenableFuture<MutableList<MediaItem>> {
+            mediaItems.singleOrNull()?.takeIf { it.mediaId.isEmpty() }?.let { m ->   // 0.1.37: said to Google
+                return Futures.transform(said(m.requestMetadata.searchQuery.orEmpty()), { r -> r.mediaItems.drop(r.startIndex.coerceAtLeast(0)).toMutableList() }, MoreExecutors.directExecutor()) }
+            return Futures.immediateFuture(mediaItems.mapNotNull { m -> store.itemFor(m.mediaId) }.toMutableList())
+        }
+
+        // ── 0.1.37: what's said to Google ("Ok Google, poné Metro en Deck 90", or the car's microphone), as Voice.kt
+        // reads it: a memory, a band, the music of SOURCE, a radio of the world; nothing said, what played last.
+        // Nothing found: the session says so (a failed future) and what plays goes on.
+        private fun said(q: String): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = background.submit<MediaSession.MediaItemsWithStartPosition> {
+            val text = Voice.strip(q)
+            if (Voice.clean(text).isEmpty() && Voice.band(text) == null) return@submit resume()
+            Now.error = ""
+            Voice.band(text)?.let { b -> val (items, at) = store.playlist(b, (1..Bands.SLOTS).firstOrNull { store.station(b, it) != null } ?: 1); if (items.isNotEmpty()) return@submit MediaSession.MediaItemsWithStartPosition(items, at, C.TIME_UNSET) }
+            Voice.memory(text, memories())?.let { (b, slot) -> val (items, at) = store.playlist(b, slot); store.onTuned = false
+                return@submit MediaSession.MediaItemsWithStartPosition(items, at, C.TIME_UNSET) }
+            music(text)?.let { songs ->
+                store.jfQueue = Jf.queueJson(songs); store.jfIndex = 0; store.jfPos = 0; store.mode = "server"; store.jfList = ""
+                return@submit MediaSession.MediaItemsWithStartPosition(songs.map { Jf.item(it) }, 0, C.TIME_UNSET)
+            }
+            world(text)?.let { st -> store.tuned = st; store.onTuned = true; Now.song = ""
+                store.tunedItem()?.let { return@submit MediaSession.MediaItemsWithStartPosition(listOf(it), 0, C.TIME_UNSET) } }
+            throw IllegalArgumentException("nothing found for $q")
+        }
+        private fun memories() = Bands.all.flatMap { b -> (1..Bands.SLOTS).mapNotNull { i -> store.station(b, i)?.let { Triple(b, i, it.name) } } }
+        // the music of SOURCE: the artist or the album named, else the songs found (an artist: its albums' songs, mixed)
+        private fun music(text: String): List<JfSong>? {
+            if (!(Jf.signedIn || Music.tel)) return null
+            val lib = Music.now()
+            val (ar, al, so) = runCatching { lib.search(text) }.getOrNull() ?: return null
+            val artist = ar.firstOrNull { Voice.same(text, it.name) }
+            val album = al.firstOrNull { Voice.same(text, it.name) || Voice.same(text, it.name + " " + it.artist) }
+            val songs = when {
+                artist != null -> lib.albumsOf(artist.id).take(15).flatMap { runCatching { lib.songsOf(it.id) }.getOrDefault(emptyList()) }.shuffled()
+                album != null -> lib.songsOf(album.id)
+                so.isNotEmpty() -> so
+                ar.isNotEmpty() -> lib.albumsOf(ar[0].id).take(15).flatMap { runCatching { lib.songsOf(it.id) }.getOrDefault(emptyList()) }.shuffled()
+                al.isNotEmpty() -> lib.songsOf(al[0].id)
+                else -> emptyList()
+            }
+            return songs.take(300).ifEmpty { null }
+        }
+        // a radio of the world by its name, Argentina's first
+        private fun world(text: String): Station? = listOf("AR", "").firstNotNullOfOrNull { cc ->
+            runCatching { RadioBrowser.search(text, cc) }.getOrDefault(emptyList()).firstOrNull()?.station() }
+
+        // the car's search (its microphone or its keyboard): the memories, the bands and the music that match
+        override fun onSearch(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, params: LibraryParams?): ListenableFuture<LibraryResult<Void>> {
+            background.execute { session.notifySearchResultChanged(browser, query, runCatching { found(query).size }.getOrDefault(0), params) }
+            return Futures.immediateFuture(LibraryResult.ofVoid())
+        }
+        override fun onGetSearchResult(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
+            background.submit<LibraryResult<ImmutableList<MediaItem>>> { LibraryResult.ofItemList(ImmutableList.copyOf(found(query)), params) }
+        private fun found(query: String): List<MediaItem> {
+            val text = Voice.strip(query); val out = ArrayList<MediaItem>()
+            Voice.band(text)?.let { b -> out += (1..Bands.SLOTS).mapNotNull { store.item(b, it) } }
+            val words = Voice.clean(text).split(" ").filter { it.isNotEmpty() }
+            if (words.isNotEmpty()) out += memories().filter { (_, _, n) -> Voice.clean(n).split(" ").let { nw -> words.all { w -> nw.any { it.startsWith(w) } } } }
+                .mapNotNull { (b, i, _) -> store.item(b, i) }
+            if (Jf.signedIn || Music.tel) runCatching { Music.now().search(text) }.getOrNull()?.let { (ar, al, so) ->
+                out += ar.take(10).map { artist(it) }; out += al.take(20).map { Jf.albumItem(it) }; out += so.take(40).map { Jf.item(it) } }
+            return out.distinctBy { it.mediaId }
+        }
 
         // the car starts (or "play" on the headphones): the last station heard
-        override fun onPlaybackResumption(mediaSession: MediaSession, controller: MediaSession.ControllerInfo): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+        override fun onPlaybackResumption(mediaSession: MediaSession, controller: MediaSession.ControllerInfo): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
+            Futures.immediateFuture(resume())
+        private fun resume(): MediaSession.MediaItemsWithStartPosition {
             if (store.mode == "server" && (Jf.signedIn || Tel.ready)) {
                 val q = Jf.queueFrom(store.jfQueue)
-                if (q.isNotEmpty()) return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(q.map { Jf.item(it) }, store.jfIndex.coerceIn(0, q.size - 1), store.jfPos))
+                if (q.isNotEmpty()) return (MediaSession.MediaItemsWithStartPosition(q.map { Jf.item(it) }, store.jfIndex.coerceIn(0, q.size - 1), store.jfPos))
             }
             if (store.mode == "cd" && Cd.item(store.cdTrack) != null) {
                 val (items, at) = Cd.playlist(store.cdTrack)
-                return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(items, at, C.TIME_UNSET))
+                return (MediaSession.MediaItemsWithStartPosition(items, at, C.TIME_UNSET))
             }
             if (store.mode == "usb" && Usb.item(store.usbDisc, store.usbTrack) != null) {
                 val (items, at) = Usb.playlist(store.usbDisc, store.usbTrack)
-                return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(items, at, store.usbPos))
+                return (MediaSession.MediaItemsWithStartPosition(items, at, store.usbPos))
             }
-            if (store.onTuned) store.tunedItem()?.let { return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(listOf(it), 0, C.TIME_UNSET)) }
+            if (store.onTuned) store.tunedItem()?.let { return (MediaSession.MediaItemsWithStartPosition(listOf(it), 0, C.TIME_UNSET)) }
             val (items, at) = store.playlist(store.band, store.slot)
-            return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(items, at, C.TIME_UNSET))
+            return (MediaSession.MediaItemsWithStartPosition(items, at, C.TIME_UNSET))
         }
     }
 

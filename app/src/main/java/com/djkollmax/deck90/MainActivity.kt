@@ -72,6 +72,7 @@ class MainActivity : AppCompatActivity() {
         Usb.load(this)
         Jf.load(this)
         Music.load(this)
+        voiceFrom(intent)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -107,6 +108,20 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() { web.onPause(); web.pauseTimers(); super.onPause() }
     override fun onDestroy() { web.destroy(); super.onDestroy() }
 
+    // 0.1.37: "Ok Google, poné Metro en Deck 90": the Assistant opens the app with what was said; the session finds it
+    // (RadioService's said(), Voice.kt), as it does when the car asks
+    private var voiceAsk: String? = null
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); voiceFrom(intent); voicePlay() }
+    private fun voiceFrom(i: Intent?) {
+        if (i?.action != android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) return
+        voiceAsk = i.getStringExtra(android.app.SearchManager.QUERY).orEmpty(); i.action = Intent.ACTION_MAIN
+    }
+    private fun voicePlay() {
+        val c = controller ?: return; val q = voiceAsk ?: return; voiceAsk = null
+        c.setMediaItem(MediaItem.Builder().setRequestMetadata(MediaItem.RequestMetadata.Builder().setSearchQuery(q).build()).build())
+        c.prepare(); c.play()
+    }
+
     override fun onStart() {
         super.onStart()
         val token = SessionToken(this, ComponentName(this, RadioService::class.java))
@@ -116,6 +131,7 @@ class MainActivity : AppCompatActivity() {
             controller?.addListener(object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) { refresh() }
             })
+            voicePlay()
             refresh()
         }, MoreExecutors.directExecutor())
         main.post(ticker)

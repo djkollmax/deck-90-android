@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.37
+
+- Voice: `Voice.kt` reads a search query (strip Google's words around it; a band said alone; a memory by its name,
+  same name first, then name holding the words, then words holding the name; an artist or album named, accents and case
+  aside). RadioService's `said()` answers an item with no media id and a search query in onSetMediaItems and
+  onAddMediaItems: band, memory, SOURCE's music (artist: its albums' songs mixed; album; songs found), Radio Browser
+  (AR first) as a tuned station, else a failed future; nothing said resumes (`resume()`, also onPlaybackResumption).
+- The Assistant's `MEDIA_PLAY_FROM_SEARCH` opens MainActivity, which hands the query to the session.
+- Android Auto search: the root says SEARCH_SUPPORTED; onSearch / onGetSearchResult list the band, the memories whose
+  words start with those said, and SOURCE's artists, albums and songs. Test: VoiceTest.
+
 ## 0.1.36
 
 - Face synced from deck-90 7.10.43: `setLoud(on)` on both displays. The state's `loud` (Eq on, any band not 0) feeds it,

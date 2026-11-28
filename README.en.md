@@ -81,6 +81,18 @@ The PC's DE-90: ten bands from 31 Hz to 16 kHz, from −12 to +12 dB. **SEL held
 - It works on everything Deck 90 plays: the radio, USB, CD, SERVER, TEL and the car. Not on AUX, which is another
   app's sound. The VU meters and the spectrum measure the equalized sound, and a big boost doesn't clip.
 
+## By voice (Google)
+
+Tell Google **"Ok Google, play Metro on Deck 90"**, on the phone, the tablet or in the car, and Deck 90 looks for it:
+
+- **a memory** by its name (Metro, La 100, Paradise), in any band;
+- **a band**: "play FM2 on Deck 90", "HI-FI", "the local ones";
+- **your music** from SERVER or TEL: an artist ("play Depeche Mode on Deck 90", their albums mixed), an album or a song;
+- and if it isn't anywhere, **a radio of the world** by that name, tuned as SCAN held tunes one.
+
+"Ok Google, play Deck 90" goes on with what played last. Pausing, skipping and the volume already worked by voice. In
+the car, Android Auto's search looks for the same.
+
 ## Last.fm
 
 As on the PC: what Deck 90 plays goes to your Last.fm profile (the radio, the CD, USB, SERVER and TEL; not AUX,
