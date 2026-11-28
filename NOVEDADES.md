@@ -1,5 +1,14 @@
 # Novedades
 
+## 0.1.29 — 2026-11-28
+
+### Cambiado
+- **La parte de abajo del estéreo, renovada:** letras nuevas, de equipo de audio, en vez de la de máquina de escribir
+  que ponía Android. La radio que suena va en grande, el tema con su ♪ y la calidad como etiqueta (HI-FI en ámbar), y
+  abajo una tira con el nivel de los dos canales. Las memorias tienen el número en la esquina, el nombre de la radio
+  grande y en dos renglones si hace falta, y una luz en la que suena; las vacías dicen Vacía. La banda que suena tiene
+  su rayita encendida.
+
 ## 0.1.28 — 2026-11-28
 
 ### Nuevo

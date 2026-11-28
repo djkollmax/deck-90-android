@@ -304,7 +304,7 @@ function padSync(s) {
   const names = s.memories || [];
   el('padMems').querySelectorAll('button').forEach((b, i) => {
     const n = names[i] || '';
-    b.querySelector('small').textContent = n || '—'; b.classList.toggle('empty', !n); b.classList.toggle('on', !aux && i + 1 === s.slot);
+    b.querySelector('small').textContent = n || 'Vacía'; b.classList.toggle('empty', !n); b.classList.toggle('on', !aux && i + 1 === s.slot);
   });
 }
 
@@ -570,6 +570,7 @@ function frame(now) {
     if (loud > -60) avg += (loud - avg) * (1 - Math.exp(-dt / 2500));
     const f = d => d < -60 ? 0 : Math.max(0, Math.min(1, (d - (avg - 8)) / 13));
     disp.setLevels(f(dl), f(dr));
+    lvL.style.transform = 'scaleX(' + f(dl).toFixed(3) + ')'; lvR.style.transform = 'scaleX(' + f(dr).toFixed(3) + ')';   // 0.1.29: the strip under the station
     if (ddin) disp.setSpectrum(on ? ddSpectrum(String(app.spectrum ? app.spectrum() : ''), dt) : null);
   }
   if (mode === 'radio') return;
@@ -585,6 +586,8 @@ function frame(now) {
   else specFrame(on ? String(app.spectrum ? app.spectrum() : '') : '', dt, w, h);
 }
 requestAnimationFrame(frame);
+const lvL = el('lvL'), lvR = el('lvR');
+document.fonts?.ready.then(() => { dirty = true; });                 // 0.1.29: the meters' letters once their font is in
 
 // VU calibration and ballistics.
 const VU_MARKS = [-20, -10, -7, -5, -3, -2, -1, 0, 1, 2, 3];
@@ -712,7 +715,7 @@ function vuArtwork(g, x, y, w, h, ch, skin, d) {
   g.fillStyle = skin.ink;
   g.font = '700 ' + Math.round(ih * .15) + 'px Georgia, serif';
   g.fillText('VU', dial.px, iy + ih * .61);
-  g.font = '700 ' + Math.max(8, Math.round(ih * .057)) + 'px Consolas, monospace';
+  g.font = '700 ' + Math.max(8, Math.round(ih * .057)) + 'px "Share Tech Mono", monospace';
   g.textAlign = 'left';
   g.fillText('CANAL ' + ch, ix + 7, iy + ih * .09);
   g.textAlign = 'right';
@@ -779,7 +782,7 @@ function spectrumArtwork(g, w, h) {
     g.fillStyle = skin.colors[zone] + (skin.ghost || '16');
     for (const x of columns) g.fillRect(x, y, ledW, ledH);
   }
-  g.font = '700 ' + fs + 'px Consolas, monospace';
+  g.font = '700 ' + fs + 'px "Share Tech Mono", monospace';
   g.textBaseline = 'middle';
   g.fillStyle = skin.label || '#a4beb0';
   g.textAlign = 'left';

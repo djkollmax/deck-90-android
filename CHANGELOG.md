@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.29
+
+- The keys and the station under the face: the face's own fonts (`assets/face/fonts/`, SIL OFL, THIRD_PARTY.md):
+  Share Tech Mono for labels and numbers (`--mono`; Android mapped "Courier New" to a typewriter face) and Barlow Semi
+  Condensed for names (`--sans`), the meters' canvas letters too (redrawn once the fonts are in). The station panel:
+  glass with a shine, the quality as a tag (HI-FI lit amber), ♪ before the song, and a level strip of both channels
+  along its bottom (`lvL`, `lvR`, from the display's levels in the frame loop). The memory keys: the number in the
+  corner, the name big and up to two lines, a light on the one playing, Vacía on an empty one. The band playing: a
+  lit bar. The transport arrows bigger.
+
 ## 0.1.28
 
 - The equalizer (`Eq.kt`), deck-90's DE-90 (src/core/eq.js): ten bands (31 Hz … 16 kHz, ±12 dB, a low and a high

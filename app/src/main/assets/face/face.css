@@ -1,11 +1,18 @@
 /* Brushed metal, recessed glass and molded transport keys. */
+/* 0.1.29: the face's own letters (SIL OFL, THIRD_PARTY.md): Share Tech Mono for the labels and numbers, Barlow Semi
+   Condensed for the names. Android had none of the old ones: "Courier New" came out as a typewriter */
+@font-face { font-family: 'Share Tech Mono'; src: url(fonts/share-tech-mono.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: 'Barlow Semi Condensed'; src: url(fonts/barlow-semi-condensed-500.woff2) format('woff2'); font-weight: 400 500; font-display: swap; }
+@font-face { font-family: 'Barlow Semi Condensed'; src: url(fonts/barlow-semi-condensed-600.woff2) format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Barlow Semi Condensed'; src: url(fonts/barlow-semi-condensed-700.woff2) format('woff2'); font-weight: 700 900; font-display: swap; }
 :root {
   color-scheme: dark;
   --cyan: #91f8ed;
   --ivory: #eee1bd;
   --lime: #d0f183;
   --amber: #ffd485;
-  --mono: Consolas, "Courier New", monospace;
+  --mono: 'Share Tech Mono', 'Roboto Mono', monospace;
+  --sans: 'Barlow Semi Condensed', Roboto, Arial, sans-serif;
 }
 * { box-sizing: border-box; }
 html, body {
@@ -14,7 +21,7 @@ html, body {
   overflow: hidden;
   background: #000;
   color: var(--ivory);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--sans);
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -36,20 +43,25 @@ html, body {
 .now, .pad { width: calc(100% - 16px); }
 .now {
   flex: none;
-  padding: 9px 13px;
-  background: linear-gradient(165deg, #142222 0%, #080e0f 40%, #06090a 100%);
+  position: relative;
+  padding: 9px 13px 11px;
+  overflow: hidden;
+  background: repeating-linear-gradient(0deg, #ffffff04 0 1px, transparent 1px 3px),
+    radial-gradient(120% 140% at 12% 0%, #1b3431 0%, #0b1516 45%, #05090a 100%);
   border: 1px solid #4c4840;
-  border-radius: 6px;
-  box-shadow: inset 0 0 0 2px #080908, inset 0 0 16px #000, 0 1px 1px #000;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 2px #080908, inset 0 0 22px #000, inset 0 1px #91f8ed22, 0 1px 1px #000;
 }
+.now::after { content: ''; position: absolute; inset: 0 0 auto; height: 42%; pointer-events: none;   /* the glass's shine */
+  background: linear-gradient(#ffffff0c, #ffffff00); }
 .now-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   color: var(--cyan);
-  font: 700 10px/1.15 var(--mono);
-  letter-spacing: .12em;
+  font: 400 12px/1.15 var(--mono);
+  letter-spacing: .1em;
   text-shadow: 0 0 8px #50dfc885;
 }
 .now-band, .now-name, .now-song, .now-q {
@@ -57,10 +69,19 @@ html, body {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.now-q { color: #aebd9b; letter-spacing: .06em; flex: none; max-width: 48%; }
-.now-q.hifi { color: var(--amber); }
-.now-name { margin-top: 3px; font: 700 clamp(19px, 5.7vw, 27px)/1.08 Arial, sans-serif; }
-.now-song { min-height: 1.2em; margin-top: 2px; font: 12px/1.2 Arial, sans-serif; color: #b8cdc6; }
+/* the quality as a lit tag: HI-FI in amber */
+.now-q { color: #c4d3b4; letter-spacing: .06em; flex: none; max-width: 52%; padding: 2px 7px; border: 1px solid #4c5a4c; border-radius: 3px;
+  background: #0a1210; text-shadow: none; }
+.now-q:empty { display: none; }
+.now-q.hifi { color: #1a1206; background: linear-gradient(#ffdf9c, #f0aa4e); border-color: #ffd485; box-shadow: 0 0 10px #ffb34755; }
+.now-name { margin-top: 4px; font: 700 clamp(22px, 6.4vw, 30px)/1.05 var(--sans); letter-spacing: .01em; color: #f4ead0;
+  text-shadow: 0 1px #000, 0 0 18px #ffe7b322; }
+.now-song { min-height: 1.25em; margin-top: 3px; font: 500 14px/1.25 var(--sans); color: #a9e9df; text-shadow: 0 0 8px #50dfc83d; }
+.now-song:not(:empty)::before { content: '♪ '; color: var(--cyan); }
+/* 0.1.29: the two channels as a stereo's level strip along the bottom of the glass */
+.now-lv { position: absolute; left: 13px; right: 13px; bottom: 4px; display: grid; gap: 2px; opacity: .9; pointer-events: none; }
+.now-lv i { display: block; height: 2px; border-radius: 1px; transform-origin: left; transform: scaleX(0);
+  background: linear-gradient(90deg, #2fe08a 0%, #7ff0b0 62%, #ffe27b 80%, #ff7a3c 100%); box-shadow: 0 0 6px #4fe0a066; }
 .pad {
   flex: 1;
   min-height: 0;
@@ -85,8 +106,8 @@ html, body {
   background: linear-gradient(#3b3f40 0%, #272a2c 10%, #1e2123 49%, #141618 52%, #0c0d0e 100%);
   box-shadow: inset 0 1px #ffffff3b, inset 0 -2px #0009, 0 1px 2px #000b;
   color: var(--ivory);
-  font: 700 11px/1 Arial, sans-serif;
-  letter-spacing: .07em;
+  font: 700 12px/1 var(--sans);
+  letter-spacing: .08em;
   text-shadow: 0 1px #000;
   touch-action: manipulation;
 }
@@ -99,7 +120,7 @@ html, body {
 .pad-views { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .pad-views [data-v=stereo] { display: none; }
 .pad-row { grid-template-columns: 1fr 1.35fr 1fr 1fr 1fr 1fr; }
-.pad-bands button { color: #c3dce0; font: 700 11px/1 var(--mono); letter-spacing: 0; }
+.pad-bands button { position: relative; color: #c3dce0; font: 400 13px/1 var(--mono); letter-spacing: .02em; }
 .pad button.on {
   border-color: #68968a;
   background: linear-gradient(#253c37, #101b19 54%, #0b1413);
@@ -107,12 +128,26 @@ html, body {
   box-shadow: inset 0 1px #a6fff146, inset 0 0 8px #40dbb62e, 0 1px 2px #000b;
   text-shadow: 0 0 7px #72fbe86b;
 }
-.pad-mems button { display: grid; align-content: center; justify-items: center; gap: 4px; }
-.pad-mems button b { color: var(--lime); font: 700 clamp(16px, 4.8vw, 22px)/1 var(--mono); }
-.pad-mems button small { max-width: 95%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 11px/1 Arial, sans-serif; letter-spacing: 0; }
-.pad-mems button.empty small { color: #989385; }
+/* the band playing: a lit bar under its name, as a stereo's indicator */
+.pad-bands button.on::after { content: ''; position: absolute; left: 22%; right: 22%; bottom: 5px; height: 2px; border-radius: 1px;
+  background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
+/* 0.1.29: a memory key: its number in the corner (as on a preset key), the station's name big in the middle (two
+   lines when it needs them), a light on the one playing */
+.pad-mems button { position: relative; display: grid; align-content: center; justify-items: center; padding: 18px 8px 8px; border-radius: 7px;
+  background: linear-gradient(#34383a 0%, #24272a 9%, #1b1e20 50%, #121416 53%, #0b0c0d 100%); }
+.pad-mems button b { position: absolute; left: 9px; top: 7px; color: var(--lime); font: 400 clamp(15px, 4.2vw, 20px)/1 var(--mono);
+  text-shadow: 0 0 6px #d0f18355; }
+.pad-mems button small { max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  white-space: normal; overflow-wrap: anywhere; text-align: center; font: 600 clamp(13px, 3.6vw, 17px)/1.12 var(--sans); letter-spacing: .01em; color: #efe5cb; }
+.pad-mems button::after { content: ''; position: absolute; right: 9px; top: 9px; width: 7px; height: 7px; border-radius: 50%;
+  background: #1d2a27; box-shadow: inset 0 1px 1px #000; }
+.pad-mems button.on::after { background: var(--cyan); box-shadow: 0 0 8px var(--cyan), 0 0 2px #fff; }
+.pad-mems button.on small { color: var(--cyan); }
+.pad-mems button.empty b { color: #7d8a62; text-shadow: none; }
+.pad-mems button.empty small { color: #7d7a70; font-weight: 500; font-size: clamp(11px, 3vw, 13px); }
+.pad-views button { font: 400 14px/1 var(--mono); letter-spacing: .12em; }
 .pad-views button.on { color: var(--amber); border-color: #b28d50; background: linear-gradient(#3c3020, #18120a); text-shadow: 0 0 7px #ffbd6775; }
-.pad-row button { color: var(--lime); }
+.pad-row button { color: var(--lime); font: 400 15px/1 var(--mono); letter-spacing: .06em; }
 .pad-row .sel { color: var(--cyan); }
 .meters { display: none; flex: 1; min-height: 0; }
 .meters canvas { display: block; width: 100%; height: 100%; touch-action: manipulation; cursor: pointer; }
@@ -158,15 +193,21 @@ body:is([data-view=vu], [data-view=spec]) :is(.pad-bands, .pad-mems) { display: 
 }
 /* a tablet: bigger letters and keys */
 @media (min-width: 700px) and (min-height: 700px) {
-  .now { padding: 12px 18px; }
-  .now-top { font-size: 13px; }
-  .now-name { font-size: clamp(28px, 3.6vmax, 40px); }
-  .now-song { font-size: 17px; }
+  .now { padding: 14px 20px 16px; }
+  .now-top { font-size: 15px; }
+  .now-name { font-size: clamp(32px, 4vmax, 46px); }
+  .now-song { font-size: 20px; }
+  .now-lv { left: 20px; right: 20px; bottom: 6px; }
+  .now-lv i { height: 3px; }
   .pad button { min-height: 56px; font-size: 15px; }
-  .pad-bands button { font-size: 15px; }
-  .pad-mems button b { font-size: clamp(24px, 3vmax, 34px); }
-  .pad-mems button small { font-size: 15px; }
-  .pad-row button { font-size: 20px; }
+  .pad-bands button { font-size: 17px; }
+  .pad-mems button { padding: 26px 12px 12px; }
+  .pad-mems button b { left: 13px; top: 11px; font-size: clamp(22px, 2.6vmax, 30px); }
+  .pad-mems button::after { right: 13px; top: 14px; width: 9px; height: 9px; }
+  .pad-mems button small { font-size: clamp(18px, 2.2vmax, 24px); }
+  .pad-mems button.empty small { font-size: 15px; }
+  .pad-views button { font-size: 17px; }
+  .pad-row button { font-size: 21px; }
 }
 /* PWR off: the display and the AUX light out, and the front in the half dark of a stereo switched off (its keys
    unlit); a veil over the photo, so the looks' own filters stay */
@@ -199,21 +240,21 @@ body:is([data-view=vu], [data-view=spec]) :is(.pad-bands, .pad-mems) { display: 
 .rf-head { display: flex; justify-content: space-between; align-items: center; color: var(--cyan); font: 700 12px/1 var(--mono); letter-spacing: .12em; }
 .rf-head button, #rfGo, #rfNear, #rfKeep button { appearance: none; min-height: 44px; border: 1px solid #070809; border-radius: 5px; color: var(--ivory);
   background: linear-gradient(#3b3f40 0%, #272a2c 10%, #1e2123 49%, #141618 52%, #0c0d0e 100%); box-shadow: inset 0 1px #ffffff3b, 0 1px 2px #000b;
-  font: 700 13px/1 Arial, sans-serif; }
+  font: 700 13px/1 var(--sans); }
 .rf-head button { min-width: 44px; }
 .rf-row { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: end; }
 .rf-row label { display: grid; gap: 4px; font: 700 10px/1 var(--mono); letter-spacing: .1em; color: #aebd9b; }
 .rf-name { grid-column: 1 / -1; }
 .rf-row input, .rf-row select { min-height: 44px; border: 1px solid #4c4840; border-radius: 5px; background: #06090a; color: var(--cyan);
-  font: 16px/1.2 Arial, sans-serif; padding: 0 10px; box-shadow: inset 0 0 10px #000; }
+  font: 16px/1.2 var(--sans); padding: 0 10px; box-shadow: inset 0 0 10px #000; }
 #rfGo, #rfNear { padding: 0 14px; color: var(--amber); }
 #rfNear { color: var(--cyan); }
 .rf-msg { min-height: 1.2em; font: 12px/1.2 var(--mono); color: #aebd9b; }
 .rf-list { flex: 1; min-height: 120px; overflow-y: auto; display: grid; gap: 4px; align-content: start; }
 .rf-item { appearance: none; text-align: left; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 9px 10px;
   border: 1px solid #1b1d1f; border-radius: 5px; background: #0c0e0f; color: var(--ivory); }
-.rf-item b { font: 700 15px/1.2 Arial, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rf-item small { grid-column: 1; font: 12px/1.2 Arial, sans-serif; color: #98a39c; }
+.rf-item b { font: 700 15px/1.2 var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rf-item small { grid-column: 1; font: 12px/1.2 var(--sans); color: #98a39c; }
 .rf-item i { grid-row: 1 / 3; grid-column: 2; align-self: center; font: 700 11px/1 var(--mono); font-style: normal; color: #aebd9b; }
 .rf-item i.hifi { color: var(--amber); }
 .rf-item.on { border-color: #68968a; background: #101b19; }
@@ -222,7 +263,7 @@ body:is([data-view=vu], [data-view=spec]) :is(.pad-bands, .pad-mems) { display: 
 #rfKeep { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-top: 4px; }
 #rfKeep button { color: var(--lime); font-family: var(--mono); }
 #rfKeep button:disabled { opacity: .35; }
-.rf-help { font: 11px/1.3 Arial, sans-serif; color: #8a8f88; }
+.rf-help { font: 11px/1.3 var(--sans); color: #8a8f88; }
 @media (min-width: 560px) { .rf-row { grid-template-columns: 1fr 200px auto auto; } .rf-name { grid-column: auto; } #rfKeep { grid-template-columns: repeat(12, 1fr); } }
 #toast {
   position: fixed;
@@ -296,3 +337,7 @@ body:is([data-view=vu], [data-view=spec]) :is(.pad-bands, .pad-mems) { display: 
 @media (min-width: 560px) { .eq-presets { grid-template-columns: repeat(8, 1fr); } }
 @media (max-height: 560px) { .eq-card { gap: 5px; padding: 8px; } .rf-help#eqHelp { display: none; } .eq-presets button, .eq-users button { min-height: 34px; }
   .eq-track { min-height: 70px; } .eq-presets { grid-template-columns: repeat(8, 1fr); } }
+/* 0.1.29: the transport's arrows as big as the words beside them; on a narrow phone, the bands' names fit */
+.pad-row :is([data-k=prev], [data-k=next], .sel) { font-size: 20px; letter-spacing: 0; }
+@media (min-width: 700px) and (min-height: 700px) { .pad-row :is([data-k=prev], [data-k=next], .sel) { font-size: 26px; } }
+@media (max-width: 440px) { .pad-bands button { font-size: 12px; letter-spacing: 0; } }
