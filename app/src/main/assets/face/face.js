@@ -31,7 +31,7 @@ const DDIN = { img: 'img/front-ddin.jpg', w: 1683, h: 935, display: [466, 297, 9
     ['slot', 150, 118, 1380, 87], ['eject', 1513, 207, 101, 101, 1], ['aux', 1522, 398, 90, 90, 1], ['view', 466, 297, 934, 382]] };
 const el = id => document.getElementById(id);
 const app = window.Deck90Android || {                              // a browser: a stand-in, for a look at the face
-  state: () => JSON.stringify({ band: 'FM1', slot: 3, freq: '95.1', station: 'Metro', song: 'Un tema de prueba', playing: true, power: true, quality: 'AAC 128', path: 'AAC · c2.android.aac.decoder · SOFTWARE → PCM 16/44.1 → BLUETOOTH FiiO BTR3',
+  state: () => JSON.stringify({ band: 'FM1', slot: 3, freq: '95.1', station: 'Metro', song: 'Un tema de prueba', playing: true, power: true, quality: 'AAC 128', path: 'FLAC · c2.android.flac.decoder · SOFTWARE → PCM 16/44.1 → BLUETOOTH FiiO BTR3 · LDAC 96/24 990K',
     memories: ['Aspen', '80s80s', 'Metro', 'Rock & Pop', 'La 100', 'Vorterix', '', '', '', '', '', ''], wx: { t: 24.3, max: 28, min: 17, place: 'Buenos Aires' } }),
   search: (q, cc) => setTimeout(() => faceFound([{ name: 'Radio de prueba ' + (q || cc), url: 'http://x', codec: 'FLAC', bitrate: 0, cc: cc || 'AR', place: 'Buenos Aires' },
     { name: 'Otra radio', url: 'http://y', codec: 'MP3', bitrate: 128, cc: 'UY', place: '' }]), 300),
@@ -461,7 +461,7 @@ function read() {
   if (key === read.last) return;
   read.last = key;
   lfmTag(s);
-  el('nowPath').textContent = s.path || '';                           // 0.1.30: decoder → PCM → where it comes out
+  pathShow(s.path || '');                                               // 0.1.30: decoder → PCM → where it comes out
   if (disp) { if (track) disp.setTrack(track); else dispRadio(radio); }
   padSync(s);
   if (u) { if (s.mode === 'cd') cdNow(s, u); else if (s.mode === 'server') jfNow(s, u); else if (s.mode === 'aux') auxNow(s, u); else usbNow(s, u); return; }
@@ -943,6 +943,16 @@ function eqOpen() {
     'Tocá una curva o mové las bandas (dos toques: 0 dB). USER 1, 2 y 3 son tuyas: mantenelas apretadas para guardar ahí la curva que suena. Vale para la radio, USB, CD, SERVER, TEL y el auto.';
   el('eqBox').classList.add('show');
 }
+
+// 0.1.30: the sound's path under the song; 0.1.32: whole (it wraps), the Bluetooth codec lit, and touched while it
+// asks, the permission Android wants for that codec
+function pathShow(t) {
+  const p = el('nowPath'), esc = x => x.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  const m = / · ((?:SBC|AAC|APTX(?: HD)?|LDAC|LC3|OPUS|[A-Z0-9 ]+?) \d[\d.]*\/\d+(?: \d+K| ABR)?)$/.exec(t);
+  p.innerHTML = m ? esc(t.slice(0, m.index)) + ' · <b>' + esc(m[1]) + '</b>' : esc(t);
+  p.classList.toggle('ask', /TOCÁ PARA VER EL CÓDEC/.test(t));
+}
+el('nowPath').addEventListener('click', () => { if (el('nowPath').classList.contains('ask') && app.btAsk) app.btAsk(); });
 
 // ═══ MENÚ (0.1.29; DISP held): the equalizer, and Last.fm (the app keeps it and scrobbles: LastFm.kt). Last.fm wants
 // the person's own API account: its key and secret here, then CONECTAR opens Last.fm to allow Deck 90 and coming back

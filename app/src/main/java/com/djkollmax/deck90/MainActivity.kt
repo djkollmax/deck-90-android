@@ -847,6 +847,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 5) {
+            if (BtCodec.allowed(this)) { Now.changed(); toast("Bluetooth · leyendo el códec…") }
+            else toast("Sin ese permiso no se ve el códec del Bluetooth (se activa en Ajustes → Apps → Deck 90 → Permisos → Dispositivos cercanos)", 3500)
+            return
+        }
         if (requestCode == 4) {
             if (micAllowed()) toast("AUX · el VU y el espectro siguen lo que suena en la tablet")
             else toast("AUX · sin ese permiso el VU y el espectro quedan quietos (se activa en Ajustes → Apps → Deck 90 → Permisos → Micrófono)", 3500)
@@ -900,6 +905,10 @@ class MainActivity : AppCompatActivity() {
         }
         @JavascriptInterface fun lfmFinish() { LastFm.run { lfmFace(LastFm.finish()) } }
         @JavascriptInterface fun lfmOut() { LastFm.signOut(); lfmFace("") }
+        // 0.1.32: the line under the song touched while it's on Bluetooth: the permission its codec needs
+        @JavascriptInterface fun btAsk() {
+            if (Build.VERSION.SDK_INT >= 31 && !BtCodec.allowed(this@MainActivity)) main.post { requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 5) }
+        }
         @JavascriptInterface fun lfmPage(which: String) {
             val url = if (which == "create") "https://www.last.fm/api/account/create" else "https://www.last.fm/api/accounts"
             main.post { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }

@@ -40,7 +40,9 @@ back to the face.
 
 The VU meters and the spectrum measure the sound coming out of the speaker, at the moment it's heard. Under the song, a
 small line says the sound's path: the decoder Android uses, the audio it hands on (for example PCM 16/44.1) and where
-it comes out (speaker, headphones, USB or Bluetooth, with the device's name).
+it comes out (speaker, headphones, USB or Bluetooth, with the device's name and, when the phone lets it be read, the
+Bluetooth codec: LDAC, aptX HD, AAC…; the first time, touching the line, Android asks for the Nearby devices
+permission).
 
 ### The stereo's keys
 

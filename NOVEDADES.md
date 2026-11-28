@@ -1,5 +1,16 @@
 # Novedades
 
+## 0.1.32 — 2026-11-28
+
+### Cambiado
+- **La línea del sonido, entera:** ya no se corta; si no entra, sigue en el renglón de abajo.
+
+### Nuevo
+- **El códec del Bluetooth** (SBC, AAC, aptX, aptX HD, LDAC…) al final de esa línea, encendido en ámbar, con su
+  frecuencia y bits (y en LDAC, su calidad: 990K, 660K, 330K o ABR). Android no lo da por la vía normal, así que se
+  lee por otro camino: la primera vez la línea dice TOCÁ PARA VER EL CÓDEC y, al tocarla, Android pide el permiso de
+  Dispositivos cercanos. Si el teléfono no lo deja leer igual, la línea dice ANDROID NO LO DICE.
+
 ## 0.1.31 — 2026-11-28
 
 ### Arreglado

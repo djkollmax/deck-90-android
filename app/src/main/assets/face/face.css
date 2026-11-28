@@ -375,7 +375,10 @@ body:is([data-view=vu], [data-view=spec]) :is(.pad-bands, .pad-mems) { display: 
 .now-tags { flex: 0 1 auto; }
 
 /* 0.1.30: the sound's path, small under the song: the decoder, the PCM, where it comes out */
-.now-path { margin-top: 4px; min-height: 1.2em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-  font: 400 11px/1.2 var(--mono); letter-spacing: .04em; color: #7f9c94; }
+.now-path { margin-top: 4px; min-height: 1.2em; overflow: hidden; white-space: normal; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;              /* 0.1.32: all of it, on two or three lines */
+  font: 400 11px/1.3 var(--mono); letter-spacing: .03em; color: #7f9c94; }
+.now-path b { font-weight: 400; color: #ffd27a; text-shadow: 0 0 6px #ffb34755; }          /* the Bluetooth codec, lit */
 .now-path:empty { display: none; }
 @media (min-width: 700px) and (min-height: 700px) { .now-path { font-size: 13px; } }
+.now-path.ask { color: #c9b27a; text-decoration: underline dotted #c9b27a80; text-underline-offset: 3px; cursor: pointer; }

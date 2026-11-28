@@ -38,7 +38,9 @@ de vuelta al frente.
 
 Los VU y el espectro miden el sonido que sale por el parlante, en el momento en que se escucha. Debajo del tema, una
 línea chica dice por dónde pasa el sonido: el decodificador que usa Android, el audio que sale de ahí (por ejemplo
-PCM 16/44.1) y por dónde sale (parlante, auriculares, USB o Bluetooth, con el nombre del equipo).
+PCM 16/44.1) y por dónde sale (parlante, auriculares, USB o Bluetooth, con el nombre del equipo y, si el teléfono lo deja leer, el
+códec del Bluetooth: LDAC, aptX HD, AAC…; la primera vez, tocando la línea, Android pide el permiso de Dispositivos
+cercanos).
 
 ### Las teclas del estéreo
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.32
+
+- The path line wraps (up to three lines) instead of ending in an ellipsis.
+- `BtCodec` (AudioPath.kt): on Bluetooth, the A2DP codec after the device's name: `BluetoothA2dp.getCodecStatus` (a
+  system API) through `HiddenApiBypass` (org.lsposed.hiddenapibypass 4.3, Apache-2.0), its type (or the extended
+  codec's name on Android 14+), rate and bits flags, and LDAC's quality from codec-specific 1. It needs
+  BLUETOOTH_CONNECT, asked only when the line is touched (`btAsk`, request 5); a phone whose Bluetooth refuses gets
+  "CÓDEC: ANDROID NO LO DICE" once and isn't asked again. Read at most every 3 s. Test: `BtCodec.describe`.
+- Gradle reads Maven Central from Google's mirror first (Central answered CI with 429 twice today).
+
 ## 0.1.31
 
 - DISP held on the face opened nothing: `key()` turned DISP's display before it reached the held check, so the hold
