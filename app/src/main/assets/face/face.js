@@ -192,6 +192,7 @@ function key(k, hold) {
     return;
   }
   if (k === 'hdb') { look.dimI = (look.dimI + 1) % STEREO_DIM.length; lookApply(); toast('HDB · brillo ' + STEREO_DIM_NAME[look.dimI], 1200); return; }
+  if (k === 'disp' && hold) { menuOpen(); return; }                 // 0.1.29: DISP held: MENÚ (0.1.31: before DISP's own turn)
   if (k === 'disp') {
     look.disp = STEREO_DISP[(STEREO_DISP.indexOf(look.disp) + 1) % STEREO_DISP.length]; lookApply();
     if (/temp/.test(look.disp)) app.key('weather', false);           // the temperature where the phone is: the app asks
@@ -200,7 +201,6 @@ function key(k, hold) {
   }
   if (k === 'scan' && hold && (view.mode || 'radio') === 'radio') { finderOpen(true); return; }   // as on the PC: held, any station in the world
   if ((k === 'sel' && hold) || k === 'eq') { eqOpen(); return; }   // 0.1.28: SEL held (or EQ standing up): the equalizer
-  if (k === 'disp' && hold) { menuOpen(); return; }                 // 0.1.29: DISP held: MENÚ (the equalizer, Last.fm)
   app.key(k, !!hold);
   setTimeout(read, 60);
 }

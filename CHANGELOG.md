@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.31
+
+- DISP held on the face opened nothing: `key()` turned DISP's display before it reached the held check, so the hold
+  only cycled the display. The held check now comes first (the pad's DISP was right).
+
 ## 0.1.30
 
 - `AudioPath.kt`: the sound's path in a line under the song (`path` in the state): the decoder (`AnalyticsListener`:

@@ -1,5 +1,11 @@
 # Novedades
 
+## 0.1.31 — 2026-11-28
+
+### Arreglado
+- **DISP mantenido en el frente del estéreo** abre el MENÚ, igual que la tecla DISP de abajo (antes solo cambiaba lo
+  que muestra el display).
+
 ## 0.1.30 — 2026-11-28
 
 ### Nuevo
