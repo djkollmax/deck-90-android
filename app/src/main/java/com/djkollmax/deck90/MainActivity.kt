@@ -194,6 +194,7 @@ class MainActivity : AppCompatActivity() {
                 else if (store.mode == "server") Jf.quality(Jf.song(Jf.parse(c?.currentMediaItem?.mediaId) ?: "")) else quality(c))
             .put("memo", now < memo).put("scan", scanning).put("power", Now.power).put("greet", Now.greeting(now)).put("flash", flash).put("sleep", Sleep.left(now))
             .put("lfm", LastFm.signedIn).put("lfmAt", LastFm.sentAt)                 // 0.1.29: Last.fm on, and when one last went
+            .put("path", AudioPath.now(this, controller?.isPlaying == true))   // 0.1.30: decoder → PCM → where it comes out
             // 0.1.11: every song of the disc, folder or queue (the big keys scroll), not only the first twelve
             .put("memories", JSONArray(if (store.mode == "server") jfQueue(c).take(MAX_KEYS).map { it.name } else if (store.mode == "cd") Cd.numbers().take(MAX_KEYS).map { Cd.title(it) } else if (usb) usbSongs(c) ?: emptyList<String>()
                 else store.memories(band).map { it?.name ?: "" }))

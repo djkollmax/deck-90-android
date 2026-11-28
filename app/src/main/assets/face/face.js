@@ -31,7 +31,7 @@ const DDIN = { img: 'img/front-ddin.jpg', w: 1683, h: 935, display: [466, 297, 9
     ['slot', 150, 118, 1380, 87], ['eject', 1513, 207, 101, 101, 1], ['aux', 1522, 398, 90, 90, 1], ['view', 466, 297, 934, 382]] };
 const el = id => document.getElementById(id);
 const app = window.Deck90Android || {                              // a browser: a stand-in, for a look at the face
-  state: () => JSON.stringify({ band: 'FM1', slot: 3, freq: '95.1', station: 'Metro', song: 'Un tema de prueba', playing: true, power: true, quality: 'AAC 128',
+  state: () => JSON.stringify({ band: 'FM1', slot: 3, freq: '95.1', station: 'Metro', song: 'Un tema de prueba', playing: true, power: true, quality: 'AAC 128', path: 'AAC · c2.android.aac.decoder · SOFTWARE → PCM 16/44.1 → BLUETOOTH FiiO BTR3',
     memories: ['Aspen', '80s80s', 'Metro', 'Rock & Pop', 'La 100', 'Vorterix', '', '', '', '', '', ''], wx: { t: 24.3, max: 28, min: 17, place: 'Buenos Aires' } }),
   search: (q, cc) => setTimeout(() => faceFound([{ name: 'Radio de prueba ' + (q || cc), url: 'http://x', codec: 'FLAC', bitrate: 0, cc: cc || 'AR', place: 'Buenos Aires' },
     { name: 'Otra radio', url: 'http://y', codec: 'MP3', bitrate: 128, cc: 'UY', place: '' }]), 300),
@@ -454,13 +454,14 @@ function read() {
   const track = usbOn ? (s.mode === 'cd' ? cdTrack(s, u, extra) : s.mode === 'server' ? jfTrack(s, u, extra) : s.mode === 'aux' ? auxTrack(s, u, extra) : usbTrack(s, u, extra)) : null;
   if (track && ddin) ddTrack(track, s, u);
   if (ddin && disp) { const t = new Date(); disp.setClock(two(t.getHours()) + ':' + two(t.getMinutes())); disp.setTemp(wxTemp(s)); }
-  const key = JSON.stringify([track || radio, off, s.memories, s.scan, s.slot, s.band, s.mode, s.lfm, s.lfmAt]);
+  const key = JSON.stringify([track || radio, off, s.memories, s.scan, s.slot, s.band, s.mode, s.lfm, s.lfmAt, s.path]);
   face.classList.toggle('off', off);
   el('stereoView').classList.toggle('aux-on', live);
   if (usbOn && disp && !off) disp.setElapsed(u.pos || 0);
   if (key === read.last) return;
   read.last = key;
   lfmTag(s);
+  el('nowPath').textContent = s.path || '';                           // 0.1.30: decoder → PCM → where it comes out
   if (disp) { if (track) disp.setTrack(track); else dispRadio(radio); }
   padSync(s);
   if (u) { if (s.mode === 'cd') cdNow(s, u); else if (s.mode === 'server') jfNow(s, u); else if (s.mode === 'aux') auxNow(s, u); else usbNow(s, u); return; }

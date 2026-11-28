@@ -36,7 +36,9 @@ de vuelta al frente.
 - **ESPECTRO:** un analizador de barras bien gruesas (10 parado, 14 acostado). Tocándolo cambia de color, con diez de equipos de los 90: FL 90, CIAN,
   ÁMBAR, AZUL FL, LED 3 COLORES, LED ROJO, SHOWROOM, DP940, ZAFIRO y HIELO.
 
-Los VU y el espectro miden el sonido que sale por el parlante, en el momento en que se escucha.
+Los VU y el espectro miden el sonido que sale por el parlante, en el momento en que se escucha. Debajo del tema, una
+línea chica dice por dónde pasa el sonido: el decodificador que usa Android, el audio que sale de ahí (por ejemplo
+PCM 16/44.1) y por dónde sale (parlante, auriculares, USB o Bluetooth, con el nombre del equipo).
 
 ### Las teclas del estéreo
 

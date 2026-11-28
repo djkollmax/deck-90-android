@@ -132,6 +132,7 @@ class RadioService : MediaLibraryService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         Sleep.attach(player)
+        player.addAnalyticsListener(AudioPath)                            // 0.1.30: the decoder and the PCM, for the line under the station
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
                 // 0.1.12: a station's stream that ended by itself (its server closed it: some do every so often) went

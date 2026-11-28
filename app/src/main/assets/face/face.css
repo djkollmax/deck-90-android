@@ -135,8 +135,9 @@ html, body {
    lines when it needs them), a light on the one playing */
 .pad-mems button { position: relative; display: grid; align-content: center; justify-items: center; padding: 18px 8px 8px; border-radius: 7px;
   background: linear-gradient(#34383a 0%, #24272a 9%, #1b1e20 50%, #121416 53%, #0b0c0d 100%); }
-.pad-mems button b { position: absolute; left: 9px; top: 7px; color: var(--lime); font: 400 clamp(15px, 4.2vw, 20px)/1 var(--mono);
-  text-shadow: 0 0 6px #d0f18355; }
+.pad-mems button b { position: absolute; left: 9px; top: 6px; color: #dcff8a; font: 400 clamp(19px, 5.4vw, 26px)/1 var(--mono);
+  text-shadow: 0 0 2px #f2ffc8b0, 0 0 9px #c8f06cb0, 0 0 18px #a8e04c55; }   /* 0.1.30: bigger, and lit like a display */
+.pad-mems button.on b { color: #f2ffd0; text-shadow: 0 0 2px #fff, 0 0 10px #d8ff7ad0, 0 0 22px #b8f05a80; }
 .pad-mems button small { max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
   white-space: normal; overflow-wrap: anywhere; text-align: center; font: 600 clamp(13px, 3.6vw, 17px)/1.12 var(--sans); letter-spacing: .01em; color: #efe5cb; }
 .pad-mems button::after { content: ''; position: absolute; right: 9px; top: 9px; width: 7px; height: 7px; border-radius: 50%;
@@ -202,7 +203,7 @@ body:is([data-view=vu], [data-view=spec]) :is(.pad-bands, .pad-mems) { display: 
   .pad button { min-height: 56px; font-size: 15px; }
   .pad-bands button { font-size: 17px; }
   .pad-mems button { padding: 26px 12px 12px; }
-  .pad-mems button b { left: 13px; top: 11px; font-size: clamp(22px, 2.6vmax, 30px); }
+  .pad-mems button b { left: 13px; top: 10px; font-size: clamp(28px, 3.2vmax, 38px); }
   .pad-mems button::after { right: 13px; top: 14px; width: 9px; height: 9px; }
   .pad-mems button small { font-size: clamp(18px, 2.2vmax, 24px); }
   .pad-mems button.empty small { font-size: 15px; }
@@ -372,3 +373,9 @@ body:is([data-view=vu], [data-view=spec]) :is(.pad-bands, .pad-mems) { display: 
 .lfm:not([data-st=wait]) #lfmDone { display: none; }
 .now-tags .now-q { max-width: none; flex: 0 1 auto; min-width: 0; }
 .now-tags { flex: 0 1 auto; }
+
+/* 0.1.30: the sound's path, small under the song: the decoder, the PCM, where it comes out */
+.now-path { margin-top: 4px; min-height: 1.2em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  font: 400 11px/1.2 var(--mono); letter-spacing: .04em; color: #7f9c94; }
+.now-path:empty { display: none; }
+@media (min-width: 700px) and (min-height: 700px) { .now-path { font-size: 13px; } }

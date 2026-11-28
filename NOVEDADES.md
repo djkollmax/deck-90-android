@@ -1,5 +1,17 @@
 # Novedades
 
+## 0.1.30 — 2026-11-28
+
+### Nuevo
+- **Por dónde pasa el sonido:** debajo del tema, una línea chica con el decodificador que Android le dio a Deck 90
+  (su nombre, y si es el de Android, por software, o el del chip del teléfono, por hardware), el audio que sale de
+  ahí (por ejemplo PCM 16/44.1) y por dónde sale: el parlante, auriculares, un DAC por USB o un equipo Bluetooth con
+  su nombre. El códec del Bluetooth (SBC, AAC, aptX, LDAC) no aparece: Android no se lo dice a las apps, solo en las
+  opciones de desarrollador.
+
+### Cambiado
+- Los números de las memorias, más grandes y encendidos como en un display.
+
 ## 0.1.29 — 2026-11-28
 
 ### Cambiado

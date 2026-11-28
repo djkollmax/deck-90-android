@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.30
+
+- `AudioPath.kt`: the sound's path in a line under the song (`path` in the state): the decoder (`AnalyticsListener`:
+  its name from `onAudioDecoderInitialized`, software for Android's own `c2.android.*`/`OMX.google.*`, hardware for
+  the chip maker's), the format from `onAudioInputFormatChanged` ("SIN COMPRIMIR" for a CD's PCM), the PCM to the
+  `AudioTrack` from `onAudioTrackInitialized` (or OFFLOAD), and where media comes out (`getAudioDevicesForAttributes`
+  on Android 13+, else the likeliest output): its type and product name. The Bluetooth codec isn't public API
+  (`BluetoothA2dp.getCodecStatus` is a system API), so it isn't shown. Tests: `AudioPathTest`.
+- The memory keys' numbers bigger and lit (a layered glow, brighter on the one playing).
+
 ## 0.1.29
 
 - The keys and the station under the face: the face's own fonts (`assets/face/fonts/`, SIL OFL, THIRD_PARTY.md):

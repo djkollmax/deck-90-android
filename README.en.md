@@ -38,7 +38,9 @@ back to the face.
 - **ESPECTRO:** an analyzer with thick bars (10 standing, 14 lying down). Touching it changes its colour, ten of them from '90s gear: FL 90, CIAN, ÁMBAR,
   AZUL FL, LED 3 COLORES, LED ROJO, SHOWROOM, DP940, ZAFIRO and HIELO.
 
-The VU meters and the spectrum measure the sound coming out of the speaker, at the moment it's heard.
+The VU meters and the spectrum measure the sound coming out of the speaker, at the moment it's heard. Under the song, a
+small line says the sound's path: the decoder Android uses, the audio it hands on (for example PCM 16/44.1) and where
+it comes out (speaker, headphones, USB or Bluetooth, with the device's name).
 
 ### The stereo's keys
 
