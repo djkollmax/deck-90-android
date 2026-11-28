@@ -211,6 +211,8 @@
       for (let b = 0; b < SP_BANDS; b++) this._spec[b] = bands ? clamp(bands[b]) : 0;
       return this;
     }
+    // 7.10.43: LOUD lit (red) while the equalizer shapes the sound, as on the DP940's
+    setLoud(on) { this._alive(); if (Boolean(on) !== Boolean(this.state.loud)) { this.state.loud = Boolean(on); this._renderFooter(); } return this; }
     setClock(text) { this._alive(); text = safeText(text).slice(0, 8); if (text !== this.state.clock) { this.state.clock = text; this._renderFooter(); } return this; }
     setTemp(text) { this._alive(); text = safeText(text).slice(0, 8); if (text !== this.state.temp) { this.state.temp = text; this._renderFooter(); } return this; }
 
@@ -268,7 +270,7 @@
         if (t.disc) items.push({ text: 'DISC', o: { fill: lit, 'font-size': S }, drop: 1 });
         this._progress(left ? t.elapsed / t.length : -1);
       } else {
-        items.push({ text: 'LOUD', o: { 'font-size': S }, drop: 2 });
+        items.push({ text: 'LOUD', o: { 'font-size': S, fill: this.state.loud ? '#ff1e1e' : '#809641' }, drop: 2 });   // 7.10.43: lit with the equalizer
         items.push(r.quality ? { text: r.quality, o: { fill: lit, 'font-size': S, 'letter-spacing': 1 } } : { text: 'MTL', o: { 'font-size': S }, drop: 3 });
         items.push({ text: r.live ? 'LIVE' : 'TUNED', o: { fill: r.live ? lit : '#809641', 'font-size': S } });
         items.push({ text: 'RAND', o: { 'font-size': S }, drop: 1 });

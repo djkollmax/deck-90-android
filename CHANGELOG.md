@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.36
+
+- Face synced from deck-90 7.10.43: `setLoud(on)` on both displays. The state's `loud` (Eq on, any band not 0) feeds it,
+  so LOUD lights red with a curve and is unlit on FLAT or off.
+
 ## 0.1.35
 
 - DISP on the temperature: the day's high and low were written with ↑ and ↓, which neither the 16-segment font nor the

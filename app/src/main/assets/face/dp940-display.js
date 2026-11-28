@@ -19,7 +19,8 @@
    7.10.22, marked "source": setTrack({ source }) names what plays under PLAY (CD unless told: USB for Deck 90 for
    Android's pendrive).
    7.10.28, marked "blank cells": a space between words shows its cell's unlit segments, as every other cell does.
-   7.10.30, marked "ddin": Deck90Display.FONT, the 16-segment font, for Deck 90's double-DIN display. */
+   7.10.30, marked "ddin": Deck90Display.FONT, the 16-segment font, for Deck 90's double-DIN display.
+   7.10.43, marked "loud": setLoud(on) lights LOUD in red (the equalizer on, not flat); unlit it takes MONO's off colour. */
 (function(globalThis){
 'use strict';
 /** Original DECK 90 16-segment geometry. Coordinates use SVG y-down. */
@@ -149,6 +150,13 @@ class Deck90Display {
     }
     if ('playing' in track) return this.setPlayback(Boolean(track.playing));
     this._renderText();
+    return this;
+  }
+
+  // Deck 90 7.10.43, "loud": LOUD lit (red) while the equalizer shapes the sound
+  setLoud(on) {
+    this._assertAlive();
+    if (Boolean(on) !== Boolean(this.state.loud)) { this.state.loud = Boolean(on); this._renderFooter(); }
     return this;
   }
 
@@ -352,7 +360,8 @@ class Deck90Display {
       if (track.number) { const n = track.number, size = n < 100 ? 45 : n < 1000 ? 31 : 24; this._footer.append(label(String(n), 956, 121 - (45 - size) * .15, { fill: '#ffdf4f', 'font-size': size })); }   // info
     } else {
       const quality = this.state.radio.quality;   // info: the quality in place of MTL and B-SKIP
-      for (const [text, x] of [['LOUD', 423], ...(quality ? [] : [['MTL', 521], ['B-SKIP', 660]]), ['REP', 783], ['RAND', 866]]) this._footer.append(label(text, x, 180, { 'font-size': 22 }));
+      this._footer.append(label('LOUD', 423, 180, { 'font-size': 22, fill: this.state.loud ? '#ff1e1e' : '#809641' }));   // loud
+      for (const [text, x] of [...(quality ? [] : [['MTL', 521], ['B-SKIP', 660]]), ['REP', 783], ['RAND', 866]]) this._footer.append(label(text, x, 180, { 'font-size': 22 }));
       if (quality) this._footer.append(label(quality, 560, 180, { fill: '#ffdd50', 'font-size': 24, 'letter-spacing': 1 }));
       this._footer.append(label(String(this.state.radio.preset), 956, 121, { fill: '#ffdf4f', 'font-size': 45 }));
     }

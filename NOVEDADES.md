@@ -1,5 +1,11 @@
 # Novedades
 
+## 0.1.36 — 2026-11-28
+
+### Cambiado
+- **LOUD en rojo con el ecualizador:** en el display del estéreo, LOUD se prende en rojo cuando el ecualizador está
+  prendido con una curva (ROCK, POP, la tuya…) y queda apagado en FLAT o con el ecualizador apagado. Igual en la PC.
+
 ## 0.1.35 — 2026-11-28
 
 ### Arreglado
