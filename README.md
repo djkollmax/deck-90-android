@@ -33,7 +33,7 @@ de vuelta al frente.
 - **RADIO:** las bandas y las doce memorias como teclas grandes, con el nombre de cada radio. Una memoria mantenida
   guarda ahí la que suena.
 - **VU:** dos VU de aguja. Tocándolos cambian de cara: ÁMBAR, CREMA o HI-FI 90.
-- **ESPECTRO:** un analizador de 14 bandas. Tocándolo cambia de color, con diez de equipos de los 90: FL 90, CIAN,
+- **ESPECTRO:** un analizador de barras bien gruesas (10 parado, 14 acostado). Tocándolo cambia de color, con diez de equipos de los 90: FL 90, CIAN,
   ÁMBAR, AZUL FL, LED 3 COLORES, LED ROJO, SHOWROOM, DP940, ZAFIRO y HIELO.
 
 Los VU y el espectro miden el sonido que sale por el parlante, en el momento en que se escucha.
@@ -52,7 +52,7 @@ Son las mismas que en la PC:
   día si viajás. LOC otra vez vuelve a la banda de antes. **Mantenida**, abre la búsqueda con todas las de la zona
   (también **CERCA** en la búsqueda). La primera vez pide la ubicación aproximada.
 - **VOL ▲** sube de a un paso y **▼** de a tres. **ATT** silencia. El volumen se ve grande en el display.
-- **DISP** cambia lo que muestra: NORMAL, HORA, TEMPERATURA (la de donde estés; la primera vez pide la ubicación
+- **DISP** cambia lo que muestra (**mantenido** abre el **MENÚ**: el ecualizador y [Last.fm](#lastfm)): NORMAL, HORA, TEMPERATURA (la de donde estés; la primera vez pide la ubicación
   aproximada), HORA Y TEMPERATURA y TIEMPO.
 - **SDM** recorre los 36 colores y looks del display de la PC, incluidos los que cambian el frente entero (TOKIO,
   ESTUDIO, TITANIO). Mantenido, vuelve al anterior.
@@ -76,6 +76,17 @@ El DE-90 de la PC: diez bandas de 31 Hz a 16 kHz, de −12 a +12 dB. Se abre con
   suena. Dos toques en una banda la vuelven a 0.
 - Vale para todo lo que suena en Deck 90: la radio, USB, CD, SERVER, TEL y el auto. No para AUX, que es el sonido de
   otra app. Los VU y el espectro miden el sonido ya ecualizado, y un refuerzo grande no satura.
+
+## Last.fm
+
+Como en la PC: manda a tu perfil de Last.fm lo que suena en Deck 90 (la radio, el CD, USB, SERVER y TEL; AUX no,
+porque Spotify y las otras apps ya lo hacen solas), también con la pantalla apagada y en el auto.
+
+1. Creá una cuenta de API en Last.fm (gratis): **DISP mantenido** → MENÚ → LAST.FM → CREAR LA CUENTA DE API.
+2. Pegá la **API key** y el **secret** y tocá **CONECTAR**. Se abre Last.fm: autorizá a Deck 90 y volvé a la app.
+
+Al lado de la calidad aparece **LAST.FM**, que se prende en rojo cuando manda un tema. Tu contraseña de Last.fm nunca
+pasa por Deck 90.
 
 ## USB y CD
 
@@ -187,4 +198,4 @@ Android Auto muestra solo las apps de Play Store, salvo que lo habilites una vez
 - Buscar y elegir radios por voz en Android Auto.
 - Una búsqueda de radios mejor.
 - Ver la radio en la tele desde la tablet, con la tablet apagada.
-- El historial de temas y Last.fm.
+- El historial de temas.

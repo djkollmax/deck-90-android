@@ -15,7 +15,7 @@
     <i class="st-aux" style="left:93.753%;top:53.247%;width:1.299%;height:4.824%"></i>
   </div>
   <section class="now" id="now" aria-label="Sintonía actual">
-    <div class="now-top"><span class="now-band" id="nowBand">FM1 · 1</span><span class="now-q" id="nowQ"></span></div>
+    <div class="now-top"><span class="now-band" id="nowBand">FM1 · 1</span><span class="now-tags"><span class="now-lfm" id="nowLfm" title="Last.fm">LAST.FM</span><span class="now-q" id="nowQ"></span></span></div>
     <div class="now-name" id="nowName">DECK 90</div>
     <div class="now-song" id="nowSong"></div>
     <div class="now-lv" aria-hidden="true"><i id="lvL"></i><i id="lvR"></i></div>
@@ -87,6 +87,26 @@
     <div class="eq-users" id="eqUsers"></div>
     <div class="rf-help" id="eqHelp">Tocá una curva o mové las bandas (dos toques: 0 dB). USER 1, 2 y 3 son tuyas: mantenelas
       apretadas para guardar ahí la curva que suena. Vale para la radio, USB, CD, SERVER, TEL y el auto.</div>
+  </div>
+</div>
+<!-- 0.1.29: MENÚ (DISP held): the equalizer and Last.fm -->
+<div id="menuBox" class="sheet" role="dialog" aria-label="Menú">
+  <div class="rf-card menu-card">
+    <div class="rf-head"><span>MENÚ</span><button type="button" id="menuClose" aria-label="Cerrar">✕</button></div>
+    <button type="button" class="menu-go" id="menuEq">ECUALIZADOR <small>DE-90 · 10 BANDAS</small></button>
+    <section class="lfm" id="lfmBox">
+      <div class="lfm-head"><b>LAST.FM</b><span id="lfmState">—</span></div>
+      <div class="rf-msg" id="lfmMsg"></div>
+      <div class="lfm-keys" id="lfmKeys">
+        <label>API KEY<input id="lfmKey" spellcheck="false" autocomplete="off" autocapitalize="none" placeholder="32 letras y números"></label>
+        <label>SECRET<input id="lfmSecret" spellcheck="false" autocomplete="off" autocapitalize="none" placeholder="32 letras y números"></label>
+        <div class="lfm-links"><button type="button" id="lfmCreate">CREAR LA CUENTA DE API</button><button type="button" id="lfmMine">VER LAS MÍAS</button></div>
+      </div>
+      <div class="lfm-go"><button type="button" id="lfmGo">CONECTAR</button><button type="button" id="lfmDone">LISTO, YA AUTORICÉ</button><button type="button" id="lfmOut">SALIR</button></div>
+      <div class="rf-help">Manda a tu perfil lo que suena en Deck 90: la radio, el CD, USB, SERVER y TEL (AUX no: Spotify y las otras apps
+        ya lo hacen solas). Last.fm pide una cuenta de API tuya, gratis: creala, copiá la API key y el secret acá y tocá CONECTAR.
+        Se abre Last.fm para que autorices a Deck 90; al volver queda conectado. Tu contraseña de Last.fm nunca pasa por Deck 90.</div>
+    </section>
   </div>
 </div>
 <div id="toast" role="status"></div>

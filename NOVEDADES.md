@@ -8,6 +8,16 @@
   abajo una tira con el nivel de los dos canales. Las memorias tienen el número en la esquina, el nombre de la radio
   grande y en dos renglones si hace falta, y una luz en la que suena; las vacías dicen Vacía. La banda que suena tiene
   su rayita encendida.
+- **El espectro con barras bien gruesas:** diez en vez de catorce, con el celular o la tablet parados (acostados, con
+  el espectro bien ancho, siguen siendo catorce), y menos espacio entre barra y barra.
+
+### Nuevo
+- **Last.fm:** manda a tu perfil lo que suena en Deck 90, como en la PC: la radio, el CD, USB, SERVER y TEL (AUX no:
+  Spotify y las otras apps ya lo hacen solas). Se configura en **MENÚ**, que se abre con **DISP mantenido**: pegás la
+  API key y el secret de tu cuenta de API de Last.fm (gratis), tocás CONECTAR, autorizás a Deck 90 en Last.fm y al
+  volver queda conectado. Al lado de la calidad aparece LAST.FM, que se prende en rojo cuando manda un tema. Sigue
+  mandando con la pantalla apagada y en el auto; sin internet, los temas esperan y se mandan después.
+- **MENÚ** (DISP mantenido) también abre el ecualizador.
 
 ## 0.1.28 — 2026-11-28
 

@@ -4,8 +4,10 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -96,7 +98,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     // out of sight (another app, the screen off) the face stops drawing and asking: the radio goes on in the service
-    override fun onResume() { super.onResume(); web.onResume(); web.resumeTimers() }
+    override fun onResume() {
+        super.onResume(); web.onResume(); web.resumeTimers()
+        // 0.1.29: back from Last.fm's page in the browser: the session, by itself
+        if (LastFm.status().optBoolean("waiting")) LastFm.run { val err = LastFm.finish(); lfmFace(err) }
+    }
+    private fun lfmFace(err: String) = main.post { web.evaluateJavascript("window.faceLfm&&faceLfm(${JSONObject.quote(err)},${LastFm.status()})", null) }
     override fun onPause() { web.onPause(); web.pauseTimers(); super.onPause() }
     override fun onDestroy() { web.destroy(); super.onDestroy() }
 
@@ -186,6 +193,7 @@ class MainActivity : AppCompatActivity() {
             .put("mono", band == "AM" && !tuned).put("quality", if (aux != null) aux.optString("app").uppercase() else if (store.mode == "cd" && Cd.status == "audio" && Cd.parse(c?.currentMediaItem?.mediaId) != null) "PCM 16/44.1"
                 else if (store.mode == "server") Jf.quality(Jf.song(Jf.parse(c?.currentMediaItem?.mediaId) ?: "")) else quality(c))
             .put("memo", now < memo).put("scan", scanning).put("power", Now.power).put("greet", Now.greeting(now)).put("flash", flash).put("sleep", Sleep.left(now))
+            .put("lfm", LastFm.signedIn).put("lfmAt", LastFm.sentAt)                 // 0.1.29: Last.fm on, and when one last went
             // 0.1.11: every song of the disc, folder or queue (the big keys scroll), not only the first twelve
             .put("memories", JSONArray(if (store.mode == "server") jfQueue(c).take(MAX_KEYS).map { it.name } else if (store.mode == "cd") Cd.numbers().take(MAX_KEYS).map { Cd.title(it) } else if (usb) usbSongs(c) ?: emptyList<String>()
                 else store.memories(band).map { it?.name ?: "" }))
@@ -879,6 +887,22 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface fun eqUse(name: String): Boolean = Eq.use(name)
         @JavascriptInterface fun eqBand(i: Int, db: Double) { Eq.band(i, db.toFloat()) }
         @JavascriptInterface fun eqKeep(slot: Int): Boolean = Eq.keep(slot)
+        // 0.1.29: Last.fm (LastFm.kt): its state; CONECTAR (the key and the secret, then Last.fm's page in the browser);
+        // LISTO (the session, if coming back didn't already); SALIR; the pages to make or see the API account
+        @JavascriptInterface fun lfm(): String { LastFm.load(this@MainActivity); return LastFm.status().toString() }
+        @JavascriptInterface fun lfmBegin(key: String, secret: String) {
+            LastFm.run {
+                val (url, err) = LastFm.begin(key, secret)
+                if (url != null) main.post { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
+                lfmFace(err)
+            }
+        }
+        @JavascriptInterface fun lfmFinish() { LastFm.run { lfmFace(LastFm.finish()) } }
+        @JavascriptInterface fun lfmOut() { LastFm.signOut(); lfmFace("") }
+        @JavascriptInterface fun lfmPage(which: String) {
+            val url = if (which == "create") "https://www.last.fm/api/account/create" else "https://www.last.fm/api/accounts"
+            main.post { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
+        }
         @JavascriptInterface fun discs(): String = discsJson()
         // SERVER (Jellyfin): sign in (the password goes to the server and is forgotten: the token is kept), the lists, play
         @JavascriptInterface fun jfSignIn(server: String, user: String, pw: String) {

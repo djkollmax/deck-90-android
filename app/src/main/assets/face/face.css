@@ -341,3 +341,34 @@ body:is([data-view=vu], [data-view=spec]) :is(.pad-bands, .pad-mems) { display: 
 .pad-row :is([data-k=prev], [data-k=next], .sel) { font-size: 20px; letter-spacing: 0; }
 @media (min-width: 700px) and (min-height: 700px) { .pad-row :is([data-k=prev], [data-k=next], .sel) { font-size: 26px; } }
 @media (max-width: 440px) { .pad-bands button { font-size: 12px; letter-spacing: 0; } }
+
+/* 0.1.29: Last.fm's tag beside the quality (red for a moment when a song goes), and MENÚ (DISP held) */
+.now-tags { display: flex; gap: 6px; align-items: center; min-width: 0; flex: none; max-width: 60%; }
+.now-lfm { display: none; flex: none; padding: 2px 6px; border: 1px solid #5a2a2a; border-radius: 3px; color: #c98a84; background: #140909;
+  text-shadow: none; letter-spacing: .06em; transition: background .3s, color .3s, box-shadow .3s; }
+.now-lfm.on { display: inline-block; }
+.now-lfm.hit { color: #fff; background: #d51007; border-color: #ff5a4a; box-shadow: 0 0 10px #ff3b2f; }
+.menu-card { max-height: 100%; overflow-y: auto; }
+.menu-go, .lfm-go button, .lfm-links button { appearance: none; min-height: 46px; border: 1px solid #070809; border-radius: 5px; color: var(--ivory);
+  background: linear-gradient(#3b3f40 0%, #272a2c 10%, #1e2123 49%, #141618 52%, #0c0d0e 100%); box-shadow: inset 0 1px #ffffff3b, 0 1px 2px #000b;
+  font: 400 15px/1 var(--mono); letter-spacing: .08em; }
+.menu-go { display: flex; justify-content: space-between; align-items: center; padding: 0 14px; color: var(--amber); }
+.menu-go small { color: #aebd9b; font-size: 11px; }
+.lfm { display: grid; gap: 8px; padding: 10px; border: 1px solid #3a2626; border-radius: 6px; background: linear-gradient(#170d0d, #0c0909); }
+.lfm-head { display: flex; justify-content: space-between; align-items: center; font: 400 15px/1 var(--mono); letter-spacing: .1em; }
+.lfm-head b { color: #ff5a4a; font-weight: 400; text-shadow: 0 0 8px #ff3b2f66; }
+.lfm-head span { color: #c4d3b4; font-size: 13px; letter-spacing: .04em; text-align: right; }
+.lfm-keys { display: grid; gap: 6px; }
+.lfm-keys label { display: grid; gap: 4px; font: 400 11px/1 var(--mono); letter-spacing: .1em; color: #aebd9b; }
+.lfm-keys input { min-height: 44px; border: 1px solid #4c4840; border-radius: 5px; background: #06090a; color: var(--cyan); font: 15px/1.2 var(--mono);
+  padding: 0 10px; width: 100%; }
+.lfm-links, .lfm-go { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.lfm-links button { font-size: 11px; color: #c4d3b4; min-height: 38px; }
+#lfmGo { color: #ff7a6c; }
+#lfmDone { color: var(--cyan); font-size: 12px; }
+#lfmOut { color: #aebd9b; }
+.lfm[data-st=on] .lfm-keys, .lfm[data-st=on] :is(#lfmGo, #lfmDone) { display: none; }
+.lfm:not([data-st=on]) #lfmOut { display: none; }
+.lfm:not([data-st=wait]) #lfmDone { display: none; }
+.now-tags .now-q { max-width: none; flex: 0 1 auto; min-width: 0; }
+.now-tags { flex: 0 1 auto; }

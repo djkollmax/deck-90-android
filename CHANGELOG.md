@@ -9,6 +9,16 @@
   along its bottom (`lvL`, `lvR`, from the display's levels in the frame loop). The memory keys: the number in the
   corner, the name big and up to two lines, a light on the one playing, Vacía on an empty one. The band playing: a
   lit bar. The transport arrows bigger.
+- The spectrum: ten bars (each the loudest of its share of the 28 bands) unless the meter is much wider than tall
+  (lying down: fourteen), and thinner gaps.
+- Last.fm (`LastFm.kt`), as on the PC (deck-90's electron/lastfm.js): the person's own API key and secret, the
+  desktop auth flow (`auth.getToken`, Last.fm's page in the browser, `auth.getSession` on coming back to the app or with
+  LISTO), signed calls (md5), `track.updateNowPlaying` after 5 s, `track.scrobble` from a queue (kept in the
+  preferences, 50 at a time, waiting while offline). `Scrobbler` (pure, tested) follows what plays from
+  `RadioService`'s 3 s watch, so it scrobbles with the screen off and in the car: a radio's "A - B" (flipped when
+  Last.fm knows it the other way round, `track.getInfo` listeners as on the PC), the player's names for the rest; not
+  AUX. Enough: half or 4 minutes, a radio's song 90 s. The face: MENÚ (DISP held) with the equalizer and LAST.FM; a
+  LAST.FM tag beside the quality, lit red when a song goes (`lfm`, `lfmAt` in the state). Tests: `LastFmTest`.
 
 ## 0.1.28
 

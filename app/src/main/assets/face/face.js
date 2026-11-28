@@ -59,10 +59,15 @@ const app = window.Deck90Android || {                              // a browser:
     presets: ['FLAT', 'ROCK', 'POP', 'JAZZ', 'CLASSIC', 'VOCAL', 'BASS', 'LOUD'], bands: [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] })),
   eqOn: on => { window.eqDemo.on = on; },
   eqUse: () => true, eqBand: () => {}, eqKeep: () => true,
+  lfm: () => JSON.stringify(window.lfmDemo || { hasKey: false, signedIn: false, user: '', waiting: false, sent: 0, queued: 0 }),
+  lfmBegin: () => setTimeout(() => { window.lfmDemo = { hasKey: true, signedIn: false, waiting: true, sent: 0, queued: 0 }; faceLfm('', window.lfmDemo); }, 300),
+  lfmFinish: () => setTimeout(() => { window.lfmDemo = { hasKey: true, signedIn: true, user: 'djkollmax', waiting: false, sent: 0, queued: 0 }; faceLfm('', window.lfmDemo); }, 300),
+  lfmOut: () => { window.lfmDemo = null; faceLfm('', JSON.parse(app.lfm())); }, lfmPage: () => {},
   key: (k, hold) => { if (k === 'loc' && hold) setTimeout(() => faceNear('Mar del Plata', [{ name: 'Radio de la costa', url: 'http://x', codec: 'MP3', bitrate: 128, cc: 'AR', place: 'Mar del Plata' }, { name: 'Onda Atlántica', url: 'http://y', codec: 'AAC', bitrate: 64, cc: 'AR', place: '' }]), 300); else toast('tecla ' + k); },
 };
 const face = el('stFace');
 let disp = null, view = {};
+let lfmSeen = null;                                                  // 0.1.29: Last.fm's last scrobble seen (lfmTag)
 
 function toast(text, ms = 1800) {
   const t = el('toast'); t.textContent = text; t.classList.add('show');
@@ -195,6 +200,7 @@ function key(k, hold) {
   }
   if (k === 'scan' && hold && (view.mode || 'radio') === 'radio') { finderOpen(true); return; }   // as on the PC: held, any station in the world
   if ((k === 'sel' && hold) || k === 'eq') { eqOpen(); return; }   // 0.1.28: SEL held (or EQ standing up): the equalizer
+  if (k === 'disp' && hold) { menuOpen(); return; }                 // 0.1.29: DISP held: MENÚ (the equalizer, Last.fm)
   app.key(k, !!hold);
   setTimeout(read, 60);
 }
@@ -209,7 +215,7 @@ function key(k, hold) {
       volT = setTimeout(function rep() { key(k); volT = setTimeout(rep, 100); }, 350);
       return;
     }
-    if (/^(m[1-6]|sdm|band|scan|pwr|loc|mode|hdb|sel)$/.test(k)) holdT = setTimeout(() => { held = true; key(k, true); }, 1000);
+    if (/^(m[1-6]|sdm|band|scan|pwr|loc|mode|hdb|sel|disp)$/.test(k)) holdT = setTimeout(() => { held = true; key(k, true); }, 1000);
   });
   const up = () => { clearTimeout(holdT); clearTimeout(volT); face.querySelectorAll('.st-hot.down').forEach(b => b.classList.remove('down')); };
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => face.addEventListener(ev, up));
@@ -234,6 +240,7 @@ const BANDS = ['FM1', 'FM2', 'FM3', 'FM4', 'FM5', 'HI-FI', 'AM', 'LOCAL'];   // 
     if (m && (view.mode || 'radio') === 'radio') holdT = setTimeout(() => { held = true; app.key('keep' + m.dataset.m, true); setTimeout(read, 80); }, 1000);
     else if (k && k.dataset.k === 'scan') holdT = setTimeout(() => { held = true; key('scan', true); }, 1000);   // as on the face: the world search
     else if (k && k.dataset.k === 'sel') holdT = setTimeout(() => { held = true; eqOpen(); }, 1000);   // 0.1.28: the equalizer, as on the face
+    else if (k && k.dataset.k === 'disp') holdT = setTimeout(() => { held = true; menuOpen(); }, 1000);   // 0.1.29: MENÚ, as on the face
   });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => pad.addEventListener(ev, () => clearTimeout(holdT)));
   pad.addEventListener('click', e => {
@@ -447,12 +454,13 @@ function read() {
   const track = usbOn ? (s.mode === 'cd' ? cdTrack(s, u, extra) : s.mode === 'server' ? jfTrack(s, u, extra) : s.mode === 'aux' ? auxTrack(s, u, extra) : usbTrack(s, u, extra)) : null;
   if (track && ddin) ddTrack(track, s, u);
   if (ddin && disp) { const t = new Date(); disp.setClock(two(t.getHours()) + ':' + two(t.getMinutes())); disp.setTemp(wxTemp(s)); }
-  const key = JSON.stringify([track || radio, off, s.memories, s.scan, s.slot, s.band, s.mode]);
+  const key = JSON.stringify([track || radio, off, s.memories, s.scan, s.slot, s.band, s.mode, s.lfm, s.lfmAt]);
   face.classList.toggle('off', off);
   el('stereoView').classList.toggle('aux-on', live);
   if (usbOn && disp && !off) disp.setElapsed(u.pos || 0);
   if (key === read.last) return;
   read.last = key;
+  lfmTag(s);
   if (disp) { if (track) disp.setTrack(track); else dispRadio(radio); }
   padSync(s);
   if (u) { if (s.mode === 'cd') cdNow(s, u); else if (s.mode === 'server') jfNow(s, u); else if (s.mode === 'aux') auxNow(s, u); else usbNow(s, u); return; }
@@ -603,13 +611,19 @@ function vuFrame(rl, rr, pl, pr, dt, W, H) {
 }
 
 const SPEC_LABELS = [[63, '63'], [125, '125'], [250, '250'], [500, '500'], [1000, '1k'], [2000, '2k'], [4000, '4k'], [8000, '8k'], [16000, '16k']];
+// 0.1.29: ten bars, as thick as they get (standing up, and a tablet's square meter); fourteen only when the meter is
+// much wider than tall (a phone lying down, a tablet lying down). Each bar the loudest of its share of the 28 bands
+const barsFor = (w, h) => w > h * 1.6 ? BARS : 10;
+const barSpan = n => Array.from({ length: n }, (_, j) => [Math.floor(j * SB / n), Math.max(Math.floor(j * SB / n) + 1, Math.floor((j + 1) * SB / n))]);
+const SPANS = { 10: barSpan(10), [BARS]: barSpan(BARS) };
 function specFrame(str, dt, W, H) {
+  const n = artwork.n || BARS, span = SPANS[n];
   const vals = str ? str.split(',').map(Number) : [];
   const fine = vals.length === SB ? vals.map((v, k) => v + 3 * Math.log2(fc(k) / 1000)) : null;
-  const tilt = fine && Array.from({ length: BARS }, (_, j) => Math.max(fine[2 * j], fine[2 * j + 1]));
+  const tilt = fine && span.map(([a, b]) => { let m = -140; for (let k = a; k < b; k++) m = Math.max(m, fine[k]); return m; });
   if (tilt) { const mx = Math.max(...tilt); if (mx > -80) sp.top += (Math.min(0, mx + 3) - sp.top) * (1 - Math.exp(-dt / 3000)); }
   const RANGE = 48, fall = dt / 1000 * 1.4;
-  for (let k = 0; k < BARS; k++) {
+  for (let k = 0; k < n; k++) {
     const t = tilt ? Math.max(0, Math.min(1, (tilt[k] - (sp.top - RANGE)) / RANGE)) : 0;
     sp.bar[k] = t > sp.bar[k] ? t : Math.max(t, sp.bar[k] - fall);
     if (sp.bar[k] >= sp.peak[k]) { sp.peak[k] = sp.bar[k]; sp.hold[k] = 700; }
@@ -769,10 +783,11 @@ function spectrumArtwork(g, w, h) {
   g.fillStyle = glass;
   g.fillRect(5, 5, w - 10, h - 10);
   const fs = Math.max(9, Math.min(15, Math.round(Math.min(w, h) / 40)));   // letters grow on a tablet
-  const x0 = 12, y0 = 16 + fs * 1.4, y1 = h - 12 - fs * 1.3, plotW = w - 24, bw = plotW / BARS;
+  const n = barsFor(w, h);
+  const x0 = 12, y0 = 16 + fs * 1.4, y1 = h - 12 - fs * 1.3, plotW = w - 24, bw = plotW / n;
   const rows = Math.max(10, Math.min(24, Math.round((y1 - y0) / 9)));
-  const sh = (y1 - y0) / rows, gap = Math.max(2, bw * .14);
-  const columns = Array.from({ length: BARS }, (_, k) => x0 + k * bw + gap / 2);
+  const sh = (y1 - y0) / rows, gap = Math.max(2, Math.min(6, bw * .07));   // 0.1.29: thin gaps, thick bars
+  const columns = Array.from({ length: n }, (_, k) => x0 + k * bw + gap / 2);
   const segments = Array.from({ length: rows }, (_, i) => ({
     y: y1 - (i + 1) * sh + sh * .12,
     zone: i >= rows * .88 ? 2 : i >= rows * .7 ? 1 : 0
@@ -788,7 +803,7 @@ function spectrumArtwork(g, w, h) {
   g.textAlign = 'left';
   g.fillText('ESPECTRO / ' + skin.name, x0, 8 + fs * .9);
   g.textAlign = 'right';
-  g.fillText(BARS + ' BANDAS', w - x0, 8 + fs * .9);
+  g.fillText(n + ' BANDAS', w - x0, 8 + fs * .9);
   g.fillStyle = skin.label || '#9aa991';
   g.textAlign = 'center';
   for (const [f, text] of SPEC_LABELS) {
@@ -796,16 +811,16 @@ function spectrumArtwork(g, w, h) {
     const x = x0 + Math.log(f / 40) / Math.log(400) * plotW;
     g.fillText(text, Math.max(x0 + half, Math.min(w - x0 - half, x)), h - 6 - fs * .7);
   }
-  return { skin, columns, segments, rows, ledW, ledH };
+  return { skin, columns, segments, rows, ledW, ledH, n };
 }
 
-function drawSpectrum({ d, skin, columns, segments, rows, ledW, ledH }) {
+function drawSpectrum({ d, skin, columns, segments, rows, ledW, ledH, n }) {
   cx.save();
   cx.scale(d, d);
   const lit = new Path2D(), middle = new Path2D(), hot = new Path2D();
   const zones = [lit, middle, hot];
   const peaks = new Path2D(), halo = new Path2D();
-  for (let k = 0; k < BARS; k++) {
+  for (let k = 0; k < n; k++) {
     const count = Math.round(sp.bar[k] * rows);
     const pk = Math.min(rows - 1, Math.round(sp.peak[k] * rows) - 1);
     const x = columns[k];
@@ -927,6 +942,44 @@ function eqOpen() {
     'Tocá una curva o mové las bandas (dos toques: 0 dB). USER 1, 2 y 3 son tuyas: mantenelas apretadas para guardar ahí la curva que suena. Vale para la radio, USB, CD, SERVER, TEL y el auto.';
   el('eqBox').classList.add('show');
 }
+
+// ═══ MENÚ (0.1.29; DISP held): the equalizer, and Last.fm (the app keeps it and scrobbles: LastFm.kt). Last.fm wants
+// the person's own API account: its key and secret here, then CONECTAR opens Last.fm to allow Deck 90 and coming back
+// signs in by itself (LISTO if it didn't)
+function lfmTag(s) {
+  const t = el('nowLfm'); t.classList.toggle('on', !!s.lfm);
+  if (lfmSeen !== null && s.lfmAt && s.lfmAt !== lfmSeen) { t.classList.add('hit'); clearTimeout(lfmTag.t); lfmTag.t = setTimeout(() => t.classList.remove('hit'), 1600); }
+  lfmSeen = s.lfmAt || 0;
+}
+function lfmPaint(st, err) {
+  if (!st) return;
+  const box = el('lfmBox');
+  box.dataset.st = st.signedIn ? 'on' : st.waiting ? 'wait' : 'off';
+  el('lfmState').textContent = st.signedIn ? 'CONECTADO · ' + String(st.user || '').toUpperCase() : st.waiting ? 'ESPERANDO TU OK' : 'APAGADO';
+  el('lfmMsg').textContent = err ? '⚠ ' + err : st.signedIn ? (st.sent || 0) + ' temas mandados' + (st.queued ? ' · ' + st.queued + ' esperando internet' : '')
+    : st.waiting ? 'Autorizá a Deck 90 en la página de Last.fm y volvé: se conecta solo.' : st.hasKey ? 'La API key y el secret ya están guardados: tocá CONECTAR.' : '';
+  el('lfmGo').disabled = false;
+}
+window.faceLfm = (err, st) => { lfmPaint(typeof st === 'string' ? JSON.parse(st) : st, err); if (!err && st && st.signedIn) toast('LAST.FM · conectado como ' + st.user); };
+function menuOpen() {
+  try { lfmPaint(JSON.parse(app.lfm ? app.lfm() : 'null'), ''); } catch (_) {}
+  el('menuBox').classList.add('show');
+}
+(function menuBuild() {
+  el('menuClose').addEventListener('click', () => el('menuBox').classList.remove('show'));
+  el('menuBox').addEventListener('click', e => { if (e.target.id === 'menuBox') el('menuBox').classList.remove('show'); });
+  el('menuEq').addEventListener('click', () => { el('menuBox').classList.remove('show'); eqOpen(); });
+  el('lfmGo').addEventListener('click', () => {
+    if (!app.lfmBegin) return;
+    el('lfmGo').disabled = true; el('lfmMsg').textContent = 'Pidiéndole permiso a Last.fm…';
+    app.lfmBegin(el('lfmKey').value.trim(), el('lfmSecret').value.trim());
+    el('lfmSecret').value = '';
+  });
+  el('lfmDone').addEventListener('click', () => { el('lfmMsg').textContent = 'Preguntándole a Last.fm…'; app.lfmFinish(); });
+  el('lfmOut').addEventListener('click', () => app.lfmOut());
+  el('lfmCreate').addEventListener('click', () => app.lfmPage('create'));
+  el('lfmMine').addEventListener('click', () => app.lfmPage('mine'));
+})();
 
 // ═══ RADIO SEARCH (SCAN held, as on the PC: src/ui/tuner/finder.js): any station in the world, by name and/or
 // country, from Radio Browser (the app asks it: search(), the answer in faceFound). A station touched plays (a tuned

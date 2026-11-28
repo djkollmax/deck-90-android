@@ -121,6 +121,7 @@ class RadioService : MediaLibraryService() {
         Jf.load(this)
         Music.load(this)
         Eq.load(this)
+        LastFm.load(this)
         val http = DefaultHttpDataSource.Factory().setUserAgent("Deck90-Android/" + BuildConfigInfo.version)
             .setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(10_000).setReadTimeoutMs(15_000)
         val data = ResolvingDataSource.Factory(CdOrDefault.Factory(DefaultDataSource.Factory(this, http)), Resolver(store))   // the CD's own (Cd.kt)
@@ -245,8 +246,39 @@ class RadioService : MediaLibraryService() {
         override fun run() {
             menus()
             if (++ticks % 5 == 0) listPlace(false)
+            scrobbleTick()
             main.postDelayed(this, 3_000)
         }
+    }
+
+    // 0.1.29: Last.fm (LastFm.kt): what plays now, as artist and song, every tick; the Scrobbler says when it's enough.
+    // A radio's song is its "A - B" (the right way round once Last.fm says which); the rest, the player's own names.
+    // Not AUX (another app's, which scrobbles on its own), nothing with the stereo off
+    private val scrobbler = Scrobbler({ LastFm.nowPlaying(it) }, { LastFm.scrobble(it) })
+    private var tickAt = 0L
+    private var icySeen = ""
+    @Volatile private var icyTrack: LastFm.Track? = null
+    private fun scrobbleTick() {
+        val now = System.currentTimeMillis(); val played = if (tickAt > 0 && player.isPlaying) now - tickAt else 0; tickAt = now
+        if (!LastFm.signedIn) return
+        val mode = store.mode
+        val t: LastFm.Track? = when {
+            !Now.power || mode == "aux" -> null
+            mode == "radio" -> {
+                val icy = Now.song
+                if (icy != icySeen) {
+                    icySeen = icy; icyTrack = null
+                    Scrobbler.split(icy)?.let { (a, b) -> LastFm.run { val flip = LastFm.flipped(a, b) == true; if (icySeen == icy) icyTrack = if (flip) LastFm.Track(b, a) else LastFm.Track(a, b) } }
+                }
+                icyTrack
+            }
+            else -> player.mediaMetadata.let { m ->
+                val artist = (m.artist ?: m.albumArtist ?: "").toString().trim(); val title = (m.title ?: "").toString().trim()
+                if (artist.isEmpty() || title.isEmpty()) null
+                else LastFm.Track(artist, title, (m.albumTitle ?: "").toString().trim(), if (player.duration > 0) (player.duration / 1000).toInt() else 0)
+            }
+        }
+        scrobbler.tick(t, played, now)
     }
     private fun menus() {
         val s = session ?: return

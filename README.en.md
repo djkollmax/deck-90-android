@@ -35,7 +35,7 @@ back to the face.
 - **RADIO:** the bands and the twelve memories as big keys, with each station's name. A memory held keeps the station
   playing there.
 - **VU:** two needle VU meters. Touching them changes their face: ÁMBAR, CREMA or HI-FI 90.
-- **ESPECTRO:** a 14-band analyzer. Touching it changes its colour, ten of them from '90s gear: FL 90, CIAN, ÁMBAR,
+- **ESPECTRO:** an analyzer with thick bars (10 standing, 14 lying down). Touching it changes its colour, ten of them from '90s gear: FL 90, CIAN, ÁMBAR,
   AZUL FL, LED 3 COLORES, LED ROJO, SHOWROOM, DP940, ZAFIRO and HIELO.
 
 The VU meters and the spectrum measure the sound coming out of the speaker, at the moment it's heard.
@@ -54,7 +54,7 @@ They're the same as on the PC:
   you travel. LOC again goes back to the band before. **Held**, it opens the search with all the stations around (also
   **CERCA** in the search). The first time it asks for your approximate location.
 - **VOL ▲** goes up one step and **▼** three. **ATT** mutes. The volume shows big on the display.
-- **DISP** changes what it shows: NORMAL, the time, the temperature (where you are; the first time it asks for your
+- **DISP** changes what it shows (**held**, it opens the **MENÚ**: the equalizer and [Last.fm](#lastfm)): NORMAL, the time, the temperature (where you are; the first time it asks for your
   approximate location), time and temperature, and the weather.
 - **SDM** goes through the PC's 36 display colours and looks, including those that change the whole face (TOKIO,
   ESTUDIO, TITANIO). Held, it goes back to the one before.
@@ -77,6 +77,16 @@ The PC's DE-90: ten bands from 31 Hz to 16 kHz, from −12 to +12 dB. **SEL held
   Two taps on a band put it back to 0.
 - It works on everything Deck 90 plays: the radio, USB, CD, SERVER, TEL and the car. Not on AUX, which is another
   app's sound. The VU meters and the spectrum measure the equalized sound, and a big boost doesn't clip.
+
+## Last.fm
+
+As on the PC: what Deck 90 plays goes to your Last.fm profile (the radio, the CD, USB, SERVER and TEL; not AUX,
+because Spotify and the other apps already do it), with the screen off and in the car too.
+
+1. Make a Last.fm API account (free): **DISP held** → MENÚ → LAST.FM → CREAR LA CUENTA DE API.
+2. Paste the **API key** and the **secret** and tap **CONECTAR**. Last.fm opens: allow Deck 90 and come back to the app.
+
+Beside the quality, **LAST.FM** shows, lit red when a song goes. Your Last.fm password never passes through Deck 90.
 
 ## USB and CD
 
@@ -191,4 +201,4 @@ Android Auto only shows apps from the Play Store, unless you allow others once o
 - Searching and choosing stations by voice in Android Auto.
 - A better station search.
 - Showing the radio on the TV from the tablet, with the tablet off.
-- The song history and Last.fm.
+- The song history.
