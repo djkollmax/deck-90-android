@@ -252,28 +252,45 @@
       if (text !== this._lines[i].text) this._lines[i] = { text, at: performance.now(), shown: null };
     }
 
+    // 7.10.41: the bottom row laid out from its words' real widths (a long quality as FLAC 16/44.1 ran into LIVE), a
+    // little bigger; the clock and the temperature at the right end, and what doesn't fit (RAND, then LOUD) left out
     _renderFooter() {
       const music = this.state.mode === 'music', r = this.state.radio, t = this.state.track;
       this._footer.replaceChildren();
-      const Y = 442, S = 27;
-      this._footer.append(svgNode('rect', { x: 165, y: 414, width: 118, height: 36, rx: 3, fill: '#e32322', opacity: .95 }));
-      this._footer.append(label('S-HDB', 224, 442, { fill: '#ffde46', 'font-size': 27, 'text-anchor': 'middle' }));
+      const Y = 443, S = 29, GAP = 26, END = 1064;
+      this._footer.append(svgNode('rect', { x: 165, y: 413, width: 118, height: 38, rx: 3, fill: '#e32322', opacity: .95 }));
+      this._footer.append(label('S-HDB', 224, Y, { fill: '#ffde46', 'font-size': 28, 'text-anchor': 'middle' }));
+      const lit = '#ffdd50', items = [];   // { text, options, drop: the order it goes in when there's no room }
       if (music) {
         const left = t.length > 0, secs = left ? Math.max(0, t.length - t.elapsed) : t.elapsed;
-        this._footer.append(label((left ? '-' : '') + mmss(secs), 300, Y, { fill: '#ffdd50', 'font-size': 30, 'letter-spacing': 2, 'data-role': 'time' }));
-        if (t.quality) this._footer.append(label(t.quality, 448, Y, { fill: '#ffdd50', 'font-size': S }));
-        if (t.disc) this._footer.append(label('DISC', 660, Y, { fill: '#ffdd50', 'font-size': S }));
+        items.push({ text: (left ? '-' : '') + mmss(secs), o: { fill: lit, 'font-size': 32, 'letter-spacing': 2, 'data-role': 'time' } });
+        if (t.quality) items.push({ text: t.quality, o: { fill: lit, 'font-size': S, 'letter-spacing': 1 } });
+        if (t.disc) items.push({ text: 'DISC', o: { fill: lit, 'font-size': S }, drop: 1 });
         this._progress(left ? t.elapsed / t.length : -1);
       } else {
-        this._footer.append(label('LOUD', 300, Y, { 'font-size': S }));
-        if (r.quality) this._footer.append(label(r.quality, 392, Y, { fill: '#ffdd50', 'font-size': S, 'letter-spacing': 1 }));
-        else this._footer.append(label('MTL', 392, Y, { 'font-size': S }));
-        this._footer.append(label(r.live ? 'LIVE' : 'TUNED', 572, Y, { fill: r.live ? '#ffdd50' : '#809641', 'font-size': S }));
-        this._footer.append(label('RAND', 660, Y, { 'font-size': S }));
+        items.push({ text: 'LOUD', o: { 'font-size': S }, drop: 2 });
+        items.push(r.quality ? { text: r.quality, o: { fill: lit, 'font-size': S, 'letter-spacing': 1 } } : { text: 'MTL', o: { 'font-size': S }, drop: 3 });
+        items.push({ text: r.live ? 'LIVE' : 'TUNED', o: { fill: r.live ? lit : '#809641', 'font-size': S } });
+        items.push({ text: 'RAND', o: { 'font-size': S }, drop: 1 });
         this._progress(-1);
       }
-      if (this.state.clock) this._footer.append(label(this.state.clock, 830, Y, { fill: '#c8d997', 'font-size': 30, 'letter-spacing': 1, 'data-role': 'clock' }));
-      if (this.state.temp) this._footer.append(label(this.state.temp, 1064, Y, { fill: '#c8d997', 'font-size': 30, 'text-anchor': 'end', 'data-role': 'temp' }));
+      // the right end first: the temperature against the meter, the clock before it
+      let right = END;
+      const put = (text, x, o) => { const n = label(text, x, Y, o); this._footer.append(n); return n; };
+      const width = (n, text, o) => { let w = 0; try { w = n.getComputedTextLength(); } catch (_) {}
+        return w > 0 ? w : text.length * (o['font-size'] || S) * .62 + (o['letter-spacing'] || 0) * text.length; };   // not on screen yet: a guess
+      for (const [text, role] of [[this.state.temp, 'temp'], [this.state.clock, 'clock']]) {
+        if (!text) continue;
+        const o = { fill: '#c8d997', 'font-size': 32, 'letter-spacing': 1, 'text-anchor': 'end', 'data-role': role };
+        const n = put(text, right, o); right -= width(n, text, o) + GAP + 4;
+      }
+      // then the left, from LOUD (or the time) on, as far as the clock
+      const nodes = items.map(it => { const n = put(it.text, 0, it.o); return { ...it, n, w: width(n, it.text, it.o) }; });
+      const room = right - 300, need = () => nodes.reduce((a, it) => a + it.w, 0) + GAP * (nodes.length - 1);
+      for (let d = 1; d <= 3 && need() > room; d++) { const i = nodes.findIndex(it => it.drop === d); if (i >= 0) { nodes[i].n.remove(); nodes.splice(i, 1); } }
+      const gap = nodes.length > 1 ? Math.min(GAP * 2.2, Math.max(GAP * .6, (room - need() + GAP * (nodes.length - 1)) / (nodes.length - 1) * .5)) : 0;
+      let x = 300;
+      for (const it of nodes) { it.n.setAttribute('x', x.toFixed(1)); x += it.w + gap; }
     }
 
     _progress(f) {

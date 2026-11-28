@@ -1,5 +1,17 @@
 # Novedades
 
+## 0.1.34 — 2026-11-28
+
+### Cambiado
+- **La tablet acostada con el doble DIN:** el tema, la calidad y la línea del sonido van al costado del estéreo en vez
+  de abajo, así el frente queda más grande y las teclas conservan su alto.
+- **Las memorias acostadas:** el número va al lado del nombre (en la 0.1.33 el nombre no entraba).
+- **La fila de abajo del display del doble DIN:** letras un poco más grandes, repartidas según lo que mide cada una,
+  con la hora y la temperatura a la derecha. Si no entra todo, se va primero RAND y después LOUD.
+
+### Arreglado
+- **FLAC 16/44.1 y LIVE** ya no se pegan en el display del doble DIN.
+
 ## 0.1.33 — 2026-11-28
 
 ### Cambiado

@@ -150,8 +150,9 @@ The first time, Android asks for two permissions:
 ## On the tablet
 
 The same as on the phone standing, in any position and with bigger letters and keys. Lying down, the memories go in
-two rows of six and **ESTÉREO** is added: the face alone, as big as it fits. Touching the display goes back to the
-radio.
+two rows of six, each number beside its name, and **ESTÉREO** is added: the face alone, as big as it fits. Touching
+the display goes back to the radio. With the double DIN, the song goes beside the face instead of under it, so the
+face grows.
 
 ![The tablet lying down](docs/tablet.jpg)
 

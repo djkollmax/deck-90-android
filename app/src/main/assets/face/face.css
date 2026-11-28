@@ -380,3 +380,28 @@ body:is([data-view=vu], [data-view=spec]) :is(.pad-bands, .pad-mems) { display: 
   font: 400 11px/1.3 var(--mono); letter-spacing: .03em; color: #7f9c94; }
 .now-path:empty { display: none; }
 @media (min-width: 700px) and (min-height: 700px) { .now-path { font-size: 13px; } }
+
+/* ═══ 0.1.34: LYING DOWN. The keys are short there, so each memory's number goes beside its name (0.1.33's room for
+   the name under the number left no room for the name at all); and on a tablet the song's panel moves beside the
+   face, so the face grows into the black at its sides and the keys keep their height. */
+@media (min-aspect-ratio: 1/1) {
+  .pad-mems button { grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-items: center; column-gap: clamp(8px, 1.2vw, 14px);
+    padding: 4px 14px 4px clamp(8px, 1.2vw, 14px); }
+  .pad-mems button b { position: static; }
+  .pad-mems button small { text-align: left; }
+}
+@media (min-aspect-ratio: 1/1) and (min-height: 561px) {
+  /* the double DIN only, with the keys (RADIO; the other views keep their layout): the DP940 is a long strip, so the song stays under it there (beside it, it had no room) */
+  body[data-front=ddin]:not([data-view=stereo], [data-view=vu], [data-view=spec]) .stereo { display: grid; grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr); gap: 8px; align-items: stretch;
+    padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+  body[data-front=ddin]:not([data-view=stereo], [data-view=vu], [data-view=spec]) :is(.now, .pad) { width: auto; }
+  body[data-front=ddin]:not([data-view=stereo], [data-view=vu], [data-view=spec]) .stereo .st-face[data-front=ddin] { grid-area: 1 / 1; width: min(100vw - 380px, 52vh * 1.8); }
+  body[data-front=ddin]:not([data-view=stereo], [data-view=vu], [data-view=spec]) .now { grid-area: 1 / 2; display: flex; flex-direction: column; justify-content: center; padding: 16px 22px 20px; }
+  body[data-front=ddin]:not([data-view=stereo], [data-view=vu], [data-view=spec]) .now-name { font-size: clamp(32px, 4.2vmax, 60px); }
+  body[data-front=ddin]:not([data-view=stereo], [data-view=vu], [data-view=spec]) .now-top { font-size: 16px; }
+  body[data-front=ddin]:not([data-view=stereo], [data-view=vu], [data-view=spec]) .now-song { font-size: 22px; margin-top: 6px; }
+  body[data-front=ddin]:not([data-view=stereo], [data-view=vu], [data-view=spec]) .now-path { margin-top: 10px; }
+  body[data-front=ddin]:not([data-view=stereo], [data-view=vu], [data-view=spec]) .pad { grid-area: 2 / 1 / 3 / 3; }
+  .pad-mems button b { font-size: clamp(30px, 3.4vmax, 44px); }
+  .pad-mems button small { font-size: clamp(17px, 1.9vmax, 23px); }
+}

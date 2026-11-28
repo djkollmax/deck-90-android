@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.34
+
+- Face synced from deck-90 87768a9: the double DIN's bottom row is laid out from its words' measured widths
+  (`getComputedTextLength`), a little bigger, the clock and temperature right-aligned at the end, RAND then LOUD dropped
+  when there's no room; a long quality (FLAC 16/44.1) no longer runs into LIVE.
+- Landscape: the memory keys put the number beside the name (0.1.33's top padding left a short key no room for it).
+  On a tablet with the double DIN in RADIO, `.stereo` becomes a grid: the face (up to 52vh × 1.8, leaving 380 px)
+  and `.now` side by side, the pad under both; VU, ESPECTRO and ESTÉREO keep their layout, and so does the DP940 front.
+
 ## 0.1.33
 
 - Removed 0.1.32's Bluetooth codec readout: `BtCodec`, the HiddenApiBypass dependency, the BLUETOOTH_CONNECT and

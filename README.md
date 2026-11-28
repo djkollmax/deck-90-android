@@ -148,8 +148,9 @@ La primera vez Android pide dos permisos:
 ## En la tablet
 
 Lo mismo que en el celular parado, en cualquier posición y con letras y teclas más grandes. Acostada, las memorias van
-en dos filas de seis y se suma **ESTÉREO**: el frente solo, lo más grande que entra. Tocando el display volvés a la
-radio.
+en dos filas de seis, con el número al lado del nombre, y se suma **ESTÉREO**: el frente solo, lo más grande que entra.
+Tocando el display volvés a la radio. Con el doble DIN, el tema va al costado del frente en vez de abajo, así el frente
+se agranda.
 
 ![La tablet acostada](docs/tablet.jpg)
 
