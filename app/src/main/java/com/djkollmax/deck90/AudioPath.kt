@@ -18,10 +18,8 @@ import androidx.media3.exoplayer.audio.AudioSink
 //  whether it's Android's software one or the phone's own chip), the PCM it hands on (bits and rate), and where it
 //  comes out (the speaker, headphones, a USB DAC, a Bluetooth one and its name).
 //  The player says the first two as they happen (the listener below); where it comes out is asked when the face asks.
-//  0.1.32: the Bluetooth codec (SBC, AAC, aptX, aptX HD, LDAC…) too, when the phone lets it be read: Android has no
-//  public way (getCodecStatus is a system API), so it's asked through HiddenApiBypass, and with the "Dispositivos
-//  cercanos" permission, asked only when the person touches the line. Where it can't (the permission said no, or the
-//  phone's Bluetooth refuses), the line says so once and stops asking.
+//  The Bluetooth codec (SBC, AAC, aptX, LDAC) isn't here: Android keeps it to itself (getCodecStatus is a system API;
+//  0.1.32 tried it through HiddenApiBypass and Damián's tablet refused, so 0.1.33 took it out).
 // ═══════════════════════════════════════
 @UnstableApi
 object AudioPath : AnalyticsListener {
@@ -106,69 +104,9 @@ object AudioPath : AnalyticsListener {
         else -> "SALIDA"
     }
 
-    // what the face shows now (nothing while nothing plays); on Bluetooth, its codec after the device's name
+    // what the face shows now (nothing while nothing plays)
     fun now(context: Context, playing: Boolean): String {
         if (!playing || (mime.isEmpty() && outRate == 0)) return ""
-        var out = output(context)
-        if (out.startsWith("BLUETOOTH")) out += BtCodec.say(context).let { if (it.isEmpty()) "" else " · $it" }
-        return line(codecOf(mime), decoder, bitsOf(outEncoding), outRate, offload, out)
-    }
-}
-
-// the codec of the Bluetooth device playing, through the A2DP profile (hidden API, best effort)
-object BtCodec {
-    @Volatile private var a2dp: android.bluetooth.BluetoothA2dp? = null
-    @Volatile private var asking = false
-    @Volatile var refused = false                                    // the phone said no: not asked again
-    private var cached = ""; private var cachedAt = 0L
-
-    fun allowed(context: Context) = Build.VERSION.SDK_INT < 31 ||
-        context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED
-
-    // "LDAC 96/24 990K", "APTX HD 48/24", "AAC 44.1/16"; "" when not known yet; a hint while the permission's missing
-    fun say(context: Context): String {
-        if (!allowed(context)) return "TOCÁ PARA VER EL CÓDEC"
-        if (refused) return ""
-        val now = System.currentTimeMillis()
-        if (now - cachedAt < 3000) return cached
-        cachedAt = now
-        cached = runCatching { read(context) }.getOrElse { "" }
-        return cached
-    }
-
-    @android.annotation.SuppressLint("MissingPermission")
-    private fun read(context: Context): String {
-        val p = a2dp
-        if (p == null) {
-            if (!asking) {
-                asking = true
-                val bt = context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter ?: return ""
-                bt.getProfileProxy(context.applicationContext, object : android.bluetooth.BluetoothProfile.ServiceListener {
-                    override fun onServiceConnected(profile: Int, proxy: android.bluetooth.BluetoothProfile) { a2dp = proxy as android.bluetooth.BluetoothA2dp; cachedAt = 0; Now.changed() }
-                    override fun onServiceDisconnected(profile: Int) { a2dp = null; asking = false }
-                }, android.bluetooth.BluetoothProfile.A2DP)
-            }
-            return ""
-        }
-        val dev = p.connectedDevices.firstOrNull() ?: return ""
-        if (Build.VERSION.SDK_INT >= 28) org.lsposed.hiddenapibypass.HiddenApiBypass.addHiddenApiExemptions("Landroid/bluetooth/")
-        val status = try { p.javaClass.getMethod("getCodecStatus", android.bluetooth.BluetoothDevice::class.java).invoke(p, dev) }
-            catch (e: Exception) { refused = true; return "CÓDEC: ANDROID NO LO DICE" }
-            ?: return ""
-        val cfg = status.javaClass.getMethod("getCodecConfig").invoke(status) ?: return ""
-        fun int(name: String) = runCatching { cfg.javaClass.getMethod(name).invoke(cfg) as Number }.getOrNull()?.toLong() ?: 0L
-        val type = int("getCodecType").toInt()
-        val ext = if (Build.VERSION.SDK_INT >= 34) runCatching { (cfg.javaClass.getMethod("getExtendedCodecType").invoke(cfg))?.let { it.javaClass.getMethod("getCodecName").invoke(it) as? String } }.getOrNull() else null
-        return describe(type, ext, int("getSampleRate").toInt(), int("getBitsPerSample").toInt(), int("getCodecSpecific1"))
-    }
-
-    // the codec's name, its rate and bits (Android's flags), LDAC's quality (its first specific value)
-    fun describe(type: Int, ext: String?, rateFlag: Int, bitsFlag: Int, specific1: Long): String {
-        val name = when (type) { 0 -> "SBC"; 1 -> "AAC"; 2 -> "APTX"; 3 -> "APTX HD"; 4 -> "LDAC"; 5 -> "LC3"; 6 -> "OPUS"
-            else -> ext?.uppercase()?.takeIf { it.isNotBlank() } ?: return "" }
-        val rate = when (rateFlag) { 0x1 -> "44.1"; 0x2 -> "48"; 0x4 -> "88.2"; 0x8 -> "96"; 0x10 -> "176.4"; 0x20 -> "192"; else -> "" }
-        val bits = when (bitsFlag) { 0x1 -> "16"; 0x2 -> "24"; 0x4 -> "32"; else -> "" }
-        val ldac = if (type == 4) when (specific1) { 1000L -> " 990K"; 1001L -> " 660K"; 1002L -> " 330K"; 1003L -> " ABR"; else -> "" } else ""
-        return name + (if (rate.isNotEmpty() && bits.isNotEmpty()) " $rate/$bits" else "") + ldac
+        return line(codecOf(mime), decoder, bitsOf(outEncoding), outRate, offload, output(context))
     }
 }

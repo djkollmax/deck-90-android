@@ -28,11 +28,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-## HiddenApiBypass
-
-[org.lsposed.hiddenapibypass](https://github.com/LSPosed/AndroidHiddenApiBypass) 4.3, Copyright LSPosed, under the
-Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0): used to read the Bluetooth codec (AudioPath.kt).
-
 ## Share Tech Mono and Barlow Semi Condensed
 
 The face's letters (`app/src/main/assets/face/fonts/`): [Share Tech Mono](https://fonts.google.com/specimen/Share+Tech+Mono)

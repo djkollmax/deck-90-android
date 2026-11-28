@@ -1,5 +1,15 @@
 # Novedades
 
+## 0.1.33 — 2026-11-28
+
+### Cambiado
+- **Sin el códec del Bluetooth:** Android no se lo da a las apps (en la tablet decía ANDROID NO LO DICE), así que esa
+  parte se fue, y con ella el permiso de Dispositivos cercanos. El códec se ve en los ajustes del Bluetooth del equipo
+  o en Opciones de desarrollador → Códec de audio Bluetooth.
+
+### Arreglado
+- **Las memorias:** el número grande ya no se monta sobre el nombre de la radio; el nombre va debajo.
+
 ## 0.1.32 — 2026-11-28
 
 ### Cambiado

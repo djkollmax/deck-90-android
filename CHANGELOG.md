@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.33
+
+- Removed 0.1.32's Bluetooth codec readout: `BtCodec`, the HiddenApiBypass dependency, the BLUETOOTH_CONNECT and
+  BLUETOOTH permissions, `btAsk` (request 5) and the face's touch-to-ask line. Damián's tablet refused the hidden API,
+  so the line only ever said "ANDROID NO LO DICE".
+- Memory keys: more top padding (`clamp(26px, 7vw, 34px)`, tablets `clamp(46px, 5.2vmax, 58px)`) so the lit number
+  sits above the station's name instead of over it.
+
 ## 0.1.32
 
 - The path line wraps (up to three lines) instead of ending in an ellipsis.

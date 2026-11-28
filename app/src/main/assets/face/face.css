@@ -133,7 +133,7 @@ html, body {
   background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
 /* 0.1.29: a memory key: its number in the corner (as on a preset key), the station's name big in the middle (two
    lines when it needs them), a light on the one playing */
-.pad-mems button { position: relative; display: grid; align-content: center; justify-items: center; padding: 18px 8px 8px; border-radius: 7px;
+.pad-mems button { position: relative; display: grid; align-content: center; justify-items: center; padding: clamp(26px, 7vw, 34px) 8px 6px; border-radius: 7px;
   background: linear-gradient(#34383a 0%, #24272a 9%, #1b1e20 50%, #121416 53%, #0b0c0d 100%); }
 .pad-mems button b { position: absolute; left: 9px; top: 6px; color: #dcff8a; font: 400 clamp(19px, 5.4vw, 26px)/1 var(--mono);
   text-shadow: 0 0 2px #f2ffc8b0, 0 0 9px #c8f06cb0, 0 0 18px #a8e04c55; }   /* 0.1.30: bigger, and lit like a display */
@@ -202,7 +202,7 @@ body:is([data-view=vu], [data-view=spec]) :is(.pad-bands, .pad-mems) { display: 
   .now-lv i { height: 3px; }
   .pad button { min-height: 56px; font-size: 15px; }
   .pad-bands button { font-size: 17px; }
-  .pad-mems button { padding: 26px 12px 12px; }
+  .pad-mems button { padding: clamp(46px, 5.2vmax, 58px) 12px 8px; }   /* 0.1.33: the name under the number, not over it */
   .pad-mems button b { left: 13px; top: 10px; font-size: clamp(28px, 3.2vmax, 38px); }
   .pad-mems button::after { right: 13px; top: 14px; width: 9px; height: 9px; }
   .pad-mems button small { font-size: clamp(18px, 2.2vmax, 24px); }
@@ -378,7 +378,5 @@ body:is([data-view=vu], [data-view=spec]) :is(.pad-bands, .pad-mems) { display: 
 .now-path { margin-top: 4px; min-height: 1.2em; overflow: hidden; white-space: normal; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;              /* 0.1.32: all of it, on two or three lines */
   font: 400 11px/1.3 var(--mono); letter-spacing: .03em; color: #7f9c94; }
-.now-path b { font-weight: 400; color: #ffd27a; text-shadow: 0 0 6px #ffb34755; }          /* the Bluetooth codec, lit */
 .now-path:empty { display: none; }
 @media (min-width: 700px) and (min-height: 700px) { .now-path { font-size: 13px; } }
-.now-path.ask { color: #c9b27a; text-decoration: underline dotted #c9b27a80; text-underline-offset: 3px; cursor: pointer; }

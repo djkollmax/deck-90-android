@@ -14,10 +14,6 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- the temperature on DISP where the phone is (the city is enough), asked for when DISP first shows it -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- 0.1.32: which codec the Bluetooth sound goes in (LDAC, aptX HD…): Android asks "Dispositivos cercanos" for it,
-         only when the line under the song is touched -->
-    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <!-- the CD: a drive on USB (OTG), spoken to directly (Cd.kt); phones without USB host still install it -->
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 

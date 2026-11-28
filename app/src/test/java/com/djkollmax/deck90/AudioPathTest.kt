@@ -27,11 +27,4 @@ class AudioPathTest {
         assertEquals("MP3 · c2.qti.mp3.decoder · HARDWARE → OFFLOAD → AURICULARES", AudioPath.line("MP3", "c2.qti.mp3.decoder", 16, 44100, true, "AURICULARES"))
     }
 
-    @Test fun `the Bluetooth codec as the line says it`() {
-        assertEquals("LDAC 96/24 990K", BtCodec.describe(4, null, 0x8, 0x2, 1000))
-        assertEquals("APTX HD 48/24", BtCodec.describe(3, null, 0x2, 0x2, 0))
-        assertEquals("AAC 44.1/16", BtCodec.describe(1, null, 0x1, 0x1, 0))
-        assertEquals("LHDC 96/24", BtCodec.describe(1000, "LHDC", 0x8, 0x2, 0))
-        assertEquals("", BtCodec.describe(1000, null, 0, 0, 0))
-    }
 }
