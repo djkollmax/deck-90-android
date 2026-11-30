@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.41
+
+- RIP faster: SET CD SPEED to the drive's maximum at the start; 75 sectors a READ CD; bulk transfers of 128 KB on
+  Android 9+ (16 KB before); a reader thread a few blocks ahead of the encoder (ArrayBlockingQueue); the CD poll's TEST
+  UNIT READY skipped while ripping.
+
 ## 0.1.40
 
 - RIP: `Flac.kt`, a FLAC encoder of its own (fixed predictors 0–4 or constant, the cheapest stereo pair, partitioned

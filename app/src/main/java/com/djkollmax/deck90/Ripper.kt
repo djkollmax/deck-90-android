@@ -43,6 +43,7 @@ object Ripper {
     @Volatile var result = ""; private set                           // what the end said (shown a while)
     @Volatile var resultAt = 0L; private set
     @Volatile var bad = 0; private set                               // sectors that never read
+    private const val BLOCK = 75                                     // sectors a read: a second of sound
 
     fun folder(ctx: Context): Uri? = ctx.getSharedPreferences(PREFS, 0).getString("tree", null)?.let(Uri::parse)
         ?.takeIf { t -> ctx.contentResolver.persistedUriPermissions.any { it.uri == t && it.isWritePermission } }
@@ -88,24 +89,30 @@ object Ripper {
         total = tracks.size
         val all = tracks.sumOf { it.sectors.toLong() }.coerceAtLeast(1); var done = 0L
         val tmp = File(ctx.cacheDir, "rip.frames")
-        val buf = ByteArray(24 * CdDrive.RAW)
+        runCatching { d.speed() }                                     // 0.1.41: the drive at its fastest (it may have slowed down to play)
         tracks.forEachIndexed { i, t ->
             if (stop) return "CANCELADO · ${i} DE ${tracks.size}"
             track = t.n; index = i + 1
             val (name, artist) = names?.titles?.get(t.n) ?: ("Track %02d".format(t.n) to albumArtist)
             title = name; Now.changed()
-            val enc = tmp.outputStream().buffered(1 shl 16).use { out ->
+            // 0.1.41: the drive reads the next second of sound while the last one is encoded (two threads, a few
+            // blocks between them), a second of sound (75 sectors) a command
+            val q = java.util.concurrent.ArrayBlockingQueue<ByteArray>(6)
+            val reader = Thread {
+                try { var s = 0
+                    while (s < t.sectors && !stop) { val n = minOf(BLOCK, t.sectors - s); val b = ByteArray(n * CdDrive.RAW); read(d, t.lba + s, n, b); q.put(b); s += n }
+                    q.put(ByteArray(0))
+                } catch (_: InterruptedException) {}
+            }.apply { start() }
+            val enc = try { tmp.outputStream().buffered(1 shl 16).use { out ->
                 val e = FlacEncoder(out)
-                var s = 0
-                while (s < t.sectors) {
-                    if (stop) return "CANCELADO · ${i} DE ${tracks.size}"
-                    val n = minOf(24, t.sectors - s)
-                    read(d, t.lba + s, n, buf)
-                    e.write(buf, 0, n * CdDrive.RAW)
-                    s += n; done += n; percent = (done * 100 / all).toInt()
+                while (true) {
+                    val b = q.take(); if (b.isEmpty()) break
+                    e.write(b); done += b.size / CdDrive.RAW; percent = (done * 100 / all).toInt()
                 }
                 e.finish(); e
-            }
+            } } finally { reader.interrupt(); reader.join(2000) }
+            if (stop) return "CANCELADO · ${i} DE ${tracks.size}"
             val tags = listOf("TITLE" to name, "ARTIST" to artist.ifBlank { albumArtist }, "ALBUM" to album, "ALBUMARTIST" to albumArtist,
                 "DATE" to (names?.year ?: ""), "TRACKNUMBER" to t.n.toString(), "TRACKTOTAL" to tracks.size.toString(), "TOTALTRACKS" to tracks.size.toString(),
                 "MUSICBRAINZ_ALBUMID" to (names?.release ?: ""), "MUSICBRAINZ_DISCID" to disc, "ENCODEDBY" to "Deck 90")

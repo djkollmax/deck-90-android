@@ -1,5 +1,12 @@
 # Novedades
 
+## 0.1.41 — 2026-11-30
+
+### Cambiado
+- **RIP más rápido:** al empezar le pide a la lectora su velocidad máxima, lee un segundo de sonido por vez en tramos
+  más grandes (en Android 9 o más nuevo) y lee el próximo pedazo mientras comprime el anterior. Mientras ripea, Deck 90
+  tampoco le pregunta a la lectora cada 3 segundos si sigue el disco.
+
 ## 0.1.40 — 2026-11-30
 
 ### Nuevo

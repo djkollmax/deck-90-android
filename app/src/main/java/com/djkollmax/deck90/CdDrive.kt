@@ -24,7 +24,9 @@ class CdDrive private constructor(private val conn: UsbDeviceConnection, private
         const val RAW = 2352                                          // an audio sector: 588 stereo frames of 16 bits
         const val DATA = 2048                                         // a data sector
         private const val TIMEOUT = 10_000
-        private const val CHUNK = 16384                               // a bulk transfer at most (older Androids)
+        // a bulk transfer at most: 16 KB before Android 9; since, larger (fewer round trips: the rip reads faster). A
+        // phone that refuses the larger one goes back to 16 KB for good (the command fails once and is asked again)
+        @Volatile private var CHUNK = if (android.os.Build.VERSION.SDK_INT >= 28) 131072 else 16384
 
         // a mass-storage interface that speaks bulk-only (all USB CD drives)
         fun storage(d: UsbDevice): UsbInterface? = (0 until d.interfaceCount).map { d.getInterface(it) }
@@ -79,7 +81,7 @@ class CdDrive private constructor(private val conn: UsbDeviceConnection, private
         while (got < length) {
             val want = minOf(CHUNK, length - got)
             val n = conn.bulkTransfer(bulkIn, data, offset + got, want, TIMEOUT)
-            if (n < 0) { clearHalt(bulkIn); break }
+            if (n < 0) { if (want > 16384) CHUNK = 16384; clearHalt(bulkIn); break }
             got += n
             // a short packet ends the data: the drive sent less than asked (READ TOC answers in its own length). Asking
             // on would read its status as data, wait for a status that never comes and reset the drive
@@ -143,6 +145,9 @@ class CdDrive private constructor(private val conn: UsbDeviceConnection, private
         val cdb = byteArrayOf(0x28, 0, (lba ushr 24).toByte(), (lba ushr 16).toByte(), (lba ushr 8).toByte(), lba.toByte(), 0, (count ushr 8).toByte(), count.toByte(), 0)
         command(cdb, count * DATA, out, offset)
     }
+
+    // 0.1.41: the fastest the drive reads (SET CD SPEED, 0xFFFF: its maximum), for the rip
+    fun speed() { command(byteArrayOf(0xBB.toByte(), 0, 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0, 0, 0, 0, 0, 0), 0) }
 
     fun eject() { runCatching { command(byteArrayOf(0x1E, 0, 0, 0, 0, 0), 0) }; command(byteArrayOf(0x1B, 0, 0, 0, 0x02, 0), 0) }   // unlock, then open
 }
