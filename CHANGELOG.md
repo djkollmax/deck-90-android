@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.38
+
+- Memory keys: the number in its own grid row and the name in the rest (no more absolute number plus 0.1.33's fixed top
+  padding), each key a size container, the number and the name sized with `cqh` as well as the viewport. A short key
+  (the CD's, below a taller song panel) no longer cuts a two-line name; lying down the two sit side by side as before.
+- CD: `CdDrive.ready()` is three-way (true, false, null while still becoming ready after its 6 s) and calls `onSpin`
+  the moment the drive says "becoming ready" (ASC 04 or not ready), so `Cd.refresh` sets READING at once instead of
+  keeping NO DISC through the spin-up; a drive still spinning stays READING and is asked again on the next poll, up to
+  60 s before it's NO DISC.
+
 ## 0.1.37
 
 - Voice: `Voice.kt` reads a search query (strip Google's words around it; a band said alone; a memory by its name,

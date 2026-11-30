@@ -109,18 +109,21 @@ class CdDrive private constructor(private val conn: UsbDeviceConnection, private
     fun kind(): Int = command(byteArrayOf(0x12, 0, 0, 0, 36, 0), 36)[0].toInt() and 0x1F
 
     @Volatile var changed = true                                     // a disc put in (or taken out) since it was read
-    // a disc in and ready: true; no disc: false; spinning up: waits a little (a few seconds at most)
-    fun ready(): Boolean {
+    // a disc in and ready: true; no disc: false; still spinning up after waiting a little (6 s at most): null.
+    // 0.1.38: the moment it says it's spinning up (a disc just put in), onSpin is told, so the display says READING
+    // instead of NO DISC while it waits
+    fun ready(onSpin: () -> Unit = {}): Boolean? {
+        var spun = false
         repeat(12) {
             try { command(ByteArray(6), 0); return true } catch (c: Check) {
                 if (c.asc == 0x3A) { changed = true; return false }   // medium not present
                 if (c.key == 6) { changed = true; return@repeat }     // unit attention (a disc was just put in): ask again
-                if (c.asc == 0x04) { Thread.sleep(500); return@repeat } // becoming ready
-                if (c.key == 2) { Thread.sleep(500); return@repeat }
+                if (c.asc == 0x04 || c.key == 2) {                    // becoming ready
+                    changed = true; if (!spun) { spun = true; onSpin() }; Thread.sleep(500); return@repeat }
                 throw c
             }
         }
-        return false
+        return if (spun) null else false
     }
 
     fun toc(): List<TocEntry> {

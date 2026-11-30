@@ -1,5 +1,14 @@
 # Novedades
 
+## 0.1.38 — 2026-11-29
+
+### Arreglado
+- **Las teclas con nombres largos:** en el CD (y en SERVER, USB o TEL), cuando las teclas son más bajas, un nombre de dos
+  líneas como "House Lights" o "Stop for a Minute" quedaba cortado por abajo. Ahora el número y el nombre se acomodan
+  al alto de cada tecla y el nombre entra entero, en el teléfono y en la tablet, parada o acostada.
+- **El CD mientras carga:** al poner un disco, el display decía NO DISC hasta que la lectora terminaba de arrancar.
+  Ahora dice READING apenas la lectora avisa que hay un disco girando, y sigue así hasta que lee la lista de temas.
+
 ## 0.1.37 — 2026-11-28
 
 ### Nuevo

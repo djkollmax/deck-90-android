@@ -55,7 +55,14 @@ object Cd {
         if (!usb.hasPermission(dev)) { forget(); return set("perm") }
         try {
             val d = drive ?: CdDrive.open(usb, dev).also { drive = it }
-            if (!d.ready()) { tracks = emptyList(); files = emptyList(); names = null; art = null; id = ""; return set("nodisc") }
+            val r = d.ready { if (status != "reading") { clear(); set("reading") } }
+            if (r == null) {                                         // 0.1.38: still spinning up: READING, and asked again on the next look
+                if (spinSince == 0L) spinSince = System.currentTimeMillis()
+                clear()
+                if (System.currentTimeMillis() - spinSince < 60_000) return set("reading")
+            }
+            spinSince = 0L
+            if (r != true) { clear(); return set("nodisc") }
             if ((status == "audio" || status == "files") && !d.changed) return status   // the same disc still in
             d.changed = false
             set("reading")
@@ -87,6 +94,8 @@ object Cd {
     }
 
     private fun set(s: String): String { status = s; Now.changed(); return s }
+    @Volatile private var spinSince = 0L                             // since when the drive says it's spinning up
+    private fun clear() { tracks = emptyList(); files = emptyList(); names = null; art = null; id = "" }
     private fun forget() { runCatching { drive?.close() }; drive = null; tracks = emptyList(); files = emptyList(); names = null; art = null; id = "" }
 
     fun eject(): Boolean {

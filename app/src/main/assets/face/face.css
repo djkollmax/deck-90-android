@@ -133,13 +133,16 @@ html, body {
   background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
 /* 0.1.29: a memory key: its number in the corner (as on a preset key), the station's name big in the middle (two
    lines when it needs them), a light on the one playing */
-.pad-mems button { position: relative; display: grid; align-content: center; justify-items: center; padding: clamp(26px, 7vw, 34px) 8px 6px; border-radius: 7px;
+/* 0.1.38: the number in its own row and the name under it in the rest, both sized from the key's height (cqh): a
+   short key (the CD's, the server's) no longer cuts a name of two lines */
+.pad-mems button { container-type: size; position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); align-content: stretch;
+  justify-items: center; padding: 6px 8px 6px; border-radius: 7px;
   background: linear-gradient(#34383a 0%, #24272a 9%, #1b1e20 50%, #121416 53%, #0b0c0d 100%); }
-.pad-mems button b { position: absolute; left: 9px; top: 6px; color: #dcff8a; font: 400 clamp(19px, 5.4vw, 26px)/1 var(--mono);
+.pad-mems button b { justify-self: start; align-self: start; margin-left: 2px; color: #dcff8a; font: 400 min(clamp(19px, 5.4vw, 26px), 34cqh)/1 var(--mono);
   text-shadow: 0 0 2px #f2ffc8b0, 0 0 9px #c8f06cb0, 0 0 18px #a8e04c55; }   /* 0.1.30: bigger, and lit like a display */
 .pad-mems button.on b { color: #f2ffd0; text-shadow: 0 0 2px #fff, 0 0 10px #d8ff7ad0, 0 0 22px #b8f05a80; }
-.pad-mems button small { max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
-  white-space: normal; overflow-wrap: anywhere; text-align: center; font: 600 clamp(13px, 3.6vw, 17px)/1.12 var(--sans); letter-spacing: .01em; color: #efe5cb; }
+.pad-mems button small { align-self: center; max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  white-space: normal; overflow-wrap: anywhere; text-align: center; font: 600 min(clamp(13px, 3.6vw, 17px), 17cqh)/1.12 var(--sans); letter-spacing: .01em; color: #efe5cb; }
 .pad-mems button::after { content: ''; position: absolute; right: 9px; top: 9px; width: 7px; height: 7px; border-radius: 50%;
   background: #1d2a27; box-shadow: inset 0 1px 1px #000; }
 .pad-mems button.on::after { background: var(--cyan); box-shadow: 0 0 8px var(--cyan), 0 0 2px #fff; }
@@ -202,10 +205,10 @@ body:is([data-view=vu], [data-view=spec]) :is(.pad-bands, .pad-mems) { display: 
   .now-lv i { height: 3px; }
   .pad button { min-height: 56px; font-size: 15px; }
   .pad-bands button { font-size: 17px; }
-  .pad-mems button { padding: clamp(46px, 5.2vmax, 58px) 12px 8px; }   /* 0.1.33: the name under the number, not over it */
-  .pad-mems button b { left: 13px; top: 10px; font-size: clamp(28px, 3.2vmax, 38px); }
+  .pad-mems button { padding: 10px 12px 8px; }
+  .pad-mems button b { margin-left: 3px; font-size: min(clamp(28px, 3.2vmax, 38px), 34cqh); }
   .pad-mems button::after { right: 13px; top: 14px; width: 9px; height: 9px; }
-  .pad-mems button small { font-size: clamp(18px, 2.2vmax, 24px); }
+  .pad-mems button small { font-size: min(clamp(18px, 2.2vmax, 24px), 19cqh); }
   .pad-mems button.empty small { font-size: 15px; }
   .pad-views button { font-size: 17px; }
   .pad-row button { font-size: 21px; }
@@ -385,9 +388,9 @@ body:is([data-view=vu], [data-view=spec]) :is(.pad-bands, .pad-mems) { display: 
    the name under the number left no room for the name at all); and on a tablet the song's panel moves beside the
    face, so the face grows into the black at its sides and the keys keep their height. */
 @media (min-aspect-ratio: 1/1) {
-  .pad-mems button { grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-items: center; column-gap: clamp(8px, 1.2vw, 14px);
+  .pad-mems button { grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); justify-items: start; align-items: center; column-gap: clamp(8px, 1.2vw, 14px);
     padding: 4px 14px 4px clamp(8px, 1.2vw, 14px); }
-  .pad-mems button b { position: static; }
+  .pad-mems button b { align-self: center; font-size: min(clamp(19px, 5.4vw, 26px), 56cqh); }
   .pad-mems button small { text-align: left; }
 }
 @media (min-aspect-ratio: 1/1) and (min-height: 561px) {
@@ -402,6 +405,6 @@ body:is([data-view=vu], [data-view=spec]) :is(.pad-bands, .pad-mems) { display: 
   body[data-front=ddin]:not([data-view=stereo], [data-view=vu], [data-view=spec]) .now-song { font-size: 22px; margin-top: 6px; }
   body[data-front=ddin]:not([data-view=stereo], [data-view=vu], [data-view=spec]) .now-path { margin-top: 10px; }
   body[data-front=ddin]:not([data-view=stereo], [data-view=vu], [data-view=spec]) .pad { grid-area: 2 / 1 / 3 / 3; }
-  .pad-mems button b { font-size: clamp(30px, 3.4vmax, 44px); }
-  .pad-mems button small { font-size: clamp(17px, 1.9vmax, 23px); }
+  .pad-mems button b { font-size: min(clamp(30px, 3.4vmax, 44px), 56cqh); }
+  .pad-mems button small { font-size: min(clamp(17px, 1.9vmax, 23px), 36cqh); }
 }
