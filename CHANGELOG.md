@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.42
+
+- RIP stops the player (pause and stop) instead of pausing it: a paused ExoPlayer keeps buffering from the disc, and
+  the drive seeking between that and the rip read slowly. The CD's SEL prepares an idle player before playing.
+
 ## 0.1.41
 
 - RIP faster: SET CD SPEED to the drive's maximum at the start; 75 sectors a READ CD; bulk transfers of 128 KB on

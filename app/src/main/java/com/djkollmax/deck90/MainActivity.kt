@@ -69,7 +69,9 @@ class MainActivity : AppCompatActivity() {
     private fun ripPick(thenRip: Boolean) { ripAfterPick = thenRip; runCatching { ripPicker.launch(Ripper.folder(this)) }.onFailure { toast("RIP · Android no abrió el selector de carpetas") } }
     private fun ripStart() {
         if (Cd.status != "audio" || Cd.tracks.isEmpty()) { toast("RIP · poné un CD de audio"); return }
-        controller?.pause()                                          // the drive can't play and read for the rip at once
+        // 0.1.42: stopped, not paused: a paused player goes on filling its buffer from the disc, and the drive, going
+        // back and forth between that and the rip, read at a crawl. SEL plays again from where it was
+        controller?.let { it.pause(); it.stop() }
         val i = Intent(this, RipService::class.java)
         if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
         toast("RIP · ripeando ${Cd.tracks.size} temas a FLAC en " + Ripper.folderName(this) + " · RIP de nuevo cancela")
@@ -604,7 +606,7 @@ class MainActivity : AppCompatActivity() {
             Ripper.busy && k in setOf("sel", "next", "prev", "slot", "eject") || Ripper.busy && Regex("^(m\\d+|mem\\d+)$").matches(k) -> toast("RIP · ripeando ${Ripper.index}/${Ripper.total} · ${Ripper.percent}% · RIP cancela")
             k == "eject" -> { c?.pause(); toast("EJECT · …"); Thread { val ok = Cd.eject(); main.post { toast(if (ok) "EJECT · la lectora se abre" else "CD · no hay lectora"); refresh(); cdPoll.run() } }.start() }   // 0.1.11: off the main thread
             all.isEmpty() && k in setOf("sel", "next", "prev", "slot") -> { cdLook(play = true); toast(when (Cd.status) { "none" -> "CD · conectá la lectora por USB (OTG)"; "nodisc" -> "CD · poné un disco"; "perm" -> "CD · aceptá el permiso de Android para la lectora"; "empty" -> "CD · el disco no tiene música"; "error" -> "CD · no pude leer la lectora: desenchufala y volvé a enchufarla"; else -> "CD · leyendo…" }) }
-            k == "sel" || k == "slot" -> when { c == null -> {}; c.isPlaying -> c.pause(); here != null -> c.play(); else -> playCd(store.cdTrack.takeIf { it in all } ?: all.first()) }
+            k == "sel" || k == "slot" -> when { c == null -> {}; c.isPlaying -> c.pause(); here != null -> { if (c.playbackState == Player.STATE_IDLE) c.prepare(); c.play() } else -> playCd(store.cdTrack.takeIf { it in all } ?: all.first()) }
             k == "next" -> if (here != null && c != null) { if (c.hasNextMediaItem()) c.seekToNextMediaItem() else c.seekTo(0, 0); c.play() } else playCd(all.first())
             k == "prev" -> if (here != null && c != null) { c.seekToPrevious(); c.play() } else playCd(all.first())
             Regex("^m[1-6]$").matches(k) -> track(k[1].digitToInt() + if (hold) 6 else 0)

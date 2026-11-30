@@ -1,5 +1,12 @@
 # Novedades
 
+## 0.1.42 — 2026-11-30
+
+### Arreglado
+- **RIP lento si estaba sonando el CD:** al apretar RIP la música se pausaba, pero el reproductor seguía leyendo del
+  disco por adelantado, y la lectora iba y venía entre lo que sonaba y lo que se ripeaba. Ahora RIP para la música del
+  todo, y después SEL la vuelve a tocar desde donde estaba.
+
 ## 0.1.41 — 2026-11-30
 
 ### Cambiado
