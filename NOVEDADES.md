@@ -1,5 +1,17 @@
 # Novedades
 
+## 0.1.39 — 2026-11-30
+
+### Cambiado
+- **Las teclas, ordenadas:** RADIO / VU / ESPECTRO (y ESTÉREO acostada) pasa a ser un selector finito arriba de las
+  bandas, porque elige qué muestra la pantalla. Abajo quedan solo los controles.
+- **La barra de abajo:** ◀◀ ▶ ❚❚ ▶▶ grandes en el centro, con play/pausa resaltado, y SCAN, DISP y EQ más chicos a los
+  costados.
+- **Un color por idea:** celeste es lo elegido (la vista, la banda, la memoria) y ámbar lo prendido: EQ cuando el
+  ecualizador tiene una curva, SCAN mientras recorre las radios (RAND en CD, USB y SERVER).
+- **Las memorias vacías** quedan hundidas y apagadas, con un "—", así las que tienen radio resaltan solas.
+- **Una rayita** abajo de SCAN, DISP y play/pausa marca las teclas que hacen algo más si las mantenés apretadas.
+
 ## 0.1.38 — 2026-11-29
 
 ### Arreglado

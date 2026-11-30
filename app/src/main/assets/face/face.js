@@ -311,7 +311,7 @@ function padSync(s) {
   const names = s.memories || [];
   el('padMems').querySelectorAll('button').forEach((b, i) => {
     const n = names[i] || '';
-    b.querySelector('small').textContent = n || 'Vacía'; b.classList.toggle('empty', !n); b.classList.toggle('on', !aux && i + 1 === s.slot);
+    b.querySelector('small').textContent = n || '—'; b.classList.toggle('empty', !n); b.classList.toggle('on', !aux && i + 1 === s.slot);   // 0.1.39: an empty one, quiet
   });
 }
 
@@ -465,7 +465,11 @@ function read() {
     : { band: s.memo ? 'A.MEM' : s.tuned ? '' : s.band, frequency: s.freq || shortName(s.station).toUpperCase(), preset: s.slot || 1, live, name: line, line2, mono: !!s.mono, local: s.band === 'LOCAL' && !s.tuned, quality: corner };
   const track = usbOn ? (s.mode === 'cd' ? cdTrack(s, u, extra) : s.mode === 'server' ? jfTrack(s, u, extra) : s.mode === 'aux' ? auxTrack(s, u, extra) : usbTrack(s, u, extra)) : null;
   if (track && ddin) ddTrack(track, s, u);
-  if (disp && disp.setLoud) disp.setLoud(!!s.loud);                 // 0.1.36: LOUD red with the equalizer on a curve
+  if (disp && disp.setLoud) disp.setLoud(!!s.loud);
+  // 0.1.39: amber is what's on: EQ shaping the sound, SCAN running (RAND on the CD, USB and SERVER)
+  const u0 = s.usb || s.cd || s.jf || {};
+  document.querySelector('.pad-row [data-k=eq]')?.classList.toggle('lit', !!s.loud);
+  document.querySelector('.pad-row [data-k=scan]')?.classList.toggle('lit', s.mode === 'radio' || !s.mode ? !!s.scan : !!u0.rand);                 // 0.1.36: LOUD red with the equalizer on a curve
   if (ddin && disp) { const t = new Date(); disp.setClock(two(t.getHours()) + ':' + two(t.getMinutes())); disp.setTemp(wxTemp(s)); }
   const key = JSON.stringify([track || radio, off, s.memories, s.scan, s.slot, s.band, s.mode, s.lfm, s.lfmAt, s.path]);
   face.classList.toggle('off', off);

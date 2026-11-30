@@ -119,7 +119,7 @@ html, body {
 .pad-mems { grid-template: repeat(3, minmax(44px, 1fr)) / repeat(4, minmax(0, 1fr)); flex: 1; min-height: 0; }
 .pad-views { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .pad-views [data-v=stereo] { display: none; }
-.pad-row { grid-template-columns: 1fr 1.35fr 1fr 1fr 1fr 1fr; }
+.pad-row { grid-template-columns: 1fr 1.15fr 1.6fr 1.15fr 1fr 1fr; align-items: center; }
 .pad-bands button { position: relative; color: #c3dce0; font: 400 13px/1 var(--mono); letter-spacing: .02em; }
 .pad button.on {
   border-color: #68968a;
@@ -150,7 +150,6 @@ html, body {
 .pad-mems button.empty b { color: #7d8a62; text-shadow: none; }
 .pad-mems button.empty small { color: #7d7a70; font-weight: 500; font-size: clamp(11px, 3vw, 13px); }
 .pad-views button { font: 400 14px/1 var(--mono); letter-spacing: .12em; }
-.pad-views button.on { color: var(--amber); border-color: #b28d50; background: linear-gradient(#3c3020, #18120a); text-shadow: 0 0 7px #ffbd6775; }
 .pad-row button { color: var(--lime); font: 400 15px/1 var(--mono); letter-spacing: .06em; }
 .pad-row .sel { color: var(--cyan); }
 .meters { display: none; flex: 1; min-height: 0; }
@@ -408,3 +407,38 @@ body:is([data-view=vu], [data-view=spec]) :is(.pad-bands, .pad-mems) { display: 
   .pad-mems button b { font-size: min(clamp(30px, 3.4vmax, 44px), 56cqh); }
   .pad-mems button small { font-size: min(clamp(17px, 1.9vmax, 23px), 36cqh); }
 }
+
+/* ═══ 0.1.39: THE KEYS IN ORDER. What the screen shows (RADIO, VU, ESPECTRO, ESTÉREO) is a slim switch above the
+   bands; the transport is big in the middle of the bottom row, SCAN, DISP and EQ smaller at its ends; an empty memory
+   sinks; one colour per idea: cyan is what's chosen, amber what's on; a short line under the keys that do more held */
+.pad-views { align-self: center; width: min(560px, 88%); gap: 0; padding: 3px; border: 1px solid #2c3436; border-radius: 9px; background: #0b0d0e;
+  box-shadow: inset 0 1px 3px #000; }
+.pad .pad-views button { min-height: 32px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; color: #8fa3a6;
+  font: 400 12px/1 var(--mono); letter-spacing: .18em; text-shadow: none; }
+.pad .pad-views button.on { background: linear-gradient(#1f3a3a, #122222); color: var(--cyan); text-shadow: 0 0 8px #6ff3e555; box-shadow: inset 0 0 0 1px #3d8b84; }
+.pad-row button { min-height: 58px; }
+.pad .pad-row .fn { min-height: 46px; color: #b8c79a; font-size: 13px; letter-spacing: .14em;
+  background: linear-gradient(#25292b 0%, #1a1d1f 50%, #101213 100%); }
+.pad .pad-row .fn.lit { color: var(--amber); text-shadow: 0 0 7px #ffbd6775; box-shadow: inset 0 0 0 1px #b28d5066, inset 0 1px #ffffff2b, 0 1px 2px #000b; }
+.pad .pad-row :is([data-k=prev], [data-k=next]) { color: #dcff8a; font-size: 22px; }
+.pad .pad-row .sel { color: var(--cyan); font-size: 24px; border-color: #3d8b84;
+  background: radial-gradient(120% 140% at 50% 0%, #1f3a3a, #0e1a1a 70%); box-shadow: 0 0 14px #6ff3e522, inset 0 1px #ffffff14, 0 1px 2px #000b; }
+.pad .pad-row .held { position: relative; }
+.pad .pad-row .held { padding-bottom: 5px; }
+.pad .pad-row .held::after { content: ''; position: absolute; left: 50%; bottom: 4px; width: 14px; height: 2px; margin-left: -7px; border-radius: 1px;
+  background: currentColor; opacity: .45; }
+.pad .pad-mems button.empty { background: #0b0d0e; border-color: #070809; box-shadow: inset 0 2px 8px #000, inset 0 0 0 1px #171b1c; }
+.pad .pad-mems button.empty b { color: #4a5340; text-shadow: none; }
+.pad .pad-mems button.empty small { color: #474d4e; }
+.pad-mems button.empty::after { opacity: .3; }
+@media (min-width: 700px) and (min-height: 700px) {
+  .pad .pad-views button { min-height: 36px; font-size: 14px; }
+  .pad-row button { min-height: 70px; }
+  .pad .pad-row .fn { min-height: 54px; font-size: 16px; }
+  .pad .pad-row :is([data-k=prev], [data-k=next]) { font-size: 28px; }
+  .pad .pad-row .sel { font-size: 32px; }
+}
+@media (max-width: 440px) { .pad .pad-row .fn { font-size: 11px; letter-spacing: .06em; } .pad-row button { min-height: 50px; } .pad .pad-row .fn { min-height: 42px; } }
+/* lying down (short): the rows keep their height in check */
+@media (min-aspect-ratio: 1/1) { .pad-row button { min-height: 48px; } .pad .pad-row .fn { min-height: 40px; } .pad .pad-views button { min-height: 28px; }
+  .pad .pad-row .sel { font-size: 24px; } .pad .pad-row .held::after { bottom: 3px; } }

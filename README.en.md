@@ -30,7 +30,9 @@ back to the face.
 
 ![The double DIN lying down, with a song from the server](docs/doble-din.jpg)
 
-**Standing**, the face is on top, with the station and the song in big letters below it. Further down you choose:
+**Standing**, the face is on top, with the station and the song in big letters below it. Further down, a switch
+chooses what the screen shows, and at the foot is the usual bar: ◀◀ ▶ ❚❚ ▶▶ big in the middle, SCAN, DISP and EQ at
+its ends (amber when they're on; a short line under the keys that do more when held). The switch has:
 
 - **RADIO:** the bands and the twelve memories as big keys, with each station's name. A memory held keeps the station
   playing there.

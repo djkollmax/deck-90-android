@@ -22,15 +22,17 @@
     <div class="now-lv" aria-hidden="true"><i id="lvL"></i><i id="lvR"></i></div>
   </section>
   <section class="pad" id="pad">
+    <!-- 0.1.39: what the screen shows, above the controls -->
+    <div class="pad-views" id="padViews" aria-label="Vistas"><button data-v="radio">RADIO</button><button data-v="vu">VU</button><button data-v="spec">ESPECTRO</button><button data-v="stereo">ESTÉREO</button></div>
     <div class="pad-bands" id="padBands" aria-label="Bandas"></div>
     <div class="pad-mems" id="padMems" aria-label="Memorias"></div>
     <section class="meters" id="meters" aria-label="Medidores">
       <canvas id="mCanvas" role="button" tabindex="0" aria-label="Cambiar diseño del medidor"></canvas>
     </section>
-    <div class="pad-views" id="padViews" aria-label="Vistas"><button data-v="radio">RADIO</button><button data-v="vu">VU</button><button data-v="spec">ESPECTRO</button><button data-v="stereo">ESTÉREO</button></div>
     <div class="pad-row">
-      <button data-k="prev" aria-label="Anterior">◀◀</button><button data-k="sel" aria-label="Reproducir o pausar" class="sel">▶ ❚❚</button><button data-k="next" aria-label="Siguiente">▶▶</button>
-      <button data-k="scan">SCAN</button><button data-k="disp">DISP</button><button data-k="eq">EQ</button>
+      <!-- 0.1.39: the transport big in the middle, the functions at the ends; a mark on the keys that do more held -->
+      <button data-k="scan" class="fn held">SCAN</button><button data-k="prev" aria-label="Anterior">◀◀</button><button data-k="sel" aria-label="Reproducir o pausar" class="sel held">▶ ❚❚</button><button data-k="next" aria-label="Siguiente">▶▶</button>
+      <button data-k="disp" class="fn held">DISP</button><button data-k="eq" class="fn">EQ</button>
     </div>
   </section>
 </main>

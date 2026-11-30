@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.39
+
+- The pad reordered (index.html): `#padViews` moved above the bands as a slim segmented switch (cyan when chosen,
+  no longer amber); the bottom row is SCAN, ◀◀, ▶❚❚, ▶▶, DISP, EQ, the transport bigger (`.sel` lit cyan), the
+  functions `.fn` smaller; `.fn.lit` amber (EQ with `s.loud`, SCAN with `s.scan` or the source's RAND); `.held` keys
+  (SCAN, DISP, SEL) carry a short line; empty memories are sunk and say "—".
+
 ## 0.1.38
 
 - Memory keys: the number in its own grid row and the name in the rest (no more absolute number plus 0.1.33's fixed top

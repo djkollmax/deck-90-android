@@ -28,7 +28,9 @@ de vuelta al frente.
 
 ![El doble DIN acostado, con un tema del servidor](docs/doble-din.jpg)
 
-**Parado**, arriba queda el frente y debajo la radio y el tema en grande. Más abajo elegís:
+**Parado**, arriba queda el frente y debajo la radio y el tema en grande. Más abajo, un selector elige lo que muestra
+la pantalla, y al pie está la barra de siempre: ◀◀ ▶ ❚❚ ▶▶ grandes en el medio, y SCAN, DISP y EQ a los costados (en
+ámbar cuando están prendidos; una rayita abajo marca las teclas que hacen algo más si las mantenés). El selector tiene:
 
 - **RADIO:** las bandas y las doce memorias como teclas grandes, con el nombre de cada radio. Una memoria mantenida
   guarda ahí la que suena.
