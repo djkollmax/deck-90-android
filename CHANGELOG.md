@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.43
+
+- RIP knows a disc already ripped: `Ripper.check` looks (once a disc, again when its names come, off the main thread)
+  for its Artist/Year - Album folder in the chosen tree holding a file for every track ("yes", "part", ""); the state's
+  `rip.ripped` shows RIP ✓, and RIP says it's done (with the date and folder kept by disc id) unless pressed again
+  within 6 s. The folder and file names come from one place (`albumDir`, `trackFile`).
+
 ## 0.1.42
 
 - RIP stops the player (pause and stop) instead of pausing it: a paused ExoPlayer keeps buffering from the disc, and

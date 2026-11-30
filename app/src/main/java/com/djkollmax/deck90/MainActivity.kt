@@ -76,10 +76,17 @@ class MainActivity : AppCompatActivity() {
         if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
         toast("RIP · ripeando ${Cd.tracks.size} temas a FLAC en " + Ripper.folderName(this) + " · RIP de nuevo cancela")
     }
+    // 0.1.42: a disc already ripped (its folder holds every track) says so; RIP again within a few seconds rips it anyway
+    private var ripAgainUntil = 0L
     private fun ripKey(hold: Boolean) = when {
         Ripper.busy -> { Ripper.cancel(); toast("RIP · cancelando…") }
         hold || Ripper.folder(this) == null -> ripPick(thenRip = !hold || Ripper.folder(this) == null)
-        else -> ripStart()
+        Ripper.ripped == "yes" && System.currentTimeMillis() > ripAgainUntil -> {
+            ripAgainUntil = System.currentTimeMillis() + 6000
+            val w = Ripper.rippedWhen(this).substringBefore(" · ")
+            toast("RIP · este disco ya está ripeado" + (if (w.isNotEmpty()) " (el $w)" else "") + " en " + Ripper.folderName(this) + "/" + Ripper.rippedFolder() + " · tocá RIP otra vez para hacerlo de nuevo")
+        }
+        else -> { ripAgainUntil = 0; ripStart() }
     }
 
     // TEL (0.1.10): Android's permission to read the music on the phone, asked the first time
@@ -223,7 +230,7 @@ class MainActivity : AppCompatActivity() {
         val aux = if (store.mode == "aux") Aux.state(this) else null
         if (aux?.optBoolean("playing") != true) auxPlayingSince = 0L else if (auxPlayingSince == 0L) auxPlayingSince = System.currentTimeMillis()
         state = JSONObject()
-            .put("mode", store.mode).put("usb", if (usb) usbState(c) else JSONObject.NULL).put("cd", if (store.mode == "cd") cdState(c) else JSONObject.NULL).put("rip", Ripper.json())
+            .put("mode", store.mode).put("usb", if (usb) usbState(c) else JSONObject.NULL).put("cd", if (store.mode == "cd") cdState(c) else JSONObject.NULL).put("rip", Ripper.json().also { if (store.mode == "cd") Ripper.check(this) })
             .put("jf", if (store.mode == "server") jfState(c) else JSONObject.NULL)
             .put("aux", if (aux != null) aux else JSONObject.NULL)
             .put("band", Bands.label(band)).put("slot", slot).put("freq", st?.freq ?: "").put("tuned", tuned)

@@ -1,5 +1,12 @@
 # Novedades
 
+## 0.1.43 — 2026-11-30
+
+### Nuevo
+- **RIP sabe si ya ripeaste el disco:** si en la carpeta elegida ya están todos sus temas, la tecla dice **RIP ✓** y al
+  tocarla te avisa "este disco ya está ripeado" (con la fecha y la carpeta). Si igual lo querés hacer de nuevo, tocá RIP
+  otra vez antes de 6 segundos.
+
 ## 0.1.42 — 2026-11-30
 
 ### Arreglado

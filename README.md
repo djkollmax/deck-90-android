@@ -125,7 +125,8 @@ Con un CD de audio puesto, arriba aparece **RIP**. Lo copia entero a archivos **
 en la carpeta que elijas: la tarjeta SD, Música del teléfono o la que quieras. La primera vez Android te muestra sus
 carpetas para elegirla; después la recuerda, y **RIP apretado un segundo** la cambia.
 
-- Cada disco queda como en el servidor: `Artista/Año - Disco/01 - Tema.flac`, con su `cover.jpg`.
+- Cada disco queda como en el servidor: `Artista/Año - Disco/01 - Tema.flac`, con su `cover.jpg`. Si ya está ripeado
+  en esa carpeta, la tecla dice **RIP ✓** y te avisa; tocándola otra vez lo hace de nuevo.
 - Cada archivo va tagueado con los nombres de MusicBrainz (tema, artista, disco, artista del disco, año, número de tema
   y total) y con la tapa grande adentro, así lo reconocen Jellyfin, TEL y cualquier reproductor.
 - El display y la notificación muestran por dónde va (RIP 03/12 · 47%). Sigue con la pantalla apagada; **RIP** de

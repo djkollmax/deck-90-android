@@ -61,6 +61,7 @@ object Ripper {
     fun cancel() { stop = true }
     fun json(): JSONObject = JSONObject().put("busy", busy).put("track", track).put("index", index).put("total", total).put("pct", percent)
         .put("title", title).put("result", if (System.currentTimeMillis() - resultAt < 20_000) result else "").put("bad", bad)
+        .put("ripped", if (Cd.status == "audio" && checked.startsWith(Cd.id + "|") && Cd.id.isNotEmpty()) ripped else "")
 
     private fun clean(s: String): String = s.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), " ").replace(Regex("\\s+"), " ").trim().trim('.').take(120).ifEmpty { "_" }
 
@@ -72,17 +73,47 @@ object Ripper {
         finally { busy = false; resultAt = System.currentTimeMillis(); track = 0; Now.changed() }
     }
 
+    private fun artistOf(names: CdNames?) = names?.artist?.ifBlank { null } ?: "Artista desconocido"
+    private fun albumOf(names: CdNames?, disc: String) = names?.album?.ifBlank { null } ?: ("CD " + disc.take(8).ifEmpty { "sin nombre" })
+    private fun albumDir(names: CdNames?, disc: String) = clean(names?.year?.take(4).orEmpty().let { if (it.isNotEmpty()) "$it - " else "" } + albumOf(names, disc))
+    private fun trackFile(n: Int, name: String) = clean("%02d - %s".format(n, name)) + ".flac"
+
+    // ── 0.1.42: is the disc in the drive already ripped? Its folder in the chosen one holding a file for each track
+    // ("yes"), some ("part") or none (""): looked at once a disc (and again when its names come, and after a rip),
+    // off the main thread. Where it went last time is kept too, by the disc's id, in case the folder changed
+    @Volatile var ripped = ""; private set
+    @Volatile private var checked = ""
+    fun check(ctx: Context) {
+        val disc = Cd.id; val names = Cd.names
+        val key = disc + "|" + names?.album + "|" + folder(ctx)
+        if (disc.isEmpty() || Cd.status != "audio" || key == checked || busy) return
+        checked = key
+        Thread {
+            ripped = runCatching {
+                val tree = folder(ctx) ?: return@runCatching ""
+                val cr = ctx.contentResolver; val root = DocumentsContract.getTreeDocumentId(tree)
+                val a = Saf.find(cr, tree, root, clean(artistOf(names))) ?: return@runCatching ""
+                val d = Saf.find(cr, tree, a, albumDir(names, disc)) ?: return@runCatching ""
+                val have = Saf.names(cr, tree, d)
+                val want = Cd.tracks.map { t -> trackFile(t.n, names?.titles?.get(t.n)?.first ?: "Track %02d".format(t.n)) }
+                val n = want.count { w -> have.any { it.equals(w, true) } }
+                if (n == want.size && n > 0) "yes" else if (n > 0) "part" else ""
+            }.getOrDefault("")
+            Now.changed()
+        }.start()
+    }
+    fun rippedWhen(ctx: Context): String = ctx.getSharedPreferences(PREFS, 0).getString("disc:" + Cd.id, "") ?: ""
+    fun rippedFolder(): String = clean(artistOf(Cd.names)) + "/" + albumDir(Cd.names, Cd.id)
+
     private fun rip(ctx: Context): String {
         val tree = folder(ctx) ?: return "ELEGÍ UNA CARPETA"
         val d = Cd.drive ?: return "NO HAY LECTORA"
         val tracks = Cd.tracks.takeIf { Cd.status == "audio" && it.isNotEmpty() } ?: return "NO HAY UN CD DE AUDIO"
         val names = Cd.names; val disc = Cd.id
         val cr = ctx.contentResolver
-        val albumArtist = names?.artist?.ifBlank { null } ?: "Artista desconocido"
-        val album = names?.album?.ifBlank { null } ?: ("CD " + disc.take(8).ifEmpty { "sin nombre" })
-        val year = names?.year?.take(4).orEmpty()
+        val albumArtist = artistOf(names); val album = albumOf(names, disc); val year = names?.year?.take(4).orEmpty()
         val root = DocumentsContract.getTreeDocumentId(tree)
-        val dir = Saf.dir(cr, tree, Saf.dir(cr, tree, root, clean(albumArtist)), clean((if (year.isNotEmpty()) "$year - " else "") + album))
+        val dir = Saf.dir(cr, tree, Saf.dir(cr, tree, root, clean(albumArtist)), albumDir(names, disc))
         val (cover, mime) = cover(names?.release.orEmpty())
         val size = cover?.let { c -> BitmapFactory.Options().apply { inJustDecodeBounds = true }.also { BitmapFactory.decodeByteArray(c, 0, c.size, it) } }
         if (cover != null) runCatching { cr.openOutputStream(Saf.file(cr, tree, dir, "cover." + (if (mime == "image/png") "png" else "jpg"), mime), "wt")?.use { it.write(cover) } }
@@ -117,11 +148,13 @@ object Ripper {
                 "DATE" to (names?.year ?: ""), "TRACKNUMBER" to t.n.toString(), "TRACKTOTAL" to tracks.size.toString(), "TOTALTRACKS" to tracks.size.toString(),
                 "MUSICBRAINZ_ALBUMID" to (names?.release ?: ""), "MUSICBRAINZ_DISCID" to disc, "ENCODEDBY" to "Deck 90")
             val head = ByteArrayOutputStream().also { enc.header(it, tags, cover, mime, size?.outWidth ?: 0, size?.outHeight ?: 0) }.toByteArray()
-            val file = Saf.file(cr, tree, dir, clean("%02d - %s".format(t.n, name)) + ".flac", "audio/flac")
+            val file = Saf.file(cr, tree, dir, trackFile(t.n, name), "audio/flac")
             (cr.openOutputStream(file, "wt") ?: throw IOException("no se pudo escribir")).use { FlacFile.copy(head, tmp, it) }
         }
         tmp.delete()
-        val where = clean(albumArtist) + "/" + clean((if (year.isNotEmpty()) "$year - " else "") + album)
+        val where = clean(albumArtist) + "/" + albumDir(names, disc)
+        ctx.getSharedPreferences(PREFS, 0).edit().putString("disc:$disc", java.text.SimpleDateFormat("d/M/yyyy", java.util.Locale.ROOT).format(java.util.Date()) + " · " + folderName(ctx)).apply()
+        ripped = "yes"; checked = disc + "|" + names?.album + "|" + tree
         return "LISTO · ${tracks.size} TEMAS EN $where" + (if (bad > 0) " · $bad SECTORES ILEGIBLES" else "")
     }
 
@@ -160,6 +193,10 @@ object Ripper {
 
 // the chosen folder, through Android's documents: a folder found or made, a file made afresh
 object Saf {
+    fun find(cr: ContentResolver, tree: Uri, parent: String, name: String): String? = child(cr, tree, parent, name)
+    fun names(cr: ContentResolver, tree: Uri, parent: String): List<String> =
+        cr.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, parent), arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
+            val out = ArrayList<String>(); while (c.moveToNext()) out += c.getString(0); out } ?: emptyList()
     private fun child(cr: ContentResolver, tree: Uri, parent: String, name: String): String? =
         cr.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, parent), arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
             while (c.moveToNext()) if (c.getString(1).equals(name, ignoreCase = true)) return c.getString(0); null }

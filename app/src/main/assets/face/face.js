@@ -300,7 +300,7 @@ function padSync(s) {
   }
   if (usb) {
     const rip = bands.querySelector('[data-k=rip]'), r = s.rip || {};   // 0.1.40: RIP lit while it rips, with how far
-    if (rip) { rip.classList.add('held'); rip.classList.toggle('lit', !!r.busy); rip.textContent = r.busy ? 'RIP ' + r.pct + '%' : 'RIP'; }
+    if (rip) { rip.classList.add('held'); rip.classList.toggle('lit', !!r.busy); rip.textContent = r.busy ? 'RIP ' + r.pct + '%' : r.ripped === 'yes' ? 'RIP ✓' : 'RIP'; }   // 0.1.42: ✓ already ripped
     const u = s.usb || s.cd || s.jf || {}, names = s.memories || [], n = (s.mode === 'cd' ? u.at : u.n) || 0;   // 0.1.24: the CD's by its place
     padKeys(Math.max(12, names.length));                              // 0.1.11: a key for every song, scrolling three rows at a time
     el('padMems').querySelectorAll('button').forEach((b, i) => {
