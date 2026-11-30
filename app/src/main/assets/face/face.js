@@ -67,6 +67,7 @@ const app = window.Deck90Android || {                              // a browser:
 };
 const face = el('stFace');
 let disp = null, view = {};
+let ripSaid = '';                                                   // 0.1.40: the rip's end, said once
 let lfmSeen = null;                                                  // 0.1.29: Last.fm's last scrobble seen (lfmTag)
 
 function toast(text, ms = 1800) {
@@ -241,6 +242,7 @@ const BANDS = ['FM1', 'FM2', 'FM3', 'FM4', 'FM5', 'HI-FI', 'AM', 'LOCAL'];   // 
     else if (k && k.dataset.k === 'scan') holdT = setTimeout(() => { held = true; key('scan', true); }, 1000);   // as on the face: the world search
     else if (k && k.dataset.k === 'sel') holdT = setTimeout(() => { held = true; eqOpen(); }, 1000);   // 0.1.28: the equalizer, as on the face
     else if (k && k.dataset.k === 'disp') holdT = setTimeout(() => { held = true; menuOpen(); }, 1000);   // 0.1.29: MENÚ, as on the face
+    else if (k && k.dataset.k === 'rip') holdT = setTimeout(() => { held = true; app.key('rip', true); }, 1000);   // 0.1.40: where the rips go
   });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => pad.addEventListener(ev, () => clearTimeout(holdT)));
   pad.addEventListener('click', e => {
@@ -285,7 +287,7 @@ function padFit() {
 }
 new ResizeObserver(() => padFit()).observe(el('padMems'));
 const USB_PAD = [['discprev', '◀ CARPETA'], ['discs', 'CARPETAS'], ['discnext', 'CARPETA ▶'], ['mode:radio', 'RADIO']];
-const CD_PAD = [['eject', '⏏ EXPULSAR'], ['scan', 'RAND'], ['loc', 'REP'], ['mode:radio', 'RADIO']];
+const CD_PAD = [['eject', '⏏ EXPULSAR'], ['rip', 'RIP'], ['scan', 'RAND'], ['loc', 'REP'], ['mode:radio', 'RADIO']];   // 0.1.40: RIP, the disc to FLAC
 const JF_PAD = [['jfbrowse', 'MÚSICA'], ['scan', 'RAND'], ['loc', 'REP'], ['mode:radio', 'RADIO']];
 function padSync(s) {
   const usb = s.mode === 'usb' || s.mode === 'cd' || s.mode === 'server', bands = el('padBands');
@@ -297,6 +299,8 @@ function padSync(s) {
     const sc = document.querySelector('.pad-row [data-k=scan]'); if (sc) sc.textContent = usb ? 'RAND' : 'SCAN';
   }
   if (usb) {
+    const rip = bands.querySelector('[data-k=rip]'), r = s.rip || {};   // 0.1.40: RIP lit while it rips, with how far
+    if (rip) { rip.classList.add('held'); rip.classList.toggle('lit', !!r.busy); rip.textContent = r.busy ? 'RIP ' + r.pct + '%' : 'RIP'; }
     const u = s.usb || s.cd || s.jf || {}, names = s.memories || [], n = (s.mode === 'cd' ? u.at : u.n) || 0;   // 0.1.24: the CD's by its place
     padKeys(Math.max(12, names.length));                              // 0.1.11: a key for every song, scrolling three rows at a time
     el('padMems').querySelectorAll('button').forEach((b, i) => {
@@ -380,9 +384,11 @@ function usbTrack(s, u, extra) {
 const CD_SAY = { none: ['NO CD DRIVE', 'CONNECT A CD DRIVE BY USB (OTG)'], perm: ['ALLOW THE DRIVE', 'ACCEPT ANDROID\'S QUESTION'], nodisc: ['NO DISC', 'INSERT A DISC'],
   reading: ['READING', 'THE DISC'], empty: ['NO AUDIO', 'THIS DISC HAS NO MUSIC'], error: ['CD ERROR', 'UNPLUG THE DRIVE AND PLUG IT IN AGAIN'] };
 function cdTrack(s, u, extra) {
-  const say = CD_SAY[u.status];
+  const say = CD_SAY[u.status], r = s.rip || {};
   let title, artist;
-  if (say) [title, artist] = say;
+  if (r.busy) { title = 'RIP ' + String(r.index).padStart(2, '0') + '/' + String(r.total).padStart(2, '0'); artist = (r.title || '') + ' · ' + r.pct + '%'; }   // 0.1.40
+  else if (r.result) { title = /^LISTO/.test(r.result) ? 'RIP OK' : 'RIP'; artist = r.result; }
+  else if (say) [title, artist] = say;
   else if (s.error) { title = 'NO DISC'; artist = 'INSERT A DISC AND PRESS SEL'; }
   else {
     title = extra || u.title || 'TRACK ' + String(u.n).padStart(2, '0');
@@ -392,7 +398,15 @@ function cdTrack(s, u, extra) {
   return { title, artist, number: say || s.error ? 0 : u.n, length: u.len || 0, quality: s.quality || '', disc: !say, source: 'CD', playing: true };
 }
 function cdNow(s, u) {
-  const say = CD_SAY[u.status];
+  const say = CD_SAY[u.status], r = s.rip || {};
+  if (r.busy || r.result) {                                          // 0.1.40: the rip, how far, how it ended
+    el('nowBand').textContent = 'CD · RIP' + (r.busy ? ' ' + r.index + '/' + r.total + ' · ' + r.pct + '%' : '');
+    el('nowName').textContent = r.busy ? r.title || 'Ripeando' : /^LISTO/.test(r.result) ? 'Ripeo terminado' : 'Ripeo';
+    el('nowSong').textContent = r.busy ? 'Ripeando a FLAC · tema ' + r.index + ' de ' + r.total + ' · RIP de nuevo cancela' : r.result.charAt(0) + r.result.slice(1).toLowerCase();
+    const q = el('nowQ'); q.textContent = 'FLAC 16/44.1'; q.classList.add('hifi');
+    if (r.result && r.result !== ripSaid) { ripSaid = r.result; toast('RIP · ' + r.result); }
+    return;
+  }
   el('nowBand').textContent = 'CD' + (say ? '' : ' · ' + (u.files ? 'ARCHIVO ' : 'PISTA ') + u.n + '/' + u.total) + (u.rand ? ' · RAND' : '') + (u.rep ? ' · REP' : '') + (s.sleep > 0 ? ' · SLEEP ' + s.sleep + "'" : '');
   el('nowName').textContent = say ? ({ none: 'Sin lectora', perm: 'Permiso para la lectora', nodisc: 'Sin disco', reading: 'Leyendo el disco…', empty: 'El disco no tiene música', error: 'No pude leer la lectora' })[u.status] : u.title || 'CD';
   el('nowSong').textContent = say ? ({ none: 'Conectá una lectora de CD por USB (OTG)', perm: 'Aceptá la pregunta de Android', nodisc: 'Poné un disco', reading: '', empty: 'Probá con otro disco', error: 'Desenchufala y volvé a enchufarla' })[u.status]

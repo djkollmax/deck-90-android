@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- 0.1.40: RIP goes on with the screen off (RipService) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- 0.1.22: AUX's meters (Android's Visualizer of what the tablet plays: nothing is recorded) -->
@@ -57,6 +59,11 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+        <!-- 0.1.40: RIP, the CD to FLAC files (Ripper.kt) -->
+        <service
+            android:name=".RipService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <!-- 0.1.27: the car's pictures (CarArt.kt): Android Auto reads them only from content:// addresses, so this
              one is open to it. It only serves pictures, never writes -->
         <provider

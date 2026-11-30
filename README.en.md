@@ -118,6 +118,20 @@ Beside the quality, **LAST.FM** shows, lit red when a song goes. Your Last.fm pa
 
 ![A CD on the tablet standing: the song playing and one key per song on the disc](docs/cd.jpg)
 
+### RIP: the CD to FLAC
+
+With an audio CD in, **RIP** shows at the top. It copies the whole disc to **FLAC** files (lossless, exactly CD
+quality) in the folder you choose: the SD card, the phone's Music or any other. The first time Android shows its folders
+to choose from; then it's remembered, and **RIP held for a second** changes it.
+
+- Each disc is kept as on the server: `Artist/Year - Album/01 - Song.flac`, with its `cover.jpg`.
+- Each file is tagged with MusicBrainz's names (song, artist, album, album artist, year, track number and total) and
+  carries the big cover inside, so Jellyfin, TEL and any player know it.
+- The display and the notification show how far it's got (RIP 03/12 · 47%). It goes on with the screen off; **RIP**
+  again, or Cancel in the notification, stops it. While it rips the CD doesn't play: the drive can't do both.
+- The audio is read as it is on the disc and each part is tried again if it fails; a sector that can't be read (a badly
+  scratched disc) is left silent, and the end says how many there were.
+
 ## SERVER: your Jellyfin music
 
 Like the DM-90 on the PC. The first time you choose SERVER with MODE, it asks for the server's address (for example

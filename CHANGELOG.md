@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.40
+
+- RIP: `Flac.kt`, a FLAC encoder of its own (fixed predictors 0–4 or constant, the cheapest stereo pair, partitioned
+  Rice/RICE2, STREAMINFO with the MD5, VORBIS_COMMENT, PICTURE, padding), frames to a cache file and the header last;
+  `FlacTest` decodes it back sample for sample (and `flac -t` / ffmpeg agree).
+- `Ripper.kt`: the audio tracks read with READ CD in blocks of 24 sectors (3 tries, then sector by sector, 5 tries,
+  else silence counted), MusicBrainz's tags, the Cover Art Archive's front-1200/500 cover embedded and as cover.jpg,
+  written through the Storage Access Framework to the tree the person chose (`Artist/Year - Album/NN - Title.flac`).
+  `RipService`, a dataSync foreground service with a wake lock and a progress notification (Cancel).
+- The face: RIP in the CD's top row (held: the folder), lit with its percentage; the display and the song panel show
+  the track and the progress, then the result.
+
 ## 0.1.39
 
 - The pad reordered (index.html): `#padViews` moved above the bands as a slim segmented switch (cyan when chosen,

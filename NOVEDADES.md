@@ -1,5 +1,14 @@
 # Novedades
 
+## 0.1.40 — 2026-11-30
+
+### Nuevo
+- **RIP: el CD a FLAC.** Con un CD de audio puesto, arriba aparece RIP. Copia el disco entero a FLAC (sin pérdida) en la
+  carpeta que elijas (la tarjeta SD, Música o la que quieras), como `Artista/Año - Disco/01 - Tema.flac` con su
+  `cover.jpg`. Cada archivo va tagueado con los nombres de MusicBrainz y con la tapa grande adentro. El display y la
+  notificación muestran por dónde va, sigue con la pantalla apagada, RIP de nuevo lo cancela y RIP apretado un segundo
+  cambia la carpeta.
+
 ## 0.1.39 — 2026-11-30
 
 ### Cambiado

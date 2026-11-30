@@ -59,6 +59,27 @@ class MainActivity : AppCompatActivity() {
         if (uri == null) { toast("USB · no elegiste ninguna carpeta: MODE apretado para elegirla"); return@registerForActivityResult }
         Usb.pick(this, uri); usbRead(play = true)
     }
+    // RIP (0.1.40): where the CD's files go (the SD card, Música, any folder), chosen once and kept; then the rip
+    private var ripAfterPick = false
+    private val ripPicker = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri == null) { toast("RIP · no elegiste carpeta: mantené RIP para elegirla"); ripAfterPick = false; return@registerForActivityResult }
+        Ripper.keep(this, uri); toast("RIP · los discos van a " + Ripper.folderName(this))
+        if (ripAfterPick) { ripAfterPick = false; ripStart() }
+    }
+    private fun ripPick(thenRip: Boolean) { ripAfterPick = thenRip; runCatching { ripPicker.launch(Ripper.folder(this)) }.onFailure { toast("RIP · Android no abrió el selector de carpetas") } }
+    private fun ripStart() {
+        if (Cd.status != "audio" || Cd.tracks.isEmpty()) { toast("RIP · poné un CD de audio"); return }
+        controller?.pause()                                          // the drive can't play and read for the rip at once
+        val i = Intent(this, RipService::class.java)
+        if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
+        toast("RIP · ripeando ${Cd.tracks.size} temas a FLAC en " + Ripper.folderName(this) + " · RIP de nuevo cancela")
+    }
+    private fun ripKey(hold: Boolean) = when {
+        Ripper.busy -> { Ripper.cancel(); toast("RIP · cancelando…") }
+        hold || Ripper.folder(this) == null -> ripPick(thenRip = !hold || Ripper.folder(this) == null)
+        else -> ripStart()
+    }
+
     // TEL (0.1.10): Android's permission to read the music on the phone, asked the first time
     private val telAsk = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) { toast("TEL · leyendo la música del teléfono…"); Thread { Tel.read(force = true); main.post { toServer(); jfFace("source") } }.start() }
@@ -200,7 +221,7 @@ class MainActivity : AppCompatActivity() {
         val aux = if (store.mode == "aux") Aux.state(this) else null
         if (aux?.optBoolean("playing") != true) auxPlayingSince = 0L else if (auxPlayingSince == 0L) auxPlayingSince = System.currentTimeMillis()
         state = JSONObject()
-            .put("mode", store.mode).put("usb", if (usb) usbState(c) else JSONObject.NULL).put("cd", if (store.mode == "cd") cdState(c) else JSONObject.NULL)
+            .put("mode", store.mode).put("usb", if (usb) usbState(c) else JSONObject.NULL).put("cd", if (store.mode == "cd") cdState(c) else JSONObject.NULL).put("rip", Ripper.json())
             .put("jf", if (store.mode == "server") jfState(c) else JSONObject.NULL)
             .put("aux", if (aux != null) aux else JSONObject.NULL)
             .put("band", Bands.label(band)).put("slot", slot).put("freq", st?.freq ?: "").put("tuned", tuned)
@@ -579,6 +600,8 @@ class MainActivity : AppCompatActivity() {
         val track = { n: Int -> if (n in all) { if (here != null && c != null) { c.seekTo(all.indexOf(n), 0); c.play() } else playCd(n); toast("TRACK · " + n.toString().padStart(2, '0')) }
             else toast(if (all.isEmpty()) "CD · no hay un disco" else "El disco tiene ${all.size} " + if (Cd.status == "files") "archivos" else "pistas") }
         when {
+            k == "rip" -> ripKey(hold)
+            Ripper.busy && k in setOf("sel", "next", "prev", "slot", "eject") || Ripper.busy && Regex("^(m\\d+|mem\\d+)$").matches(k) -> toast("RIP · ripeando ${Ripper.index}/${Ripper.total} · ${Ripper.percent}% · RIP cancela")
             k == "eject" -> { c?.pause(); toast("EJECT · …"); Thread { val ok = Cd.eject(); main.post { toast(if (ok) "EJECT · la lectora se abre" else "CD · no hay lectora"); refresh(); cdPoll.run() } }.start() }   // 0.1.11: off the main thread
             all.isEmpty() && k in setOf("sel", "next", "prev", "slot") -> { cdLook(play = true); toast(when (Cd.status) { "none" -> "CD · conectá la lectora por USB (OTG)"; "nodisc" -> "CD · poné un disco"; "perm" -> "CD · aceptá el permiso de Android para la lectora"; "empty" -> "CD · el disco no tiene música"; "error" -> "CD · no pude leer la lectora: desenchufala y volvé a enchufarla"; else -> "CD · leyendo…" }) }
             k == "sel" || k == "slot" -> when { c == null -> {}; c.isPlaying -> c.pause(); here != null -> c.play(); else -> playCd(store.cdTrack.takeIf { it in all } ?: all.first()) }
