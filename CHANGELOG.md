@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.47
+
+- The pad: CARPETAS held, and the view switch's USB/SERVER tab held (`.held`), send MODE held (USB: the folder
+  picker; SERVER: the next source). The hold mark styles cover `.pad-views` too.
+
 ## 0.1.46
 
 - After a rip, `Ripper.refresh`: USB is read again when its tree holds the rip's (or takes the rip's tree when none was

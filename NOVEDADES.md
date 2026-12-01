@@ -1,5 +1,12 @@
 # Novedades
 
+## 0.1.47 — 2026-12-01
+
+### Nuevo
+- **CARPETAS apretado un segundo**, o la tecla **USB** de arriba apretada, hace lo mismo que MODE apretado en USB:
+  abre el selector de carpetas de Android para elegir otra carpeta de música. En SERVER, la tecla SERVER apretada
+  pasa a la otra fuente, igual que MODE. Las dos llevan la rayita de "se puede mantener".
+
 ## 0.1.46 — 2026-11-30
 
 ### Nuevo

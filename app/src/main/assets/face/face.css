@@ -426,8 +426,8 @@ body:is([data-view=vu], [data-view=spec]) :is(.pad-bands, .pad-mems) { display: 
   background: radial-gradient(120% 140% at 50% 0%, #1f3a3a, #0e1a1a 70%); box-shadow: 0 0 14px #6ff3e522, inset 0 1px #ffffff14, 0 1px 2px #000b; }
 .pad .pad-row .held { position: relative; }
 .pad :is(.pad-row, .pad-bands) .held { padding-bottom: 5px; }
-.pad .pad-bands .held { position: relative; }
-.pad .pad-bands .held::after { content: ''; position: absolute; left: 50%; bottom: 4px; width: 14px; height: 2px; margin-left: -7px; border-radius: 1px; background: currentColor; opacity: .45; }
+.pad :is(.pad-bands, .pad-views) .held { position: relative; }
+.pad :is(.pad-bands, .pad-views) .held::after { content: ''; position: absolute; left: 50%; bottom: 4px; width: 14px; height: 2px; margin-left: -7px; border-radius: 1px; background: currentColor; opacity: .45; }
 .pad .pad-bands .lit { color: var(--amber); text-shadow: 0 0 7px #ffbd6775; box-shadow: inset 0 0 0 1px #b28d5066, inset 0 1px #ffffff2b, 0 1px 2px #000b; }
 .pad .pad-row .held::after { content: ''; position: absolute; left: 50%; bottom: 4px; width: 14px; height: 2px; margin-left: -7px; border-radius: 1px;
   background: currentColor; opacity: .45; }

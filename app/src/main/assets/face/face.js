@@ -243,6 +243,8 @@ const BANDS = ['FM1', 'FM2', 'FM3', 'FM4', 'FM5', 'HI-FI', 'AM', 'LOCAL'];   // 
     else if (k && k.dataset.k === 'sel') holdT = setTimeout(() => { held = true; eqOpen(); }, 1000);   // 0.1.28: the equalizer, as on the face
     else if (k && k.dataset.k === 'disp') holdT = setTimeout(() => { held = true; menuOpen(); }, 1000);   // 0.1.29: MENÚ, as on the face
     else if (k && k.dataset.k === 'rip') holdT = setTimeout(() => { held = true; app.key('rip', true); }, 1000);   // 0.1.40: where the rips go
+    // 0.1.47: CARPETAS held, or the USB (SERVER) switch held, is MODE held: USB's folder chosen again (SERVER's next source)
+    else if (k && k.dataset.k === 'discs' || e.target.closest('#padViews [data-v=radio].held')) holdT = setTimeout(() => { held = true; app.key('mode', true); setTimeout(read, 80); }, 1000);
   });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => pad.addEventListener(ev, () => clearTimeout(holdT)));
   pad.addEventListener('click', e => {
@@ -295,11 +297,12 @@ function padSync(s) {
     bands.dataset.mode = s.mode; bands.classList.toggle('usb', usb);
     bands.replaceChildren(...(usb ? (s.mode === 'cd' ? CD_PAD : s.mode === 'server' ? JF_PAD : USB_PAD).map(([k, t]) => { const x = document.createElement('button'); x.dataset.k = k; x.textContent = t; return x; })
       : BANDS.map(b => { const x = document.createElement('button'); x.textContent = b; x.dataset.band = b; return x; })));
-    const v = document.querySelector('#padViews [data-v=radio]'); if (v) v.textContent = usb ? s.mode.toUpperCase() : 'RADIO';
+    const v = document.querySelector('#padViews [data-v=radio]'); if (v) { v.textContent = usb ? s.mode.toUpperCase() : 'RADIO'; v.classList.toggle('held', s.mode === 'usb' || s.mode === 'server'); }
     const sc = document.querySelector('.pad-row [data-k=scan]'); if (sc) sc.textContent = usb ? 'RAND' : 'SCAN';
   }
   if (usb) {
     const rip = bands.querySelector('[data-k=rip]'), r = s.rip || {};   // 0.1.40: RIP lit while it rips, with how far
+    bands.querySelector('[data-k=discs]')?.classList.add('held');   // 0.1.47: held, another folder
     if (rip) { rip.classList.add('held'); rip.classList.toggle('lit', !!r.busy); rip.textContent = r.busy ? 'RIP ' + r.pct + '%' : r.ripped === 'yes' ? 'RIP ✓' : 'RIP'; }   // 0.1.42: ✓ already ripped
     const u = s.usb || s.cd || s.jf || {}, names = s.memories || [], n = (s.mode === 'cd' ? u.at : u.n) || 0;   // 0.1.24: the CD's by its place
     padKeys(Math.max(12, names.length));                              // 0.1.11: a key for every song, scrolling three rows at a time
