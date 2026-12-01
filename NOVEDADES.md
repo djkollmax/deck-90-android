@@ -1,5 +1,12 @@
 # Novedades
 
+## 0.1.46 — 2026-11-30
+
+### Nuevo
+- **El disco ripeado aparece solo con los demás:** al terminar, si la carpeta del ripeo está dentro de la de USB, USB se
+  vuelve a leer y el disco nuevo queda en la lista con el resto. Si todavía no elegiste carpeta de USB, la del ripeo
+  pasa a ser la de USB. También se le avisa a Android, así aparece en TEL sin esperar.
+
 ## 0.1.45 — 2026-11-30
 
 ### Cambiado

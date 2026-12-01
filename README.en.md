@@ -124,7 +124,8 @@ With an audio CD in, **RIP** shows at the top. It copies the whole disc to **FLA
 quality) in the folder you choose: the SD card, the phone's Music or any other. The first time Android shows its folders
 to choose from; then it's remembered, and **RIP held for a second** changes it.
 
-- Each disc is kept as on the server: `Artist/Year - Album/01 - Song.flac`, with its `cover.jpg`. When it's already
+- Each disc is kept as on the server: `Artist/Year - Album/01 - Song.flac`, with its `cover.jpg`. When it ends it shows
+  up by itself in **USB** with the rest of your discs (when the rip's folder is inside USB's) and in **TEL**. When it's already
   ripped there, the key says **RIP ✓** and tells you; pressing it again rips it again.
 - Each file is tagged with MusicBrainz's names (song, artist, album, album artist, year, track number and total) and
   carries the big cover inside, so Jellyfin, TEL and any player know it.

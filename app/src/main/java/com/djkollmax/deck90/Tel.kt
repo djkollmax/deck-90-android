@@ -70,6 +70,7 @@ object Tel : MusicLib {
     private var app: Context? = null
 
     fun load(ctx: Context) { if (app == null) app = ctx.applicationContext }
+    fun stale() { readAt = 0L }                                       // 0.1.46: new files (a rip): read again next time
 
     private val ID = Regex("^t\\d{1,19}$")
     fun mine(id: String) = ID.matches(id)

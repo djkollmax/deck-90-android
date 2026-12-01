@@ -154,6 +154,7 @@ object Ripper {
         }
         val audioEnd = tracks.last().lba + tracks.last().sectors
 
+        val written = LinkedHashSet<String>()                         // 0.1.46: the files' document ids, for the refresh
         // one track, read and encoded into the frames file: its checksums, and the encoder to write its header (null:
         // cancelled). `count` adds its sectors to the progress (not when it's read a second time)
         fun once(i: Int, t: CdTrack, count: Boolean): Pair<FlacEncoder, AccurateRip.Crc>? {
@@ -198,6 +199,7 @@ object Ripper {
             val head = ByteArrayOutputStream().also { enc.header(it, tags, cover, mime, size?.outWidth ?: 0, size?.outHeight ?: 0) }.toByteArray()
             val file = Saf.file(cr, tree, dir, trackFile(t.n, name), "audio/flac")
             (cr.openOutputStream(file, "wt") ?: throw IOException("no se pudo escribir")).use { FlacFile.copy(head, tmp, it) }
+            written += DocumentsContract.getDocumentId(file)
         }
 
         val crcs = ArrayList<AccurateRip.Crc>()
@@ -255,7 +257,35 @@ object Ripper {
         val where = clean(albumArtist) + "/" + albumDir(names, disc)
         prefs.edit().putString("disc:$disc", java.text.SimpleDateFormat("d/M/yyyy", java.util.Locale.ROOT).format(java.util.Date()) + " · " + folderName(ctx)).apply()
         ripped = "yes"; checked = disc + "|" + names?.album + "|" + tree
-        return "LISTO · ${tracks.size} TEMAS EN $where · $verdict" + (if (bad > 0) " · $bad SECTORES ILEGIBLES" else "")
+        val shown = refresh(ctx, tree, dir, written.toList())
+        return "LISTO · ${tracks.size} TEMAS EN $where · $verdict" + shown + (if (bad > 0) " · $bad SECTORES ILEGIBLES" else "")
+    }
+
+    // ── 0.1.46: the new disc where the rest are. USB: when its folder holds the rip's folder, read again (in the
+    // background: the disc is there when it ends); USB not chosen yet: the rip's folder becomes USB's. TEL: Android's
+    // music library is told of the new files (MediaScanner, by their paths on the phone or the card), and read again
+    private fun refresh(ctx: Context, tree: Uri, dir: String, files: List<String>): String {
+        Usb.load(ctx)
+        val ripRoot = DocumentsContract.getTreeDocumentId(tree)
+        val usbRoot = Usb.root.takeIf { it.isNotEmpty() }?.let { runCatching { DocumentsContract.getTreeDocumentId(Uri.parse(it)) }.getOrNull() }
+        val inUsb = usbRoot != null && (ripRoot == usbRoot || ripRoot.startsWith(usbRoot.trimEnd('/') + "/") || usbRoot.endsWith(":") && ripRoot.startsWith(usbRoot))
+        val note = when {
+            usbRoot == null -> { Usb.pick(ctx, tree); " · YA ESTÁ EN USB" }
+            inUsb -> " · YA ESTÁ EN USB"
+            else -> ""
+        }
+        if (usbRoot == null || inUsb) Thread { runCatching { Usb.scan(ctx) }; Now.changed() }.start()
+        val paths = (files + dir).mapNotNull { path(it) }
+        if (paths.isNotEmpty()) runCatching {
+            android.media.MediaScannerConnection.scanFile(ctx.applicationContext, paths.toTypedArray(), null) { _, _ -> Tel.stale() }
+        }
+        return note
+    }
+    // a document of the phone's storage or a card as a path ("primary:Música/x.flac" → /storage/emulated/0/Música/x.flac)
+    fun path(docId: String): String? {
+        val vol = docId.substringBefore(':', ""); val rest = docId.substringAfter(':', "")
+        if (vol.isEmpty()) return null
+        return (if (vol == "primary") "/storage/emulated/0" else "/storage/$vol") + "/" + rest
     }
 
     // a block of sectors, tried again; then one by one, and a sector that never reads left silent

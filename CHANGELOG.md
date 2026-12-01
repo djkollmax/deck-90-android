@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.46
+
+- After a rip, `Ripper.refresh`: USB is read again when its tree holds the rip's (or takes the rip's tree when none was
+  chosen), the new files are handed to MediaScanner by their paths (document ids of the phone's storage or a card),
+  and `Tel.stale()` makes TEL read Android's library again. The result says "YA ESTÁ EN USB".
+
 ## 0.1.45
 
 - The first real rip (an 18-track reissue, LG GP65NB60) verified 15 tracks with confidence ~346 at a shift of +1739,
