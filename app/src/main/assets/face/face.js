@@ -387,7 +387,7 @@ function cdTrack(s, u, extra) {
   const say = CD_SAY[u.status], r = s.rip || {};
   let title, artist;
   if (r.busy) { title = 'RIP ' + String(r.index).padStart(2, '0') + '/' + String(r.total).padStart(2, '0'); artist = (r.title || '') + ' · ' + r.pct + '%'; }   // 0.1.40
-  else if (r.result) { title = /^LISTO/.test(r.result) ? 'RIP OK' : 'RIP'; artist = r.result; }
+  else if (r.result) { title = !/^LISTO/.test(r.result) ? 'RIP' : r.verified === 'ok' ? 'VERIFIED' : r.verified === 'fail' ? 'AR FAIL' : 'RIP OK'; artist = r.result.replace('✓', 'OK'); }   // 0.1.44: AccurateRip's word
   else if (say) [title, artist] = say;
   else if (s.error) { title = 'NO DISC'; artist = 'INSERT A DISC AND PRESS SEL'; }
   else {
@@ -401,8 +401,8 @@ function cdNow(s, u) {
   const say = CD_SAY[u.status], r = s.rip || {};
   if (r.busy || r.result) {                                          // 0.1.40: the rip, how far, how it ended
     el('nowBand').textContent = 'CD · RIP' + (r.busy ? ' ' + r.index + '/' + r.total + ' · ' + r.pct + '%' : '');
-    el('nowName').textContent = r.busy ? r.title || 'Ripeando' : /^LISTO/.test(r.result) ? 'Ripeo terminado' : 'Ripeo';
-    el('nowSong').textContent = r.busy ? 'Ripeando a FLAC · tema ' + r.index + ' de ' + r.total + ' · RIP de nuevo cancela' : r.result.charAt(0) + r.result.slice(1).toLowerCase();
+    el('nowName').textContent = r.busy ? r.title || 'Ripeando' : !/^LISTO/.test(r.result) ? 'Ripeo' : r.verified === 'ok' ? 'Ripeo verificado ✓' : r.verified === 'fail' ? 'Ripeo con diferencias' : 'Ripeo terminado';
+    el('nowSong').textContent = r.busy ? 'Ripeando a FLAC · tema ' + r.index + ' de ' + r.total + ' · RIP de nuevo cancela' : r.result;
     const q = el('nowQ'); q.textContent = 'FLAC 16/44.1'; q.classList.add('hifi');
     if (r.result && r.result !== ripSaid) { ripSaid = r.result; toast('RIP · ' + r.result); }
     return;

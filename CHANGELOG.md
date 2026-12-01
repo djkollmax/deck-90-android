@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.44
+
+- `AccurateRip.kt`: the disc's ids (id1, id2, FreeDB) and the dBAR address, the database's answer parsed per track,
+  the v1 and v2 checksums (first track's first and last track's last 5 sectors left out), and the read offset found
+  from the frame-450 checksum at every shift within ±2939 samples. `AccurateRipTest` (a known disc's ids, the sums
+  against a BigInteger reference, offsets found from synthetic frames).
+- Ripper: the offset found with the disc (votes of up to 3 tracks, weighted by confidence), else the one kept for the
+  drive (INQUIRY's "VENDOR - MODEL"), else 0; each track read sample-accurate with it (sectors before the disc or past
+  its audio silent); the checksums while encoding; the verdict in the result, the display (VERIFIED / AR FAIL) and
+  `Deck 90 - ripeo.txt`. Cd keeps the whole TOC and the lead-out.
+
 ## 0.1.43
 
 - RIP knows a disc already ripped: `Ripper.check` looks (once a disc, again when its names come, off the main thread)

@@ -39,6 +39,8 @@ object Cd {
     @Volatile var art: ByteArray? = null; private set
     @Volatile var id = ""; private set                               // MusicBrainz's disc id
     @Volatile var drive: CdDrive? = null; private set
+    @Volatile var toc: List<CdDrive.TocEntry> = emptyList(); private set   // 0.1.44: every track (AccurateRip's ids)
+    @Volatile var leadout = 0; private set
     private val AUDIO = Regex("\\.(mp3|flac|m4a|aac|ogg|oga|opus|wav)$", RegexOption.IGNORE_CASE)
 
     fun count() = if (status == "files") files.size else tracks.size
@@ -74,7 +76,7 @@ object Cd {
                 (end - t.lba).takeIf { it > 0 }?.let { CdTrack(t.n, t.lba, it) }
             }
             if (audio.isNotEmpty()) {
-                tracks = audio; files = emptyList()
+                tracks = audio; files = emptyList(); Cd.toc = list; leadout = lead
                 id = discId(audio, list, lead)
                 set("audio")
                 Thread { lookup(ctx) }.start()

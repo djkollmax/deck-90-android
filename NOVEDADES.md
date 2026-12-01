@@ -1,5 +1,14 @@
 # Novedades
 
+## 0.1.44 — 2026-11-30
+
+### Nuevo
+- **RIP verificado con AccurateRip**, como en EAC o dBpoweramp: cada tema se compara con lo que ripearon otras personas
+  del mismo disco y al final el display dice **VERIFIED** (o qué temas no coinciden, o que el disco no está en la base).
+- **El offset de la lectora** se detecta solo con el primer disco que AccurateRip conozca, queda guardado para tu
+  lectora y se corrige al ripear, así los archivos son idénticos bit a bit a los de cualquier otra lectora.
+- En la carpeta de cada disco queda **Deck 90 - ripeo.txt**, con la lectora, el offset y el resultado de cada tema.
+
 ## 0.1.43 — 2026-11-30
 
 ### Nuevo

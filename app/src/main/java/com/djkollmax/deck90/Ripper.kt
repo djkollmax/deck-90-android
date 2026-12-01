@@ -43,6 +43,7 @@ object Ripper {
     @Volatile var result = ""; private set                           // what the end said (shown a while)
     @Volatile var resultAt = 0L; private set
     @Volatile var bad = 0; private set                               // sectors that never read
+    @Volatile var verified = ""; private set                          // 0.1.44: AccurateRip's word on the last rip: ok, fail, or none
     private const val BLOCK = 75                                     // sectors a read: a second of sound
 
     fun folder(ctx: Context): Uri? = ctx.getSharedPreferences(PREFS, 0).getString("tree", null)?.let(Uri::parse)
@@ -61,7 +62,7 @@ object Ripper {
     fun cancel() { stop = true }
     fun json(): JSONObject = JSONObject().put("busy", busy).put("track", track).put("index", index).put("total", total).put("pct", percent)
         .put("title", title).put("result", if (System.currentTimeMillis() - resultAt < 20_000) result else "").put("bad", bad)
-        .put("ripped", if (Cd.status == "audio" && checked.startsWith(Cd.id + "|") && Cd.id.isNotEmpty()) ripped else "")
+        .put("verified", verified).put("ripped", if (Cd.status == "audio" && checked.startsWith(Cd.id + "|") && Cd.id.isNotEmpty()) ripped else "")
 
     private fun clean(s: String): String = s.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), " ").replace(Regex("\\s+"), " ").trim().trim('.').take(120).ifEmpty { "_" }
 
@@ -121,29 +122,66 @@ object Ripper {
         val all = tracks.sumOf { it.sectors.toLong() }.coerceAtLeast(1); var done = 0L
         val tmp = File(ctx.cacheDir, "rip.frames")
         runCatching { d.speed() }                                     // 0.1.41: the drive at its fastest (it may have slowed down to play)
+        // 0.1.44: AccurateRip: what the database knows of this disc, and the drive's read offset (found with this disc,
+        // else the one kept for the drive, else none)
+        val drive = runCatching { d.name() }.getOrDefault("")
+        val ids = AccurateRip.ids(tracks, Cd.toc, Cd.leadout)
+        title = "AccurateRip…"; Now.changed()
+        val ar = AccurateRip.fetch(ids)                                // null: no answer; empty: a disc it doesn't know
+        val prefs = ctx.getSharedPreferences(PREFS, 0)
+        var offset = prefs.getInt("offset:$drive", 0); var offsetHow = if (prefs.contains("offset:$drive")) "el de la lectora, guardado" else "sin calibrar (0)"
+        if (ar != null && ar.any { it.isNotEmpty() }) {
+            val votes = HashMap<Int, Int>()
+            tracks.withIndex().filter { (i, t) -> t.sectors >= 460 && ar[i].isNotEmpty() }.take(3).forEach { (i, t) ->
+                val b = ByteArray(11 * CdDrive.RAW)
+                if (runCatching { d.readAudio(t.lba + 445, 11, b) }.isSuccess)
+                    AccurateRip.findShift(LongArray(11 * AccurateRip.FRAME) { AccurateRip.sample(b, it * 4) }, ar[i])?.let { (sh, c) -> votes[sh] = (votes[sh] ?: 0) + c }
+            }
+            votes.maxByOrNull { it.value }?.let { (sh, _) ->
+                offset = sh; offsetHow = "detectado con este disco"
+                prefs.edit().putInt("offset:$drive", sh).apply()
+            }
+        }
+        val audioEnd = tracks.last().lba + tracks.last().sectors
+        val crcs = ArrayList<AccurateRip.Crc>()
         tracks.forEachIndexed { i, t ->
             if (stop) return "CANCELADO · ${i} DE ${tracks.size}"
             track = t.n; index = i + 1
             val (name, artist) = names?.titles?.get(t.n) ?: ("Track %02d".format(t.n) to albumArtist)
             title = name; Now.changed()
             // 0.1.41: the drive reads the next second of sound while the last one is encoded (two threads, a few
-            // blocks between them), a second of sound (75 sectors) a command
+            // blocks between them), a second of sound (75 sectors) a command. 0.1.44: the track's samples as they
+            // are on the disc: shifted by the drive's offset (a few sectors more, from the next track or the one
+            // before; before the disc's start or past its audio, silence)
+            val samples = t.sectors.toLong() * AccurateRip.FRAME
+            val start = t.lba.toLong() * AccurateRip.FRAME + offset
+            val first = Math.floorDiv(start, AccurateRip.FRAME.toLong()).toInt()
+            val last = Math.floorDiv(start + samples - 1, AccurateRip.FRAME.toLong()).toInt()
             val q = java.util.concurrent.ArrayBlockingQueue<ByteArray>(6)
             val reader = Thread {
-                try { var s = 0
-                    while (s < t.sectors && !stop) { val n = minOf(BLOCK, t.sectors - s); val b = ByteArray(n * CdDrive.RAW); read(d, t.lba + s, n, b); q.put(b); s += n }
+                try { var s = first
+                    while (s <= last && !stop) { val n = minOf(BLOCK, last - s + 1); val b = ByteArray(n * CdDrive.RAW)
+                        val lo = maxOf(s, 0); val hi = minOf(s + n, audioEnd)             // the readable part; the rest silent
+                        if (hi > lo) read(d, lo, hi - lo, b, (lo - s) * CdDrive.RAW)
+                        q.put(b); s += n }
                     q.put(ByteArray(0))
                 } catch (_: InterruptedException) {}
             }.apply { start() }
+            val crc = AccurateRip.Crc(samples, i == 0, i == tracks.size - 1)
             val enc = try { tmp.outputStream().buffered(1 shl 16).use { out ->
                 val e = FlacEncoder(out)
+                var skip = ((start - first.toLong() * AccurateRip.FRAME) * 4).toInt(); var left = samples * 4
                 while (true) {
                     val b = q.take(); if (b.isEmpty()) break
-                    e.write(b); done += b.size / CdDrive.RAW; percent = (done * 100 / all).toInt()
+                    val from = minOf(skip, b.size); skip -= from
+                    val len = minOf((b.size - from).toLong(), left).toInt()
+                    if (len > 0) { e.write(b, from, len); crc.update(b, from, len); left -= len }
+                    done += b.size / CdDrive.RAW; percent = (done * 100 / all).toInt().coerceAtMost(99)
                 }
                 e.finish(); e
             } } finally { reader.interrupt(); reader.join(2000) }
             if (stop) return "CANCELADO · ${i} DE ${tracks.size}"
+            crcs += crc
             val tags = listOf("TITLE" to name, "ARTIST" to artist.ifBlank { albumArtist }, "ALBUM" to album, "ALBUMARTIST" to albumArtist,
                 "DATE" to (names?.year ?: ""), "TRACKNUMBER" to t.n.toString(), "TRACKTOTAL" to tracks.size.toString(), "TOTALTRACKS" to tracks.size.toString(),
                 "MUSICBRAINZ_ALBUMID" to (names?.release ?: ""), "MUSICBRAINZ_DISCID" to disc, "ENCODEDBY" to "Deck 90")
@@ -152,19 +190,41 @@ object Ripper {
             (cr.openOutputStream(file, "wt") ?: throw IOException("no se pudo escribir")).use { FlacFile.copy(head, tmp, it) }
         }
         tmp.delete()
+        // 0.1.44: the check, and a log beside the files (as EAC leaves one)
+        val confs = tracks.indices.map { i -> if (ar == null || ar[i].isEmpty()) -1 else AccurateRip.confidence(ar[i], crcs[i]) }
+        val known = ar != null && ar.any { it.isNotEmpty() }
+        val ok = confs.count { it > 0 }
+        val verdict = when {
+            ar == null -> "ACCURATERIP NO RESPONDIÓ"
+            !known -> "SIN DATOS EN ACCURATERIP"
+            ok == tracks.size -> "VERIFICADO ✓ (CONFIANZA ${confs.minOrNull() ?: 0})"
+            else -> "VERIFICADOS $ok DE ${tracks.size} · NO COINCIDEN: " + tracks.indices.filter { confs[it] == 0 }.joinToString(", ") { tracks[it].n.toString() }
+        }
+        verified = if (!known) "" else if (ok == tracks.size) "ok" else "fail"
+        runCatching {
+            val log = StringBuilder().append("Deck 90 · ripeo\n\n").append("$albumArtist · $album").append(if (year.isNotEmpty()) " ($year)" else "").append("\n")
+                .append("Fecha: ").append(java.text.SimpleDateFormat("d/M/yyyy HH:mm", java.util.Locale.ROOT).format(java.util.Date())).append("\n")
+                .append("Lectora: ").append(drive.ifEmpty { "?" }).append("\nOffset de lectura: ").append(if (offset > 0) "+$offset" else "$offset").append(" muestras (").append(offsetHow).append(")\n")
+                .append("MusicBrainz disc id: $disc\nAccurateRip: dBAR-%03d-%08x-%08x-%08x\n\n".format(ids.count, ids.id1, ids.id2, ids.cddb))
+            tracks.forEachIndexed { i, t ->
+                log.append("%02d  CRC v1 %08X  v2 %08X  ".format(t.n, crcs[i].v1, crcs[i].v2)).append(when { confs[i] > 0 -> "OK (confianza ${confs[i]})"; confs[i] == 0 -> "NO COINCIDE"; else -> "sin datos" }).append("\n")
+            }
+            log.append("\n").append(verdict).append(if (bad > 0) "\nSectores ilegibles (quedaron en silencio): $bad" else "").append("\n")
+            cr.openOutputStream(Saf.file(cr, tree, dir, "Deck 90 - ripeo.txt", "text/plain"), "wt")?.use { it.write(log.toString().toByteArray()) }
+        }
         val where = clean(albumArtist) + "/" + albumDir(names, disc)
-        ctx.getSharedPreferences(PREFS, 0).edit().putString("disc:$disc", java.text.SimpleDateFormat("d/M/yyyy", java.util.Locale.ROOT).format(java.util.Date()) + " · " + folderName(ctx)).apply()
+        prefs.edit().putString("disc:$disc", java.text.SimpleDateFormat("d/M/yyyy", java.util.Locale.ROOT).format(java.util.Date()) + " · " + folderName(ctx)).apply()
         ripped = "yes"; checked = disc + "|" + names?.album + "|" + tree
-        return "LISTO · ${tracks.size} TEMAS EN $where" + (if (bad > 0) " · $bad SECTORES ILEGIBLES" else "")
+        return "LISTO · ${tracks.size} TEMAS EN $where · $verdict" + (if (bad > 0) " · $bad SECTORES ILEGIBLES" else "")
     }
 
     // a block of sectors, tried again; then one by one, and a sector that never reads left silent
-    private fun read(d: CdDrive, lba: Int, n: Int, buf: ByteArray) {
-        repeat(3) { runCatching { d.readAudio(lba, n, buf); return } }
+    private fun read(d: CdDrive, lba: Int, n: Int, buf: ByteArray, at: Int = 0) {
+        repeat(3) { runCatching { d.readAudio(lba, n, buf, at); return } }
         for (k in 0 until n) {
             var ok = false
-            repeat(5) { if (!ok) ok = runCatching { d.readAudio(lba + k, 1, buf, k * CdDrive.RAW) }.isSuccess }
-            if (!ok) { java.util.Arrays.fill(buf, k * CdDrive.RAW, (k + 1) * CdDrive.RAW, 0); bad++ }
+            repeat(5) { if (!ok) ok = runCatching { d.readAudio(lba + k, 1, buf, at + k * CdDrive.RAW) }.isSuccess }
+            if (!ok) { java.util.Arrays.fill(buf, at + k * CdDrive.RAW, at + (k + 1) * CdDrive.RAW, 0); bad++ }
         }
     }
 

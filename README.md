@@ -133,6 +133,11 @@ carpetas para elegirla; después la recuerda, y **RIP apretado un segundo** la c
   nuevo, o Cancelar en la notificación, lo corta. Mientras ripea el CD no suena: la lectora no puede las dos cosas.
 - El audio se lee tal como está en el disco y cada parte se reintenta si falla; si un sector no se puede leer (un disco
   muy rayado), queda en silencio y al final te dice cuántos fueron.
+- **Verificado con AccurateRip**, como en EAC o dBpoweramp: cada tema se compara con lo que ripearon otras personas del
+  mismo disco y al final te dice **VERIFICADO ✓**, qué temas no coinciden, o que el disco no está en la base. El offset
+  de tu lectora (las pocas muestras que cada modelo lee corrido) se detecta solo con el primer disco que AccurateRip
+  conozca, queda guardado y se corrige al ripear. En la carpeta del disco queda `Deck 90 - ripeo.txt` con la lectora,
+  el offset y el resultado de cada tema.
 
 ## SERVER: tu música de Jellyfin
 

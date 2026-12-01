@@ -107,6 +107,10 @@ class CdDrive private constructor(private val conn: UsbDeviceConnection, private
         clearHalt(bulkIn); clearHalt(bulkOut)
     }
 
+    // 0.1.44: the drive's maker and model as it says them (INQUIRY), as AccurateRip names drives: "VENDOR - MODEL"
+    fun name(): String { val b = command(byteArrayOf(0x12, 0, 0, 0, 36, 0), 36)
+        return String(b, 8, 8, Charsets.US_ASCII).trim() + " - " + String(b, 16, 16, Charsets.US_ASCII).trim() }
+
     // the peripheral type: 5 is a CD/DVD drive
     fun kind(): Int = command(byteArrayOf(0x12, 0, 0, 0, 36, 0), 36)[0].toInt() and 0x1F
 
