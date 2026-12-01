@@ -122,14 +122,20 @@ object Ripper {
         val all = tracks.sumOf { it.sectors.toLong() }.coerceAtLeast(1); var done = 0L
         val tmp = File(ctx.cacheDir, "rip.frames")
         runCatching { d.speed() }                                     // 0.1.41: the drive at its fastest (it may have slowed down to play)
-        // 0.1.44: AccurateRip: what the database knows of this disc, and the drive's read offset (found with this disc,
-        // else the one kept for the drive, else none)
+        // 0.1.44: AccurateRip: what the database knows of this disc, and the read offset. 0.1.45: the shift found with
+        // a disc is the drive's offset plus that pressing's (a reissue can sit a few thousand samples off), so it's used
+        // for that disc only; the drive's own offset is the shift two different discs agree on, kept by the drive
         val drive = runCatching { d.name() }.getOrDefault("")
         val ids = AccurateRip.ids(tracks, Cd.toc, Cd.leadout)
         title = "AccurateRip…"; Now.changed()
         val ar = AccurateRip.fetch(ids)                                // null: no answer; empty: a disc it doesn't know
         val prefs = ctx.getSharedPreferences(PREFS, 0)
-        var offset = prefs.getInt("offset:$drive", 0); var offsetHow = if (prefs.contains("offset:$drive")) "el de la lectora, guardado" else "sin calibrar (0)"
+        prefs.edit().remove("offset:$drive").apply()                  // 0.1.44 kept a disc's shift as the drive's
+        val seen = (prefs.getString("shifts:$drive", "") ?: "").split(";").filter { it.contains(':') }
+            .associate { it.substringBefore(':') to (it.substringAfter(':').toIntOrNull() ?: 0) }.toMutableMap()
+        fun driveOffset(): Int? = seen.filterKeys { it != disc }.values.groupingBy { it }.eachCount().filterValues { it >= 2 }.maxByOrNull { it.value }?.key
+        var offset = driveOffset() ?: 0
+        var offsetHow = if (driveOffset() != null) "el de la lectora, calibrado con otros discos" else "sin calibrar (0)"
         if (ar != null && ar.any { it.isNotEmpty() }) {
             val votes = HashMap<Int, Int>()
             tracks.withIndex().filter { (i, t) -> t.sectors >= 460 && ar[i].isNotEmpty() }.take(3).forEach { (i, t) ->
@@ -138,21 +144,23 @@ object Ripper {
                     AccurateRip.findShift(LongArray(11 * AccurateRip.FRAME) { AccurateRip.sample(b, it * 4) }, ar[i])?.let { (sh, c) -> votes[sh] = (votes[sh] ?: 0) + c }
             }
             votes.maxByOrNull { it.value }?.let { (sh, _) ->
-                offset = sh; offsetHow = "detectado con este disco"
-                prefs.edit().putInt("offset:$drive", sh).apply()
+                offset = sh
+                seen[disc] = sh
+                prefs.edit().putString("shifts:$drive", seen.entries.toList().takeLast(20).joinToString(";") { it.key + ":" + it.value }).apply()
+                val dOff = driveOffset()
+                offsetHow = "detectado con este disco" + when { dOff == null -> ""; dOff == sh -> ", igual al de la lectora"
+                    else -> "; la lectora es " + (if (dOff > 0) "+$dOff" else "$dOff") + ", este prensado está corrido " + (sh - dOff) }
             }
         }
         val audioEnd = tracks.last().lba + tracks.last().sectors
-        val crcs = ArrayList<AccurateRip.Crc>()
-        tracks.forEachIndexed { i, t ->
-            if (stop) return "CANCELADO · ${i} DE ${tracks.size}"
-            track = t.n; index = i + 1
-            val (name, artist) = names?.titles?.get(t.n) ?: ("Track %02d".format(t.n) to albumArtist)
-            title = name; Now.changed()
+
+        // one track, read and encoded into the frames file: its checksums, and the encoder to write its header (null:
+        // cancelled). `count` adds its sectors to the progress (not when it's read a second time)
+        fun once(i: Int, t: CdTrack, count: Boolean): Pair<FlacEncoder, AccurateRip.Crc>? {
             // 0.1.41: the drive reads the next second of sound while the last one is encoded (two threads, a few
             // blocks between them), a second of sound (75 sectors) a command. 0.1.44: the track's samples as they
-            // are on the disc: shifted by the drive's offset (a few sectors more, from the next track or the one
-            // before; before the disc's start or past its audio, silence)
+            // are on the disc: shifted by the offset (a few sectors more, from the next track or the one before;
+            // before the disc's start or past its audio, silence)
             val samples = t.sectors.toLong() * AccurateRip.FRAME
             val start = t.lba.toLong() * AccurateRip.FRAME + offset
             val first = Math.floorDiv(start, AccurateRip.FRAME.toLong()).toInt()
@@ -176,12 +184,14 @@ object Ripper {
                     val from = minOf(skip, b.size); skip -= from
                     val len = minOf((b.size - from).toLong(), left).toInt()
                     if (len > 0) { e.write(b, from, len); crc.update(b, from, len); left -= len }
-                    done += b.size / CdDrive.RAW; percent = (done * 100 / all).toInt().coerceAtMost(99)
+                    if (count) { done += b.size / CdDrive.RAW; percent = (done * 100 / all).toInt().coerceAtMost(99) }
                 }
                 e.finish(); e
             } } finally { reader.interrupt(); reader.join(2000) }
-            if (stop) return "CANCELADO · ${i} DE ${tracks.size}"
-            crcs += crc
+            return if (stop) null else enc to crc
+        }
+        fun put(t: CdTrack, enc: FlacEncoder) {
+            val (name, artist) = names?.titles?.get(t.n) ?: ("Track %02d".format(t.n) to albumArtist)
             val tags = listOf("TITLE" to name, "ARTIST" to artist.ifBlank { albumArtist }, "ALBUM" to album, "ALBUMARTIST" to albumArtist,
                 "DATE" to (names?.year ?: ""), "TRACKNUMBER" to t.n.toString(), "TRACKTOTAL" to tracks.size.toString(), "TOTALTRACKS" to tracks.size.toString(),
                 "MUSICBRAINZ_ALBUMID" to (names?.release ?: ""), "MUSICBRAINZ_DISCID" to disc, "ENCODEDBY" to "Deck 90")
@@ -189,10 +199,39 @@ object Ripper {
             val file = Saf.file(cr, tree, dir, trackFile(t.n, name), "audio/flac")
             (cr.openOutputStream(file, "wt") ?: throw IOException("no se pudo escribir")).use { FlacFile.copy(head, tmp, it) }
         }
+
+        val crcs = ArrayList<AccurateRip.Crc>()
+        tracks.forEachIndexed { i, t ->
+            if (stop) return "CANCELADO · ${i} DE ${tracks.size}"
+            track = t.n; index = i + 1
+            title = names?.titles?.get(t.n)?.first ?: "Track %02d".format(t.n); Now.changed()
+            val (enc, crc) = once(i, t, true) ?: return "CANCELADO · ${i} DE ${tracks.size}"
+            crcs += crc; put(t, enc)
+        }
+        val known = ar != null && ar.any { it.isNotEmpty() }
+        val confs = tracks.indices.map { i -> if (ar == null || ar[i].isEmpty()) -1 else AccurateRip.confidence(ar[i], crcs[i]) }.toMutableList()
+        // 0.1.45: a track AccurateRip doesn't confirm is read once more, slower (4×, the way careful rippers do with a
+        // scratched disc): matching now, its file is replaced; else the two reads say whether the drive reads it the
+        // same each time (the disc is like that) or not (a scratch: the readings change)
+        val second = HashMap<Int, String>()
+        if (known && confs.any { it == 0 }) {
+            runCatching { d.speed(706) }
+            for (i in tracks.indices) {
+                if (confs[i] != 0 || stop) continue
+                val t = tracks[i]; track = t.n; index = i + 1
+                title = "RELECTURA · " + (names?.titles?.get(t.n)?.first ?: "Track %02d".format(t.n)); Now.changed()
+                val (enc, crc) = once(i, t, false) ?: break
+                val c = AccurateRip.confidence(ar!![i], crc)
+                second[i] = when {
+                    c > 0 -> { put(t, enc); confs[i] = c; crcs[i] = crc; "OK en la 2ª lectura, más lenta (confianza $c)" }
+                    crc.v1 == crcs[i].v1 -> "NO COINCIDE · igual en dos lecturas: la lectora lo lee siempre así (otro prensado, o un defecto parejo del disco)"
+                    else -> "NO COINCIDE · distinto en cada lectura (v1 %08X): el disco tiene problemas ahí (rayas o suciedad)".format(crc.v1)
+                }
+            }
+            runCatching { d.speed() }
+        }
         tmp.delete()
         // 0.1.44: the check, and a log beside the files (as EAC leaves one)
-        val confs = tracks.indices.map { i -> if (ar == null || ar[i].isEmpty()) -1 else AccurateRip.confidence(ar[i], crcs[i]) }
-        val known = ar != null && ar.any { it.isNotEmpty() }
         val ok = confs.count { it > 0 }
         val verdict = when {
             ar == null -> "ACCURATERIP NO RESPONDIÓ"
@@ -207,7 +246,8 @@ object Ripper {
                 .append("Lectora: ").append(drive.ifEmpty { "?" }).append("\nOffset de lectura: ").append(if (offset > 0) "+$offset" else "$offset").append(" muestras (").append(offsetHow).append(")\n")
                 .append("MusicBrainz disc id: $disc\nAccurateRip: dBAR-%03d-%08x-%08x-%08x\n\n".format(ids.count, ids.id1, ids.id2, ids.cddb))
             tracks.forEachIndexed { i, t ->
-                log.append("%02d  CRC v1 %08X  v2 %08X  ".format(t.n, crcs[i].v1, crcs[i].v2)).append(when { confs[i] > 0 -> "OK (confianza ${confs[i]})"; confs[i] == 0 -> "NO COINCIDE"; else -> "sin datos" }).append("\n")
+                log.append("%02d  CRC v1 %08X  v2 %08X  ".format(t.n, crcs[i].v1, crcs[i].v2))
+                    .append(second[i] ?: when { confs[i] > 0 -> "OK (confianza ${confs[i]})"; confs[i] == 0 -> "NO COINCIDE"; else -> "sin datos" }).append("\n")
             }
             log.append("\n").append(verdict).append(if (bad > 0) "\nSectores ilegibles (quedaron en silencio): $bad" else "").append("\n")
             cr.openOutputStream(Saf.file(cr, tree, dir, "Deck 90 - ripeo.txt", "text/plain"), "wt")?.use { it.write(log.toString().toByteArray()) }

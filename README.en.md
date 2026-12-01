@@ -133,9 +133,10 @@ to choose from; then it's remembered, and **RIP held for a second** changes it.
 - The audio is read as it is on the disc and each part is tried again if it fails; a sector that can't be read (a badly
   scratched disc) is left silent, and the end says how many there were.
 - **Checked with AccurateRip**, as EAC or dBpoweramp do: each track is compared with what other people ripped from the
-  same disc, and the end says **VERIFICADO ✓**, which tracks don't match, or that the disc isn't in the database. Your
-  drive's read offset (the few samples each model reads off) is found by itself with the first disc AccurateRip knows,
-  kept, and corrected while ripping. The disc's folder keeps `Deck 90 - ripeo.txt` with the drive, the offset and each
+  same disc, and the end says **VERIFICADO ✓**, which tracks don't match, or that the disc isn't in the database. A
+  track that doesn't match is read again more slowly, and replaced if it matches then. The drive's read offset (the few
+  samples each model reads off) is corrected by itself: measured on each disc AccurateRip knows, and calibrated for the
+  rest once two discs agree. The disc's folder keeps `Deck 90 - ripeo.txt` with the drive, the offset and each
   track's result.
 
 ## SERVER: your Jellyfin music

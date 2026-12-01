@@ -151,7 +151,8 @@ class CdDrive private constructor(private val conn: UsbDeviceConnection, private
     }
 
     // 0.1.41: the fastest the drive reads (SET CD SPEED, 0xFFFF: its maximum), for the rip
-    fun speed() { command(byteArrayOf(0xBB.toByte(), 0, 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0, 0, 0, 0, 0, 0), 0) }
+    // 0.1.45: or a given speed in KB/s (706: 4×), for reading a doubtful track again more carefully
+    fun speed(kbs: Int = 0xFFFF) { command(byteArrayOf(0xBB.toByte(), 0, (kbs shr 8).toByte(), kbs.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0, 0, 0, 0, 0, 0), 0) }
 
     fun eject() { runCatching { command(byteArrayOf(0x1E, 0, 0, 0, 0, 0), 0) }; command(byteArrayOf(0x1B, 0, 0, 0, 0x02, 0), 0) }   // unlock, then open
 }

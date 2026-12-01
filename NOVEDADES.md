@@ -1,5 +1,15 @@
 # Novedades
 
+## 0.1.45 — 2026-11-30
+
+### Cambiado
+- **RIP: los temas que AccurateRip no confirma se leen otra vez, más despacio** (a 4×, como hacen los programas de PC
+  con un disco rayado). Si en la segunda lectura coinciden, se reemplaza el archivo. Si no, el ripeo.txt te dice si la
+  lectora lo leyó igual las dos veces (el disco es así, otro prensado) o distinto (rayas o suciedad en esa parte).
+- **El offset de la lectora se calibra bien:** el corrimiento que se encuentra con un disco incluye el de su prensado
+  (una reedición puede estar corrida miles de muestras), así que ahora se usa solo para ese disco. El de la lectora
+  queda calibrado cuando dos discos distintos coinciden, y es el que se usa con los discos que AccurateRip no conoce.
+
 ## 0.1.44 — 2026-11-30
 
 ### Nuevo

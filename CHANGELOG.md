@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.45
+
+- The first real rip (an 18-track reissue, LG GP65NB60) verified 15 tracks with confidence ~346 at a shift of +1739,
+  which is the drive's offset plus the pressing's: 0.1.44 kept that as the drive's offset. Now each disc's shift is
+  kept by disc id (`shifts:<drive>`), the drive's offset is the shift two other discs agree on (used for discs
+  AccurateRip doesn't know), and 0.1.44's `offset:<drive>` is dropped.
+- Tracks AccurateRip doesn't confirm are read again at 4× (SET CD SPEED 706 KB/s): a match replaces the file; else
+  the log says whether both reads agreed (the disc reads that way) or not (damage). The per-track rip is now `once()`
+  and `put()`.
+
 ## 0.1.44
 
 - `AccurateRip.kt`: the disc's ids (id1, id2, FreeDB) and the dBAR address, the database's answer parsed per track,
