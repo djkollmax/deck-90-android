@@ -1,5 +1,18 @@
 # Novedades
 
+## 0.1.48 — 2026-12-01
+
+### Nuevo
+- **RAND TODO en USB:** RAND ahora tiene tres pasos. El primero mezcla los temas de la carpeta, el segundo (RAND TODO)
+  mezcla temas de todas las carpetas y el tercero vuelve al orden, en la carpeta del tema que está sonando. Si elegís
+  una carpeta mientras está RAND TODO, vuelve a mezclar solo esa.
+- **La banda de cada disco:** en CARPETAS, abajo del nombre del disco, aparece la banda (la carpeta de arriba, como
+  queda con RIP: Artista/Año - Disco), cuántos temas tiene y el tipo de archivo (FLAC, MP3…). La banda también se ve en
+  el panel y en el display mientras suena.
+
+### Cambiado
+- **Los mensajes de abajo duran más:** por lo menos 3 segundos, y más cuanto más largos (hasta 10).
+
 ## 0.1.47 — 2026-12-01
 
 ### Nuevo

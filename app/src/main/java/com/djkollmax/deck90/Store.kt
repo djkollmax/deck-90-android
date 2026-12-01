@@ -91,6 +91,9 @@ class Store(context: Context) {
     var usbRand: Boolean
         get() = p.getBoolean("usbRand", false)
         set(v) { p.edit().putBoolean("usbRand", v).apply() }
+    var usbAll: Boolean                                               // 0.1.48: RAND across every folder
+        get() = p.getBoolean("usbAll", false)
+        set(v) { p.edit().putBoolean("usbAll", v).apply() }
     var usbRep: Int                                                  // 0 off, 1 the disc, 2 the song
         get() = p.getInt("usbRep", 0).coerceIn(0, 2)
         set(v) { p.edit().putInt("usbRep", v.coerceIn(0, 2)).apply() }

@@ -16,7 +16,7 @@ import java.io.File
 //  have it at once; MODE (or EJECT) reads the folder again. The same pendrive plugged in again is the same folder.
 // ═══════════════════════════════════════
 data class Song(val name: String, val uri: String)
-data class Disc(val name: String, val songs: List<Song>)
+data class Disc(val name: String, val songs: List<Song>, val by: String = "")   // 0.1.48: by: the folder above (the artist, when it's Artist/Album)
 
 object Usb {
     // 0.1.10: what the phone plays (no WMA, no playlists, no MIDI: one of them stopped a disc with NO USB)
@@ -47,7 +47,10 @@ object Usb {
         runCatching {
             val o = JSONObject(file(ctx).readText())
             root = o.optString("root"); rootName = o.optString("name")
-            discs = fromJson(o.optJSONArray("discs") ?: JSONArray())
+            val a = o.optJSONArray("discs") ?: JSONArray()
+            discs = fromJson(a)
+            // 0.1.48: kept before the folders knew their band: read again once, in the background
+            if (discs.isNotEmpty() && (0 until a.length()).none { a.optJSONObject(it)?.has("b") == true }) Thread { runCatching { scan(ctx) } }.start()
         }
     }
 
@@ -67,7 +70,7 @@ object Usb {
             val name = runCatching { nameOf(ctx, tree, top) }.getOrNull() ?: return false
             val found = mutableListOf<Disc>()
             var folders = 0
-            fun walk(id: String, title: String, parent: String, depth: Int) {
+            fun walk(id: String, title: String, parent: String, grand: String, depth: Int) {
                 if (found.size >= MAX_DISCS || folders++ >= MAX_FOLDERS) return
                 val subs = mutableListOf<Pair<String, String>>(); val songs = mutableListOf<Song>()
                 val kids = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id)
@@ -80,10 +83,14 @@ object Usb {
                         else if (isSong(n, mime)) songs += Song(n, DocumentsContract.buildDocumentUriUsingTree(tree, kid).toString())
                     }
                 }
-                if (songs.isNotEmpty()) found += Disc(discName(title, parent), songs.sortedWith(compareBy(natural) { it.name }).take(999))
-                if (depth < MAX_DEPTH) for ((kid, n) in subs.sortedWith(compareBy(natural) { it.second })) walk(kid, n, title, depth + 1)
+                if (songs.isNotEmpty()) {
+                    val multi = isPart(title)                                 // "CD1": the artist is two folders up
+                    val by = if (multi) (if (depth >= 3) grand else "") else (if (depth >= 2) parent else "")
+                    found += Disc(discName(title, parent), songs.sortedWith(compareBy(natural) { it.name }).take(999), by)
+                }
+                if (depth < MAX_DEPTH) for ((kid, n) in subs.sortedWith(compareBy(natural) { it.second })) walk(kid, n, title, parent, depth + 1)
             }
-            walk(top, name, "", 0)
+            walk(top, name, "", "", 0)
             rootName = name; discs = found; save(ctx)
             return true
         } catch (e: Exception) {
@@ -96,8 +103,8 @@ object Usb {
             ?.use { if (it.moveToFirst()) it.getString(0) else null }
 
     // "CD1" or "Disc 2" says little alone: with the folder above it
-    fun discName(title: String, parent: String): String =
-        if (parent.isNotEmpty() && Regex("^(cd|disc|disco|disk)\\s*\\d+$", RegexOption.IGNORE_CASE).matches(title.trim())) "$parent · $title" else title
+    fun discName(title: String, parent: String): String = if (parent.isNotEmpty() && isPart(title)) "$parent · $title" else title
+    private fun isPart(title: String) = Regex("^(cd|disc|disco|disk)\\s*\\d+$", RegexOption.IGNORE_CASE).matches(title.trim())
 
     // a song's name from its file: no extension, no track number in front ("01 - Tema.flac", "01. Tema", "1 Tema")
     fun songName(file: String): String = file.replace(Regex("\\.[A-Za-z0-9]{2,5}$"), "")
@@ -116,13 +123,13 @@ object Usb {
     }
 
     private fun save(ctx: Context) = runCatching {
-        val a = JSONArray(discs.map { d -> JSONObject().put("n", d.name).put("s", JSONArray(d.songs.map { JSONArray().put(it.name).put(it.uri) })) })
+        val a = JSONArray(discs.map { d -> JSONObject().put("n", d.name).put("b", d.by).put("s", JSONArray(d.songs.map { JSONArray().put(it.name).put(it.uri) })) })
         file(ctx).writeText(JSONObject().put("root", root).put("name", rootName).put("discs", a).toString())
     }
     fun fromJson(a: JSONArray): List<Disc> = (0 until a.length()).mapNotNull { i ->
         val o = a.optJSONObject(i) ?: return@mapNotNull null
         val s = o.optJSONArray("s") ?: return@mapNotNull null
-        Disc(o.optString("n"), (0 until s.length()).mapNotNull { j -> s.optJSONArray(j)?.let { Song(it.optString(0), it.optString(1)) } })
+        Disc(o.optString("n"), (0 until s.length()).mapNotNull { j -> s.optJSONArray(j)?.let { Song(it.optString(0), it.optString(1)) } }, o.optString("b"))
     }
 
     // the player's and the car's items: "usb:3:7" a song (disc 3, its 7th: both from 1), "usbdisc:3" a disc
@@ -136,7 +143,7 @@ object Usb {
     fun item(d: Int, t: Int): MediaItem? {
         val disc = discs.getOrNull(d - 1) ?: return null; val song = disc.songs.getOrNull(t - 1) ?: return null
         return MediaItem.Builder().setMediaId(mediaId(d, t)).setUri(song.uri)
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(songName(song.name)).setAlbumTitle(disc.name).setArtist(disc.name)
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(songName(song.name)).setAlbumTitle(disc.name).setArtist(disc.by.ifEmpty { disc.name })
                 .setTrackNumber(t).setTotalTrackCount(disc.songs.size)
                 .setIsBrowsable(false).setIsPlayable(true).setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC).build())
             .build()
@@ -146,6 +153,12 @@ object Usb {
         return MediaItem.Builder().setMediaId("usbdisc:$d").setMediaMetadata(MediaMetadata.Builder().setTitle(disc.name)
             .setSubtitle("${disc.songs.size} temas").setIsBrowsable(true).setIsPlayable(false)
             .setMediaType(MediaMetadata.MEDIA_TYPE_ALBUM).build()).build()
+    }
+    // 0.1.48: RAND across every folder: songs drawn from all the discs (up to 500, none twice), the one playing first
+    fun everything(first: Pair<Int, Int>?): List<MediaItem> {
+        val all = discs.indices.flatMap { d -> discs[d].songs.indices.map { (d + 1) to (it + 1) } }.shuffled().take(500).toMutableList()
+        if (first != null) { all.remove(first); all.add(0, first) }
+        return all.mapNotNull { (d, t) -> item(d, t) }
     }
     // a disc's songs, and where the one asked for is among them
     fun playlist(d: Int, t: Int): Pair<List<MediaItem>, Int> =

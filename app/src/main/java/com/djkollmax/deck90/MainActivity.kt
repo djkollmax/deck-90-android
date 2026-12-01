@@ -493,8 +493,17 @@ class MainActivity : AppCompatActivity() {
             }
         }.start()
     }
+    // 0.1.48: RAND TODO: a queue drawn from every folder, the song playing kept first
+    private fun playAll(here: Pair<Int, Int>?) {
+        val c = controller ?: return
+        val items = Usb.everything(here); if (items.isEmpty()) return
+        store.mode = "usb"; Now.on(); Now.error = ""; Now.song = ""
+        c.shuffleModeEnabled = false; c.repeatMode = Player.REPEAT_MODE_ALL
+        c.setMediaItems(items, 0, if (here != null) c.currentPosition else 0); c.prepare(); c.play(); refresh()
+    }
     private fun playUsb(d: Int, t: Int, pos: Long) {
         val c = controller ?: return
+        if (store.usbAll) { store.usbAll = false; store.usbRand = true }          // a folder chosen: its songs at random
         val disc = d.coerceIn(1, maxOf(1, Usb.discs.size)); val (items, at) = Usb.playlist(disc, t.coerceAtLeast(1))
         store.mode = "usb"
         if (items.isEmpty()) { refresh(); return }
@@ -511,7 +520,7 @@ class MainActivity : AppCompatActivity() {
         when {
             Usb.discs.isEmpty() && k != "eject" && k != "slot" && k != "pwr" && k.let { it == "sel" || it == "next" || it == "prev" || it.startsWith("m") || it == "band" || it == "discnext" || it == "discprev" } -> {   // 0.1.11: ◀ CARPETA ▶ with no folders divided by zero and closed the app
                 if (Usb.root.isEmpty()) usbChoose() else usbRead(play = true); return true }
-            k == "sel" -> when { c == null -> {}; c.isPlaying -> c.pause(); here != null -> c.play(); else -> playUsb(store.usbDisc, store.usbTrack, store.usbPos) }
+            k == "sel" -> when { c == null -> {}; c.isPlaying -> c.pause(); here != null -> c.play(); store.usbAll -> playAll(null); else -> playUsb(store.usbDisc, store.usbTrack, store.usbPos) }
             k == "next" -> if (here != null && c != null) { if (c.hasNextMediaItem()) c.seekToNextMediaItem() else c.seekTo(0, 0); c.play() } else playUsb(disc, 1, 0)
             k == "prev" -> if (here != null && c != null) { c.seekToPrevious(); c.play() } else playUsb(disc, 1, 0)
             Regex("^m[1-6]$").matches(k) -> track(k[1].digitToInt() + if (hold) 6 else 0)
@@ -521,7 +530,14 @@ class MainActivity : AppCompatActivity() {
                 playUsb(to, 1, 0); toast("DISC · $to/$n · " + Usb.discs[to - 1].name)
             }
             Regex("^disc(\\d{1,4})$").matches(k) -> k.removePrefix("disc").toInt().takeIf { it in 1..Usb.discs.size }?.let { playUsb(it, 1, 0); toast("DISC · $it/${Usb.discs.size} · " + Usb.discs[it - 1].name) }
-            k == "scan" -> { store.usbRand = !store.usbRand; c?.shuffleModeEnabled = store.usbRand; toast(if (store.usbRand) "RAND · los temas de la carpeta al azar" else "RAND · en orden") }
+            // 0.1.48: RAND, three ways: the folder's songs at random, then every folder's, then in order again
+            k == "scan" -> when {
+                store.usbAll -> { store.usbAll = false; store.usbRand = false
+                    if (here != null && c != null) playUsb(here.first, here.second, c.currentPosition) else playUsb(disc, 1, 0)
+                    toast("RAND · en orden, la carpeta de este tema") }
+                store.usbRand -> { store.usbRand = false; store.usbAll = true; playAll(here); toast("RAND TODO · temas de todas las carpetas al azar") }
+                else -> { store.usbRand = true; c?.shuffleModeEnabled = true; toast("RAND · los temas de esta carpeta al azar · RAND otra vez: de todas las carpetas") }
+            }
             k == "loc" -> {
                 store.usbRep = (store.usbRep + 1) % 3
                 c?.repeatMode = arrayOf(Player.REPEAT_MODE_OFF, Player.REPEAT_MODE_ALL, Player.REPEAT_MODE_ONE)[store.usbRep]
@@ -545,7 +561,7 @@ class MainActivity : AppCompatActivity() {
             .put("title", m?.title?.toString()?.trim()?.ifEmpty { null } ?: Usb.songName(file))
             .put("artist", m?.artist?.toString()?.trim()?.takeIf { it != disc?.name } ?: "").put("album", m?.albumTitle?.toString()?.trim()?.takeIf { it != disc?.name } ?: "")
             .put("len", len / 1000.0).put("pos", (if (here != null) c?.currentPosition ?: 0L else store.usbPos) / 1000.0)
-            .put("rand", store.usbRand).put("rep", store.usbRep)
+            .put("rand", store.usbRand || store.usbAll).put("all", store.usbAll).put("rep", store.usbRep).put("by", disc?.by ?: "")
     }
     // ═══ CD: a disc in a USB drive (Cd.kt). The person allows the drive once (Android asks); while the CD is chosen
     // and no disc plays, the drive is asked every few seconds, and a disc put in plays from its first track, as in a
@@ -815,7 +831,8 @@ class MainActivity : AppCompatActivity() {
     }.start()
 
     // the face's list of discs (the pad's CARPETAS)
-    private fun discsJson(): String = JSONArray(Usb.discs.mapIndexed { i, d -> JSONObject().put("d", i + 1).put("name", d.name).put("songs", d.songs.size) }).toString()
+    private fun discsJson(): String = JSONArray(Usb.discs.mapIndexed { i, d -> JSONObject().put("d", i + 1).put("name", d.name).put("songs", d.songs.size).put("by", d.by)
+        .put("kind", d.songs.groupingBy { it.name.substringAfterLast('.', "").uppercase() }.eachCount().maxByOrNull { it.value }?.key.orEmpty()) }).toString()
 
     private val scan = object : Runnable {
         override fun run() {

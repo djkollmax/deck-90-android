@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.48
+
+- USB RAND three ways (`store.usbAll`): folder shuffle, then RAND TODO (`Usb.everything`: up to 500 songs drawn from
+  every disc, the one playing first, played as a queue), then in order from the song playing. Choosing a folder leaves
+  RAND TODO for the folder's shuffle.
+- `Disc.by`: the folder above an album (two above for "CD1"), kept in usb.json (`b`; an older file is read again once);
+  shown in CARPETAS with the song count and the files' kind, in the panel and the display, and as the car's artist.
+- The face's toasts last 3 s at least, 60 ms more a character, 10 s at most.
+
 ## 0.1.47
 
 - The pad: CARPETAS held, and the view switch's USB/SERVER tab held (`.held`), send MODE held (USB: the folder

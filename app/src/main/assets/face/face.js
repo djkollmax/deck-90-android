@@ -72,7 +72,9 @@ let lfmSeen = null;                                                  // 0.1.29: 
 
 function toast(text, ms = 1800) {
   const t = el('toast'); t.textContent = text; t.classList.add('show');
-  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), ms);
+  // 0.1.48: long enough to be read: at least 3 s, more the longer it is (up to 10 s)
+  const long = Math.min(10000, Math.max(ms, 3000 + String(text).length * 60));
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), long);
 }
 window.faceToast = toast;
 
@@ -379,7 +381,7 @@ function usbTrack(s, u, extra) {
   else if (s.error) { title = 'NO USB'; artist = 'PLUG THE PENDRIVE IN AND PRESS SEL'; }
   else {
     title = extra || u.title || 'USB';
-    artist = [u.artist, u.album || u.discName].filter(Boolean).join(' · ') + (s.playing ? '' : ' · PAUSE') + (u.rand ? ' · RAND' : '') + (u.rep === 1 ? ' · REP' : u.rep === 2 ? ' · REP 1' : '');
+    artist = [u.artist || u.by, u.album || u.discName].filter(Boolean).join(' · ') + (s.playing ? '' : ' · PAUSE') + (u.all ? ' · RAND ALL' : u.rand ? ' · RAND' : '') + (u.rep === 1 ? ' · REP' : u.rep === 2 ? ' · REP 1' : '');   // 0.1.48: the band from the folder above
   }
   return { title, artist, number: u.discs && !s.error ? u.n : 0, length: u.len || 0, quality: s.quality || '', disc: !!u.discs, source: 'USB', playing: true };
 }
@@ -436,9 +438,9 @@ function jfNow(s, u) {
   const hi = /FLAC|ALAC|WAV/.test(s.quality || ''), q = el('nowQ'); q.textContent = (hi ? 'HI-FI · ' : '') + (s.quality || ''); q.classList.toggle('hifi', hi);
 }
 function usbNow(s, u) {
-  el('nowBand').textContent = 'USB' + (u.discs ? ' · ' + u.disc + '/' + u.discs + ' · TEMA ' + u.n + '/' + u.total : '') + (u.rand ? ' · RAND' : '') + (u.rep ? ' · REP' : '') + (s.sleep > 0 ? ' · SLEEP ' + s.sleep + "'" : '');
+  el('nowBand').textContent = 'USB' + (u.discs ? ' · ' + u.disc + '/' + u.discs + ' · TEMA ' + u.n + '/' + u.total : '') + (u.all ? ' · RAND TODO' : u.rand ? ' · RAND' : '') + (u.rep ? ' · REP' : '') + (s.sleep > 0 ? ' · SLEEP ' + s.sleep + "'" : '');
   el('nowName').textContent = u.title || (u.picked ? u.root || 'USB' : 'USB');
-  el('nowSong').textContent = s.error ? 'Enchufá el pendrive y tocá ▶' : [u.artist, u.album || u.discName].filter(Boolean).join(' · ');
+  el('nowSong').textContent = s.error ? 'Enchufá el pendrive y tocá ▶' : [u.artist || u.by, u.album || u.discName].filter(Boolean).join(' · ');
   const q = el('nowQ'); q.textContent = (/FLAC|ALAC|WAV/.test(s.quality || '') ? 'HI-FI · ' : '') + (s.quality || ''); q.classList.toggle('hifi', /FLAC|ALAC|WAV/.test(s.quality || ''));
 }
 // 0.1.20: AUX, another app's music (Spotify, YouTube Music…): its song as a CD's; the app in the quality's corner
@@ -486,7 +488,9 @@ function read() {
   // 0.1.39: amber is what's on: EQ shaping the sound, SCAN running (RAND on the CD, USB and SERVER)
   const u0 = s.usb || s.cd || s.jf || {};
   document.querySelector('.pad-row [data-k=eq]')?.classList.toggle('lit', !!s.loud);
-  document.querySelector('.pad-row [data-k=scan]')?.classList.toggle('lit', s.mode === 'radio' || !s.mode ? !!s.scan : !!u0.rand);                 // 0.1.36: LOUD red with the equalizer on a curve
+  const sk = document.querySelector('.pad-row [data-k=scan]');
+  sk?.classList.toggle('lit', s.mode === 'radio' || !s.mode ? !!s.scan : !!u0.rand);
+  if (sk && s.mode === 'usb') sk.textContent = u0.all ? 'RAND TODO' : 'RAND';   // 0.1.48: RAND, then RAND TODO (every folder)                 // 0.1.36: LOUD red with the equalizer on a curve
   if (ddin && disp) { const t = new Date(); disp.setClock(two(t.getHours()) + ':' + two(t.getMinutes())); disp.setTemp(wxTemp(s)); }
   const key = JSON.stringify([track || radio, off, s.memories, s.scan, s.slot, s.band, s.mode, s.lfm, s.lfmAt, s.path]);
   face.classList.toggle('off', off);
@@ -1097,7 +1101,7 @@ function discsOpen() {
   el('rfList').replaceChildren(...list.map(d => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'rf-item' + (d.d === now ? ' on' : ''); b.dataset.disc = d.d;
     const name = document.createElement('b'); name.textContent = d.name;
-    const n = document.createElement('small'); n.textContent = d.songs + (d.songs === 1 ? ' tema' : ' temas');
+    const n = document.createElement('small'); n.textContent = [d.by, d.songs + (d.songs === 1 ? ' tema' : ' temas'), d.kind].filter(Boolean).join(' · ');   // 0.1.48: the band and the kind of files
     const i = document.createElement('i'); i.textContent = d.d;
     b.append(name, n, i); return b;
   }));
