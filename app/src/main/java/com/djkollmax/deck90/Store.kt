@@ -105,6 +105,11 @@ class Store(context: Context) {
         return la to lo
     }
     fun lastPlace(lat: Double, lon: Double) { p.edit().putString("wxLat", lat.toString()).putString("wxLon", lon.toString()).apply() }
+    // 0.1.49: how the face was left (its front, SDM, HDB, DISP, the views), kept here too: the page's own storage could
+    // lose a change made just before the app was closed or updated
+    var faceLook: String
+        get() = p.getString("faceLook", "") ?: ""
+        set(v) { p.edit().putString("faceLook", v.take(4000)).apply() }
     var askedAuxMeter: Boolean                                     // 0.1.22: AUX's meters asked for once
         get() = p.getBoolean("askedAuxMeter", false)
         set(v) { p.edit().putBoolean("askedAuxMeter", v).apply() }

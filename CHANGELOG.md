@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.49
+
+- A third front, the DM-90 (`look.front = 'dm90'`; HDB held cycles DP940 → double DIN → DM-90, its FRONT key goes on):
+  the PC's `dm90.js` mounted in `#dmFace` with the photo, hotspots and display hidden. `dmPaint` fills it from the
+  state: radio (the clock in the time digits, the memories in the list, the quality on the playing row), USB, CD
+  (CD 16/44 · 1411 KBPS), SERVER/TEL and AUX (the other fronts' `*Track` states for NO DISC, READING, RIP…).
+  `dmLabels` rewrites and hides its keys per source; `dmKey` maps them onto the app's keys (SOURCE: mode, SERVER →
+  aux; rows: `mem`/`keep`; MUSIC… open the lists' sheet at that list). The list follows the song playing unless
+  scrolled in the last 6 s; a finger drag scrolls it (`dmTouch`), a row held 1 s on the radio keeps the station there.
+  DIMMER and COLOR (seven VFD colours) kept in `look`. The meters' canvas moves into `#dmStrip` above the unit:
+  ESPECTRO and VU by a touch, the skin held.
+- `Bridge.tick()`: the knob's and the drag's steps as a haptic tick. `Bridge.cover()`: the playing album's cover
+  (SERVER/TEL through `CarArt.cover`, the CD's `Cd.art`), JPEG only, as a data: URL; `coverKey` in the state says when
+  it's ready, and the DM-90 draws it in dots.
+- `Store.faceLook` (`lookKeep`/`lookKept`): the face's `look` kept by the app as well as in localStorage, which could
+  lose a change made just before the app closed or updated; the app's copy wins.
+
 ## 0.1.48
 
 - USB RAND three ways (`store.usbAll`): folder shuffle, then RAND TODO (`Usb.everything`: up to 500 songs drawn from

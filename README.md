@@ -10,7 +10,7 @@ El estéreo de auto de los 90 de [Deck 90](https://github.com/djkollmax/deck-90)
 - **Tu música:** un pendrive (**USB**), los **CD** de una lectora por USB, la memoria del teléfono y tu servidor
   **Jellyfin** (**SERVER**), con las mismas listas que en la PC.
 - **AUX:** lo que suena en otra app, como Spotify o YouTube Music, en el display y con las teclas del estéreo.
-- **El frente del estéreo**, DP940 o doble DIN, con su display, sus teclas y sus 36 looks, más **VU** de aguja y un
+- **El frente del estéreo**, DP940, doble DIN o DM-90, con su display, sus teclas y sus 36 looks, más **VU** de aguja y un
   **espectro** que miden lo que suena.
 
 Para instalarla, mirá [Instalarla](#instalarla): se instala y se actualiza con Obtainium.
@@ -65,7 +65,18 @@ Son las mismas que en la PC:
 - **HDB** cambia entre cuatro brillos. **HDB apretado** pasa al **estéreo doble DIN**, el de la PC: el doble de alto,
   con un display grande (la radio o el tema en letras grandes, dos líneas de puntitos con el tema y la radio o el
   artista y el disco, un analizador de espectro, el avance del tema, la hora y la temperatura). Apretado otra vez, el
-  DP940.
+  **DM-90**, y después vuelve al DP940.
+- **El frente DM-90** es la unidad de música del rack de la PC hecha estéreo: un display grande con lo que suena, la
+  tapa del disco en puntitos, la hora (en la radio) o el tiempo del tema, y una lista con las memorias de la banda o
+  todos los temas del disco, la carpeta o la cola. Tocás una fila y suena; deslizando el dedo por la lista, o girando
+  la perilla, la recorrés, con un clic que se siente. En la radio, una fila apretada 1 segundo guarda ahí la radio que
+  suena. Las teclas cambian con la fuente: en la radio FM1 a FM5, HI-FI, AM, LOCAL, WORLD (cualquier radio del
+  mundo) y MEMO; en el CD EJECT y RIP; en USB las carpetas; en el servidor MUSIC, ARTISTS, ALBUMS, RECENT, LISTS,
+  QUEUE y SEARCH. **SOURCE** pasa por RADIO, USB, CD, SERVER y AUX (apretado, lo mismo que MODE apretado). **EQ**
+  abre el ecualizador, **DIMMER** y **COLOR** cambian el brillo y el color del display, y **FRONT** pasa al frente
+  siguiente (apretado: el menú). Arriba tiene una franja con el espectro: tocándola pasa al VU y vuelve; apretada,
+  cambia el diseño. Parada la tablet, abajo siguen las teclas grandes.
+- Cómo dejaste el frente (cuál es, sus colores, brillos y vistas) lo guarda también la app, así no se pierde.
 - **PWR** apaga (GOOD BYE) y prende (HELLO). Mantenido, programa el apagado automático (**SLEEP**): 15, 30, 60 o 90
   minutos, y otra vez para sacarlo. Al final la radio baja sola en 10 segundos y se apaga, aunque la pantalla esté
   apagada.

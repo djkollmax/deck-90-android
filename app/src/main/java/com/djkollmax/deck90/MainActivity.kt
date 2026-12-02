@@ -229,9 +229,16 @@ class MainActivity : AppCompatActivity() {
         val usb = store.mode == "usb"
         val aux = if (store.mode == "aux") Aux.state(this) else null
         if (aux?.optBoolean("playing") != true) auxPlayingSince = 0L else if (auxPlayingSince == 0L) auxPlayingSince = System.currentTimeMillis()
+        val jfs = if (store.mode == "server") jfState(c) else null
+        val album = jfs?.optString("albumId").orEmpty()
+        when {   // 0.1.49: the DM-90 front's cover in dots
+            album.isNotEmpty() -> coverWant("jf:$album", CarArt.cover(album))
+            store.mode == "cd" && Cd.art != null -> coverWant("cd:" + Cd.id, CarArt.cd(Cd.id))
+            else -> coverWant("", null)
+        }
         state = JSONObject()
             .put("mode", store.mode).put("usb", if (usb) usbState(c) else JSONObject.NULL).put("cd", if (store.mode == "cd") cdState(c) else JSONObject.NULL).put("rip", Ripper.json().also { if (store.mode == "cd") Ripper.check(this) })
-            .put("jf", if (store.mode == "server") jfState(c) else JSONObject.NULL)
+            .put("jf", jfs ?: JSONObject.NULL)
             .put("aux", if (aux != null) aux else JSONObject.NULL)
             .put("band", Bands.label(band)).put("slot", slot).put("freq", st?.freq ?: "").put("tuned", tuned)
             .put("station", st?.name ?: "").put("song", Now.song).put("cc", st?.cc ?: "")
@@ -246,6 +253,7 @@ class MainActivity : AppCompatActivity() {
             .put("memories", JSONArray(if (store.mode == "server") jfQueue(c).take(MAX_KEYS).map { it.name } else if (store.mode == "cd") Cd.numbers().take(MAX_KEYS).map { Cd.title(it) } else if (usb) usbSongs(c) ?: emptyList<String>()
                 else store.memories(band).map { it?.name ?: "" }))
             .put("keepBand", Bands.label(keepBand()))
+            .put("coverKey", if (coverData.isEmpty()) "" else coverKey)   // 0.1.49: a cover ready for cover()
             .put("town", if (band == Bands.LOCAL) store.localAt()?.optString("town") ?: "" else "")
             .put("wx", wx ?: JSONObject.NULL)
             .toString()
@@ -997,5 +1005,26 @@ class MainActivity : AppCompatActivity() {
             }.start()
         }
         @JavascriptInterface fun tune(json: String) { runCatching { JSONObject(json) }.getOrNull()?.let { o -> main.post { tuneFound(o) } } }
+        // 0.1.49: how the face was left, kept by the app too; the DM-90 front's knob, a click under the finger; the cover
+        // of what plays (the server's, the phone's, the CD's) as a data: address the page can draw in dots
+        @JavascriptInterface fun lookKept(): String = store.faceLook
+        @JavascriptInterface fun lookKeep(json: String) { if (json.length < 4000) store.faceLook = json }
+        @JavascriptInterface fun tick() { main.post { web.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) } }
+        @JavascriptInterface fun cover(): String = coverData
+    }
+
+    // 0.1.49: the cover for the DM-90 front: read once per album through the car's pictures (ArtProvider), JPEG only (a
+    // drawn stand-in, when there's no cover, isn't one)
+    @Volatile private var coverKey = ""
+    @Volatile private var coverData = ""
+    private fun coverWant(key: String, uri: Uri?) {
+        if (key == coverKey) return
+        coverKey = key; coverData = ""
+        if (uri == null) return
+        Thread {
+            val b = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+            if (coverKey == key && b != null && b.size in 3..3_000_000 && b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte())
+            { coverData = "data:image/jpeg;base64," + android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP); main.post { refresh() } }
+        }.start()
     }
 }

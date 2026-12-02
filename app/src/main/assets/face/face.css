@@ -446,3 +446,28 @@ body:is([data-view=vu], [data-view=spec]) :is(.pad-bands, .pad-mems) { display: 
 /* lying down (short): the rows keep their height in check */
 @media (min-aspect-ratio: 1/1) { .pad-row button { min-height: 48px; } .pad .pad-row .fn { min-height: 40px; } .pad .pad-views button { min-height: 28px; }
   .pad .pad-row .sel { font-size: 24px; } .pad .pad-row .held::after { bottom: 3px; } }
+
+/* ═══ 0.1.49: THE DM-90 FRONT. The PC's music unit drawn whole (its own keys and list), no photo; above it a strip with
+   the spectrum or the VU (the meters' canvas, moved there). Lying down on a tablet: the strip and the unit only; standing
+   up: the unit, the strip, then the big keys as on the other fronts; a phone lying down: the unit alone */
+.dm-strip { display: none; }
+.dm-face[hidden] { display: none; }
+.st-face[data-front=dm90] > :not(.dm-face) { display: none; }
+.st-face[data-front=dm90] { position: relative; }
+.dm-face svg { display: block; width: 100%; height: auto; touch-action: none; }
+body[data-front=dm90] .now, body[data-front=dm90] .pad-views { display: none; }
+body[data-front=dm90] .dm-strip { display: block; flex: none; width: calc(100% - 16px); height: clamp(70px, 15vh, 220px); }
+body[data-front=dm90] .dm-strip .meters { display: block; height: 100%; }
+body[data-front=dm90]:is([data-view=vu], [data-view=spec]) :is(.pad-bands, .pad-mems) { display: grid; }
+body[data-front=dm90] .stereo .st-face[data-front=dm90] { width: min(100%, 100vw - 16px); }
+@media (min-aspect-ratio: 1/1) and (min-height: 561px) {
+  body[data-front=dm90] .pad { display: none; }
+  body[data-front=dm90] .stereo { justify-content: flex-end; }
+  body[data-front=dm90] .dm-strip { flex: 1 1 0; height: auto; min-height: 60px; }
+  body[data-front=dm90] .stereo .st-face[data-front=dm90] { width: min(100%, (100vh - 90px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 2.1429); }
+}
+@media (min-aspect-ratio: 3/2) and (max-height: 560px) {
+  body[data-front=dm90] .dm-strip { display: none; }
+  body[data-front=dm90] .stereo .st-face[data-front=dm90] { width: min(100%, (100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 2.1429); }
+}
+@media (min-aspect-ratio: 3/2) and (max-height: 560px) { body[data-front=dm90] .pad { display: none; } }
