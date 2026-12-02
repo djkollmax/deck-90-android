@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.50
+
+- The DM-90 front's list: a row is cut to the display's width (78 letters, less the quality at its right) with "…";
+  without a quality at its right the component allowed 88 and long file names ran past the glass. A lead most names
+  share ("Gorillaz - "), the artist's or the first name's, goes when 70 % of the list starts with it (`dmLead`).
+
 ## 0.1.49
 
 - A third front, the DM-90 (`look.front = 'dm90'`; HDB held cycles DP940 → double DIN → DM-90, its FRONT key goes on):

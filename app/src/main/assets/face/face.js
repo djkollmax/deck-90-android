@@ -1388,15 +1388,29 @@ function dmPaint(s, track, off, greet, trouble) {
     : m === 'usb' ? 'USB' + (u.discName ? ' · ' + u.discName : '') + (u.discs ? ' · ' + u.disc + '/' + u.discs : '')
     : m === 'server' ? (u.tel ? 'PHONE' : 'SERVER') + ' · QUEUE' : 'AUX' + (u.app ? ' · ' + u.app : '');
   const r = s.rip || {}, right = m === 'cd' && r.busy ? 'RIP ' + r.pct + '%' : m === 'cd' && s.rip && s.rip.ripped === 'yes' ? 'RIPPED' : at ? (radio ? 'M' : '') + at + ' / ' + count : count ? count + '' : '';
+  // 0.1.50: a file's name that starts with its band ("GORILLAZ - THE MOUNTAIN…") loses it when most of the list does:
+  // the band is on the line above; and a row never runs past the display (80 letters, less what's at its right)
+  const lead = radio ? '' : dmLead(names, u.artist || u.by || '');
   const list = { header: head, right, cursor: -1, top: dmL.top, count,
     rows: Array.from({ length: Math.min(rows, Math.max(0, count - dmL.top)) }, (_, i) => {
-      const k = dmL.top + i, name = names[k] || '';
-      return { text: String(k + 1).padStart(2, '0') + ' ' + (name || (radio ? '—' : '')), end: k + 1 === at && radio ? s.quality || '' : '', playing: k + 1 === at, dim: !name };
+      const k = dmL.top + i, name = (lead && names[k] && names[k].startsWith(lead) ? names[k].slice(lead.length) : names[k]) || '';
+      const end = k + 1 === at && radio ? s.quality || '' : '';
+      return { text: dmFit(String(k + 1).padStart(2, '0') + ' ' + (name || (radio ? '—' : '')), 78 - (end ? [...end].length + 1 : 0)), end, playing: k + 1 === at, dim: !name };
     }) };
   const lk = JSON.stringify(list);
   if (lk !== dmL.last) { dmL.last = lk; dm.setList(list); }
   // the cover in dots, when the app has one (SERVER, TEL, the CD)
   if ((s.coverKey || '') !== dmL.cover) { dmL.cover = s.coverKey || ''; dm.setCover(dmL.cover && app.cover ? app.cover() : ''); }
+}
+function dmFit(t, max) { const a = [...String(t)]; return a.length > max ? a.slice(0, Math.max(1, max - 1)).join('') + '…' : a.join(''); }
+// the "BAND - " most of the names begin with (the artist's, or any one shared by most of them)
+function dmLead(names, artist) {
+  const full = names.filter(Boolean); if (full.length < 2) return '';
+  const tries = [artist && artist + ' - ', (/^(.{2,40}?) - /.exec(full[0]) || [])[0]].filter(Boolean);
+  for (const t of tries) if (full.filter(n => n.toLowerCase().startsWith(t.toLowerCase())).length >= full.length * .7) {
+    const hit = full.find(n => n.toLowerCase().startsWith(t.toLowerCase())); return hit.slice(0, t.length);
+  }
+  return '';
 }
 function dmJf(kind, title) {
   const w = jfServer();
