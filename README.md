@@ -6,7 +6,9 @@ El estéreo de auto de los 90 de [Deck 90](https://github.com/djkollmax/deck-90)
 (Android Auto). Gratis y de código abierto.
 
 - **La radio** con las mismas bandas y memorias que en la PC (FM1 a FM5, HI-FI y AM, doce memorias por banda), **LOCAL**
-  con las radios de donde estés y la búsqueda de radios de todo el mundo.
+  con las radios de donde estés y la búsqueda de radios de todo el mundo. Como en la PC, cada radio suena con su
+  mejor calidad (FLAC cuando la hay), todas a un **volumen parejo**, con el nombre del tema (también en los FLAC de
+  Radio Paradise), y si se corta la señal vuelve sola: apenas vuelve internet, o probando media hora.
 - **Tu música:** un pendrive (**USB**), los **CD** de una lectora por USB, la memoria del teléfono y tu servidor
   **Jellyfin** (**SERVER**), con las mismas listas que en la PC.
 - **AUX:** lo que suena en otra app, como Spotify o YouTube Music, en el display y con las teclas del estéreo.
@@ -58,7 +60,7 @@ Son las mismas que en la PC:
   día si viajás. LOC otra vez vuelve a la banda de antes. **Mantenida**, abre la búsqueda con todas las de la zona
   (también **CERCA** en la búsqueda). La primera vez pide la ubicación aproximada.
 - **VOL ▲** sube de a un paso y **▼** de a tres. **ATT** silencia. El volumen se ve grande en el display.
-- **DISP** cambia lo que muestra (**mantenido** abre el **MENÚ**: el ecualizador y [Last.fm](#lastfm)): NORMAL, HORA, TEMPERATURA (la de donde estés; la primera vez pide la ubicación
+- **DISP** cambia lo que muestra (**mantenido** abre el **MENÚ**: el ecualizador, el **volumen parejo** de las radios y [Last.fm](#lastfm)): NORMAL, HORA, TEMPERATURA (la de donde estés; la primera vez pide la ubicación
   aproximada), HORA Y TEMPERATURA y TIEMPO.
 - **SDM** recorre los 36 colores y looks del display de la PC, incluidos los que cambian el frente entero (TOKIO,
   ESTUDIO, TITANIO). Mantenido, vuelve al anterior.
@@ -182,7 +184,7 @@ música que suena en otra app del teléfono (Spotify, YouTube Music, un podcast)
 
 - El display muestra el tema, el artista y la app.
 - **SEL** la pausa o la sigue, **◀◀ ▶▶** pasan de tema y **PWR** la pausa.
-- **MODE** vuelve a la radio.
+- **MODE** pasa a la fuente siguiente.
 
 La primera vez Android pide dos permisos:
 

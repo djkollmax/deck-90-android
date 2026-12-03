@@ -1079,7 +1079,10 @@ function srcOpen() {
     setTimeout(read, 80);
   });
 })();
+// 0.1.57: VOLUMEN PAREJO's state in MENÚ
+function menuEven() { const s = view || {}; el('menuEvenState').textContent = s.even === false ? 'APAGADO · CADA RADIO CON SU VOLUMEN' : 'PRENDIDO · LAS RADIOS IGUALADAS'; }
 function menuOpen() {
+  menuEven();
   try { lfmPaint(JSON.parse(app.lfm ? app.lfm() : 'null'), ''); } catch (_) {}
   el('menuBox').classList.add('show');
 }
@@ -1087,6 +1090,7 @@ function menuOpen() {
   el('menuClose').addEventListener('click', () => el('menuBox').classList.remove('show'));
   el('menuBox').addEventListener('click', e => { if (e.target.id === 'menuBox') el('menuBox').classList.remove('show'); });
   el('menuEq').addEventListener('click', () => { el('menuBox').classList.remove('show'); eqOpen(); });
+  el('menuEven').addEventListener('click', () => { app.key('even', false); setTimeout(() => { read(); menuEven(); }, 120); });
   el('lfmGo').addEventListener('click', () => {
     if (!app.lfmBegin) return;
     el('lfmGo').disabled = true; el('lfmMsg').textContent = 'Pidiéndole permiso a Last.fm…';

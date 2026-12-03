@@ -53,8 +53,41 @@ object Levels : TeeAudioProcessor.AudioBufferSink {
     private val re = DoubleArray(N); private val im = DoubleArray(N)
     private val window = DoubleArray(N) { 0.5 - 0.5 * cos(2 * PI * it / (N - 1)) }
 
+    // 0.1.57: the loudness of what plays, for EVEN LEVEL (RadioService): BS.1770's K-weighting (a shelf up from 1.7 kHz,
+    // a high-pass at 38 Hz) on each channel, their energy added up here and taken every half second (loudness())
+    private val kb = DoubleArray(10)                                  // b0 b1 b2 a1 a2, the shelf then the high-pass
+    private val kz = DoubleArray(8)                                   // two channels × two stages × two states
+    private var kRate = 0
+    private var kE = 0.0; private var kF = 0L
+    private val kLock = Any()
+    private var outE = 0.0; private var outF = 0L
+    private fun kSet(fs: Int) {
+        if (fs == kRate) return
+        kRate = fs; kz.fill(0.0)
+        var w = 2 * PI * 1681.9744509555319 / fs; var a = 10.0.pow(3.99984385397 / 40); var al = sin(w) / (2 * 0.7071752369554193)
+        val c = cos(w); val sa = 2 * sqrt(a) * al
+        var a0 = (a + 1) - (a - 1) * c + sa
+        kb[0] = a * ((a + 1) + (a - 1) * c + sa) / a0; kb[1] = -2 * a * ((a - 1) + (a + 1) * c) / a0; kb[2] = a * ((a + 1) + (a - 1) * c - sa) / a0
+        kb[3] = 2 * ((a - 1) - (a + 1) * c) / a0; kb[4] = ((a + 1) - (a - 1) * c - sa) / a0
+        w = 2 * PI * 38.13547087613982 / fs; al = sin(w) / (2 * 0.5003270373253953); val c2 = cos(w); a0 = 1 + al
+        kb[5] = (1 + c2) / 2 / a0; kb[6] = -(1 + c2) / a0; kb[7] = (1 + c2) / 2 / a0; kb[8] = -2 * c2 / a0; kb[9] = (1 - al) / a0
+    }
+    private fun kWeigh(ch: Int, x: Double): Double {
+        val z = ch * 4
+        val y1 = kb[0] * x + kz[z]; kz[z] = kb[1] * x - kb[3] * y1 + kz[z + 1]; kz[z + 1] = kb[2] * x - kb[4] * y1
+        val y2 = kb[5] * y1 + kz[z + 2]; kz[z + 2] = kb[6] * y1 - kb[8] * y2 + kz[z + 3]; kz[z + 3] = kb[7] * y1 - kb[9] * y2
+        return y2
+    }
+    // LUFS of what played since the last call (NaN: nothing played)
+    fun loudness(): Double {
+        val e: Double; val f: Long
+        synchronized(kLock) { e = outE; f = outF; outE = 0.0; outF = 0 }
+        return if (f == 0L) Double.NaN else -0.691 + 10 * log10(max(e / f, 1e-12))
+    }
+
     override fun flush(sampleRateHz: Int, channelCount: Int, encoding: Int) {
         this.encoding = encoding; channels = channelCount.coerceAtLeast(1); rate = sampleRateHz.coerceAtLeast(8000)
+        kSet(rate); kE = 0.0; kF = 0
         bl = 0f; br = 0f; sl = 0.0; sr = 0.0; bf = 0
         // a new station or a seek: the sound still waiting in the buffer is thrown away, and so are its blocks
         val now = System.currentTimeMillis()
@@ -73,16 +106,17 @@ object Levels : TeeAudioProcessor.AudioBufferSink {
                 val v = if (bytes == 2) b.short / 32768f else b.float
                 val a = abs(v)
                 if (c == 0) { bl = max(bl, a); sl += v * v } else if (c == 1) { br = max(br, a); sr += v * v }
-                if (c < 2) mix += v
+                if (c < 2) { mix += v; val k = kWeigh(c, v.toDouble()); kE += k * k }
             }
             sample[sampleAt] = mix / minOf(2, channels); sampleAt = (sampleAt + 1) % N
-            frame++; bf++
+            frame++; bf++; kF++
             if (bf == BLOCK) close((now + leadMs + frame * frameMs).toLong())
         }
     }
 
     // a block done: kept with when it is heard (its end)
     private fun close(heard: Long) {
+        synchronized(kLock) { outE += kE; outF += kF }; kE = 0.0; kF = 0
         if (channels < 2) { br = bl; sr = sl }
         val i = (written % RING).toInt()
         vals[i * 4] = bl.coerceAtMost(1f); vals[i * 4 + 1] = br.coerceAtMost(1f)

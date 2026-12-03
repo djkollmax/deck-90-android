@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.57
+
+- Radio Browser: nl1 and at1 are gone; its own server list (`all.api…/json/servers`) is asked once a day and tried
+  first, de1, de2 and `all` after (`RadioBrowser.servers`, as deck-90 7.10.45).
+- A memory whose own address died tried it first every time it was tuned (seconds of silence before the lookup): the
+  address that played last (`Store.resolved`) goes first now.
+- Back on the network (`registerDefaultNetworkCallback`, out of a tunnel, Wi-Fi to data): a retry that was waiting
+  (up to a minute) goes at once, and a station or song that gave up (SIN SEÑAL, NO SERVER) is tried again.
+- A FLAC stream Radio Browser labels OGG or not at all is known by its address or name (`RadioBrowser.codecOf`): Naim
+  Radio plays in FLAC.
+- Radio Paradise's FLAC mixes name their songs (its page, every 15 s, `RadioBrowser.rpChannel`/`rpNow`), so they show
+  and go to Last.fm.
+- EVEN LEVEL, as the PC's: the radio's stations brought down to about −16 LUFS by the player's volume, followed slowly,
+  each station's level kept (`Store.gain`); BS.1770 loudness measured in `Levels` (K-weighting, `loudness()`). MENÚ →
+  VOLUMEN PAREJO turns it off. SLEEP's fade goes on top of it (`Sleep.base`, `Sleep.fade`).
+
 ## 0.1.56
 
 - FUENTE: MODE held (the DP940's and the double DIN's), the big keys' source tab touched again or held, and the new

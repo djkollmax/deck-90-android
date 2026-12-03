@@ -26,6 +26,16 @@ class LevelsTest {
         assertTrue("far bands quiet", b[0] < b[top] - 30)
     }
 
+    // 0.1.57: EVEN LEVEL's loudness, as BS.1770: a 1 kHz sine at −20 dBFS in both channels is −20 LUFS, in one −23
+    @Test fun `the loudness is measured as BS_1770 (LUFS)`() {
+        Levels.loudness()
+        Levels.feedForTest(tone(rate, 0.1, 0.1), rate, 2)
+        assertEquals(-20.0, Levels.loudness(), 0.3)
+        Levels.feedForTest(tone(rate, 0.1, 0.0), rate, 2)
+        assertEquals(-23.0, Levels.loudness(), 0.3)
+        assertTrue(Levels.loudness().isNaN())
+    }
+
     @Test fun `the meters show the sound when it is heard, not when it goes into the buffer`() {
         val t0 = System.currentTimeMillis()
         Levels.feedForTest(tone(1024, 0.0, 0.0), rate, 2)            // silence first, heard now

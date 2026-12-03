@@ -16,8 +16,28 @@ data class Found(val name: String, val url: String, val codec: String, val bitra
 }
 
 object RadioBrowser {
-    private val hosts = listOf("de1", "nl1", "at1", "de2").map { "https://$it.api.radio-browser.info" }
+    // 0.1.57: its servers change (nl1 and at1 are gone): its own list (all.api…/json/servers), asked once a day, first;
+    // then the ones known to be there
+    private val known = listOf("de1", "de2", "all").map { "https://$it.api.radio-browser.info" }
+    @Volatile var hosts = known; private set
+    @Volatile private var listAt = 0L
     @Volatile private var good = 0
+    fun servers(text: String): List<String> {
+        val a = runCatching { JSONArray(text) }.getOrNull() ?: return emptyList()
+        return (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("name")?.lowercase() }
+            .filter { Regex("^[a-z0-9-]+\\.api\\.radio-browser\\.info$").matches(it) }.distinct()
+    }
+    private fun refreshHosts() {
+        if (System.currentTimeMillis() - listAt < 86_400_000L) return
+        listAt = System.currentTimeMillis()
+        runCatching {
+            val c = URL("https://all.api.radio-browser.info/json/servers").openConnection() as HttpURLConnection
+            c.connectTimeout = 5000; c.readTimeout = 5000
+            c.setRequestProperty("User-Agent", "Deck90-Android/" + BuildConfigInfo.version)
+            val names = servers(c.inputStream.bufferedReader().use { it.readText() })
+            if (names.isNotEmpty()) { hosts = (names.map { "https://$it" } + known).distinct(); good = 0 }
+        }
+    }
     private val worth = mapOf("FLAC" to 20.0, "OPUS" to 1.7, "AAC+" to 1.6, "AAC" to 1.5, "OGG" to 1.3, "MP3" to 1.0)
 
     fun score(codec: String, kbps: Int) = (if (kbps > 0) kbps else 64) * (worth[codec.uppercase()] ?: 1.0)
@@ -52,13 +72,18 @@ object RadioBrowser {
         return same.sortedByDescending { score(it.codec, it.bitrate) } + rest
     }
 
+    // 0.1.57: a FLAC stream Radio Browser calls OGG (Naim Radio's flac.flac): its address or its name says so
+    fun codecOf(codec: String, url: String, name: String): String =
+        if (Regex("^(OGG|UNKNOWN|)$", RegexOption.IGNORE_CASE).matches(codec) &&
+            (Regex("[./-]flac(\\?|/?$)", RegexOption.IGNORE_CASE).containsMatchIn(url) || Regex("\\bflac\\b", RegexOption.IGNORE_CASE).containsMatchIn(name))) "FLAC" else codec
+
     fun parse(text: String): List<Found> {
         val a = JSONArray(text)
         return (0 until a.length()).mapNotNull { i ->
             val o = a.optJSONObject(i) ?: return@mapNotNull null
             val url = o.optString("url_resolved").ifBlank { o.optString("url") }
             val name = o.optString("name").trim()
-            val codec = o.optString("codec")
+            val codec = codecOf(o.optString("codec"), url, name)
             // what the player can't play: video, TV. 0.1.26: HLS (playlists of short pieces) plays now
             val unplayable = Regex("H\\.?26[45]|VIDEO|MP4V", RegexOption.IGNORE_CASE).containsMatchIn(codec) ||
                 Regex("\\b(720p|1080p|tv)\\b", RegexOption.IGNORE_CASE).containsMatchIn(name)
@@ -67,6 +92,26 @@ object RadioBrowser {
                 o.optString("countrycode").takeIf { Regex("^[A-Z]{2}$").matches(it) } ?: "", o.optString("state").trim().take(40),
                 o.optInt("clickcount", 0), o.optInt("hls", 0) == 1)
         }
+    }
+
+    // 0.1.57: Radio Paradise's FLAC mixes (their channel: 0 main, 1 mellow, 2 rock, 3 global; -1 not one of them) and the
+    // song its page says plays on one, "Artist - Song" (as deck-90's radioproxy.js rpChannel)
+    fun rpChannel(url: String): Int {
+        val u = runCatching { java.net.URI(url) }.getOrNull() ?: return -1
+        if (!Regex("(^|\\.)radioparadise\\.com$", RegexOption.IGNORE_CASE).containsMatchIn(u.host ?: "")) return -1
+        val m = Regex("^/(?:(mellow|rock|global|world)-)?flac(?:$|[/?.-])", RegexOption.IGNORE_CASE).find(u.path ?: "") ?: return -1
+        return when (m.groupValues[1].lowercase()) { "mellow" -> 1; "rock" -> 2; "global", "world" -> 3; else -> 0 }
+    }
+    fun rpSong(json: String): String? {
+        val o = runCatching { org.json.JSONObject(json) }.getOrNull() ?: return null
+        val t = listOf(o.optString("artist"), o.optString("title")).map { it.replace(Regex("\\s+"), " ").trim() }.filter { it.isNotEmpty() }
+        return if (t.size == 2) t.joinToString(" - ").take(200) else null
+    }
+    fun rpNow(chan: Int): String? {
+        val c = URL("https://api.radioparadise.com/api/now_playing?chan=$chan").openConnection() as HttpURLConnection
+        c.connectTimeout = 7000; c.readTimeout = 7000
+        c.setRequestProperty("User-Agent", "Deck90-Android/" + BuildConfigInfo.version)
+        return rpSong(c.inputStream.bufferedReader().use { it.readText() })
     }
 
     // blocking: called from the player's loading thread (ResolvingDataSource) or a coroutine
@@ -108,6 +153,8 @@ object RadioBrowser {
     }
 
     private fun ask(query: String): List<Found> {
+        refreshHosts()
+        val hosts = hosts
         var last: Exception? = null
         for (i in hosts.indices) {
             val k = (good + i) % hosts.size

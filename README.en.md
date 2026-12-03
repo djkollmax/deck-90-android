@@ -6,7 +6,10 @@ The '90s car stereo of [Deck 90](https://github.com/djkollmax/deck-90), on the p
 (Android Auto). Free and open source.
 
 - **The radio** with the same bands and memories as on the PC (FM1 to FM5, HI-FI and AM, twelve memories per band),
-  **LOCAL** with the stations where you are, and a search of stations from all over the world.
+  **LOCAL** with the stations where you are, and a search of stations from all over the world. As on the PC, each
+  station plays in its best quality (FLAC when there is one), all at an **even volume**, with the song's name (Radio
+  Paradise's FLAC mixes too), and when the signal drops it comes back by itself: as soon as the internet is back, or
+  trying for half an hour.
 - **Your music:** a pendrive (**USB**), **CDs** in a USB drive, the phone's own music and your **Jellyfin** server
   (**SERVER**), with the same lists as on the PC.
 - **AUX:** what another app is playing, like Spotify or YouTube Music, on the display and under the stereo's keys.
@@ -59,7 +62,7 @@ They're the same as on the PC:
   you travel. LOC again goes back to the band before. **Held**, it opens the search with all the stations around (also
   **CERCA** in the search). The first time it asks for your approximate location.
 - **VOL ▲** goes up one step and **▼** three. **ATT** mutes. The volume shows big on the display.
-- **DISP** changes what it shows (**held**, it opens the **MENÚ**: the equalizer and [Last.fm](#lastfm)): NORMAL, the time, the temperature (where you are; the first time it asks for your
+- **DISP** changes what it shows (**held**, it opens the **MENÚ**: the equalizer, the stations' **even volume** and [Last.fm](#lastfm)): NORMAL, the time, the temperature (where you are; the first time it asks for your
   approximate location), time and temperature, and the weather.
 - **SDM** goes through the PC's 36 display colours and looks, including those that change the whole face (TOKIO,
   ESTUDIO, TITANIO). Held, it goes back to the one before.
@@ -183,7 +186,7 @@ music another app on the phone is playing (Spotify, YouTube Music, a podcast) an
 
 - The display shows the song, the artist and the app.
 - **SEL** pauses or plays it, **◀◀ ▶▶** change song and **PWR** pauses it.
-- **MODE** goes back to the radio.
+- **MODE** goes on to the next source.
 
 The first time, Android asks for two permissions:
 

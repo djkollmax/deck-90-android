@@ -248,7 +248,7 @@ class MainActivity : AppCompatActivity() {
                 else if (store.mode == "server") Jf.quality(Jf.song(Jf.parse(c?.currentMediaItem?.mediaId) ?: "")) else quality(c))
             .put("memo", now < memo).put("scan", scanning).put("power", Now.power).put("greet", Now.greeting(now)).put("flash", flash).put("sleep", Sleep.left(now))
             .put("lfm", LastFm.signedIn).put("lfmAt", LastFm.sentAt)                 // 0.1.29: Last.fm on, and when one last went
-            .put("loud", Eq.on && Eq.gains.any { it != 0f })   // 0.1.36: LOUD lit red while the equalizer shapes the sound
+            .put("loud", Eq.on && Eq.gains.any { it != 0f }).put("even", store.even)   // 0.1.36: LOUD lit red while the equalizer shapes the sound
             .put("path", AudioPath.now(this, controller?.isPlaying == true))   // 0.1.30: decoder → PCM → where it comes out
             // 0.1.11: every song of the disc, folder or queue (the big keys scroll), not only the first twelve
             .put("memories", JSONArray(if (store.mode == "server") jfQueue(c).take(MAX_KEYS).map { it.name } else if (store.mode == "cd") Cd.numbers().take(MAX_KEYS).map { Cd.title(it) } else if (usb) usbSongs(c) ?: emptyList<String>()
@@ -340,6 +340,8 @@ class MainActivity : AppCompatActivity() {
         if (k == "mode") { if (hold) usbChoose() else modeNext(); tap(); return }
         if (k.startsWith("src:")) { val off = !Now.power; if (off) Now.on(); sourceGo(k.removePrefix("src:"), cycling = off); tap(); return }
         if (k == "usbpick") { usbChoose(); tap(); return }
+        // 0.1.57: MENÚ → VOLUMEN PAREJO: the radio's stations brought to one level (RadioService), or each at its own
+        if (k == "even") { store.even = !store.even; toast("VOLUMEN PAREJO · " + if (store.even) "las radios suenan parejas" else "cada radio con su volumen"); tap(); refresh(); return }
         if (k == "aux") { if (!Now.power) Now.on(); toAux(); tap(); return }   // 0.1.20: the other apps' music
         if (store.mode == "aux" && Now.power && auxKey(k)) { tap(); return }
         if (k == "mode:radio") { toRadio(); tap(); return }

@@ -126,6 +126,12 @@ class Store(context: Context) {
         p.edit().apply { if (url == null) remove("url." + key(st)) else putString("url." + key(st), url) }.apply()
     }
     private fun key(st: Station) = st.q.lowercase() + "|" + st.cc
+    // 0.1.57: EVEN LEVEL on (as the PC), and each station's volume for it (0: not known yet)
+    var even: Boolean
+        get() = p.getBoolean("even", true)
+        set(v) { p.edit().putBoolean("even", v).apply() }
+    fun gain(st: Station): Float = p.getFloat("gain." + key(st), 0f)
+    fun gainSet(st: Station, g: Float) { p.edit().putFloat("gain." + key(st), g).apply() }
 
     companion object {
         // 0.1.21: "aux" too (0.1.20 kept it but read it back as "radio", so AUX never took over the keys)

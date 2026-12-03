@@ -16,6 +16,10 @@ object Sleep {
     private var player: Player? = null
     @Volatile var at = 0L; private set                               // when it switches off (0: no sleep)
     @Volatile var chosen = 0; private set                            // the minutes chosen last
+    // 0.1.57: the fade on top of the radio's own volume (EVEN LEVEL's, RadioService): the player's volume is both
+    @Volatile var fade = 1f; private set
+    @Volatile var base: () -> Float = { 1f }
+    private fun apply(f: Float) { fade = f; player?.volume = base() * f }
 
     fun attach(p: Player?) { player = p; if (p == null) cancel() }
 
@@ -27,14 +31,14 @@ object Sleep {
     }
 
     fun set(minutes: Int, now: Long = System.currentTimeMillis()) {
-        main.removeCallbacks(tick); player?.volume = 1f
+        main.removeCallbacks(tick); apply(1f)
         chosen = minutes; at = now + minutes * 60_000L
         main.post(tick); Now.changed()
     }
 
     fun cancel() {
         main.removeCallbacks(tick)
-        if (at != 0L) player?.volume = 1f
+        if (at != 0L) apply(1f)
         at = 0L; chosen = 0; Now.changed()
     }
 
@@ -47,8 +51,8 @@ object Sleep {
             val rest = at - System.currentTimeMillis()
             val p = player
             when {
-                rest <= 0 -> { p?.pause(); p?.volume = 1f; at = 0L; chosen = 0; Now.off("GOOD BYE"); return }
-                rest <= FADE_MS -> p?.volume = (rest.toFloat() / FADE_MS).coerceIn(0f, 1f)
+                rest <= 0 -> { p?.pause(); apply(1f); at = 0L; chosen = 0; Now.off("GOOD BYE"); return }
+                rest <= FADE_MS -> apply((rest.toFloat() / FADE_MS).coerceIn(0f, 1f))
             }
             main.postDelayed(this, if (rest <= FADE_MS + 1000) 100 else 1000)
         }

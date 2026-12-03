@@ -89,4 +89,36 @@ class RadioBrowserTest {
         assertEquals(mine, Bands.renewed(mine))
         assertEquals(listOf("FluxFM", "Jazzradio", "VeniceClassic", "ChillHop"), Bands.defaults.getValue("FM5").take(4).map { it.name })
     }
+
+    // 0.1.57: Radio Browser's own list of its servers (nl1 and at1 are gone), only its own names
+    @Test fun `the servers come from Radio Browser's list`() {
+        val t = """[{"ip":"91.98.4.78","name":"de1.api.radio-browser.info"},{"ip":"2a01::1","name":"de1.api.radio-browser.info"},
+            {"name":"FI1.api.radio-browser.info"},{"name":"evil.example.com"},{"name":""}]"""
+        assertEquals(listOf("de1.api.radio-browser.info", "fi1.api.radio-browser.info"), RadioBrowser.servers(t))
+        assertEquals(emptyList<String>(), RadioBrowser.servers("not json"))
+    }
+
+    // 0.1.57: Naim Radio's FLAC is "OGG 160" in Radio Browser: its address says FLAC, and it wins over the AAC 320
+    @Test fun `a FLAC stream is known by its address`() {
+        assertEquals("FLAC", RadioBrowser.codecOf("OGG", "https://mscp3.live-streams.nl:8362/flac.flac", "Naim Radio"))
+        assertEquals("FLAC", RadioBrowser.codecOf("", "http://stream.radioparadise.com/rock-flac", "RP"))
+        assertEquals("OGG", RadioBrowser.codecOf("OGG", "http://x/vorbis.ogg", "Jazz"))
+        assertEquals("MP3", RadioBrowser.codecOf("MP3", "http://x/flac.mp3", "x"))
+        val found = RadioBrowser.best(RadioBrowser.parse("""[
+            {"name":"Naim Radio [320k aac]","url_resolved":"https://mscp3.live-streams.nl:8362/high.aac","codec":"AAC","bitrate":320},
+            {"name":"Naim Radio","url_resolved":"https://mscp3.live-streams.nl:8362/flac.flac","codec":"OGG","bitrate":160}]"""))
+        assertEquals("https://mscp3.live-streams.nl:8362/flac.flac", found[0].url)
+    }
+
+    // 0.1.57: Radio Paradise's FLAC mixes and the song its page says
+    @Test fun `Radio Paradise's FLAC mixes and their song`() {
+        assertEquals(0, RadioBrowser.rpChannel("http://stream.radioparadise.com/flac"))
+        assertEquals(1, RadioBrowser.rpChannel("http://stream.radioparadise.com/mellow-flac"))
+        assertEquals(2, RadioBrowser.rpChannel("https://stream.radioparadise.com/rock-flac"))
+        assertEquals(3, RadioBrowser.rpChannel("http://stream.radioparadise.com/global-flac"))
+        assertEquals(-1, RadioBrowser.rpChannel("http://stream.radioparadise.com/aac-320"))
+        assertEquals(-1, RadioBrowser.rpChannel("http://radioparadise.com.evil.net/flac"))
+        assertEquals("Nine Inch Nails - Down In It", RadioBrowser.rpSong("""{"time":129,"artist":"Nine Inch Nails","title":" Down  In It","album":"x"}"""))
+        assertEquals(null, RadioBrowser.rpSong("""{"artist":"","title":"x"}"""))
+    }
 }

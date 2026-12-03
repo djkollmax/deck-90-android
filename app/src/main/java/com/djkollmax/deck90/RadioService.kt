@@ -1,5 +1,9 @@
 package com.djkollmax.deck90
 
+import kotlin.math.abs
+import kotlin.math.log10
+import kotlin.math.pow
+import kotlin.math.sign
 import android.os.Handler
 import androidx.media3.common.Format
 import androidx.media3.exoplayer.Renderer
@@ -101,13 +105,35 @@ class RadioService : MediaLibraryService() {
         radioTries++
         Now.error = "RECONNECT"; Now.changed()
         holdOn(wait + 60_000)
-        main.postDelayed({
+        retryRun?.let { main.removeCallbacks(it) }
+        val r = Runnable {
+            retryRun = null
             val p = player
             if (p.playWhenReady && p.currentMediaItemIndex == index && p.currentMediaItem?.mediaId == id && (p.playerError != null || p.playbackState == Player.STATE_IDLE || p.playbackState == Player.STATE_ENDED)) {
                 if (p.playbackState == Player.STATE_ENDED || isRadio(id)) p.seekToDefaultPosition(index)
                 p.prepare(); p.play()
             } else if (!p.isPlaying) holdOff()
-        }, wait)
+        }
+        retryRun = r
+        main.postDelayed(r, wait)
+    }
+    private var retryRun: Runnable? = null
+    // 0.1.57: the phone's internet back (out of a tunnel, Wi-Fi to mobile data): a try that was waiting (up to a minute)
+    // goes now, and a station or a song that gave up (SIN SEÑAL, NO SERVER) is tried again from the start
+    private val online = object : android.net.ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: android.net.Network) {
+            main.postDelayed({
+                val p = player
+                retryRun?.let { main.removeCallbacks(it); it.run(); return@postDelayed }
+                if (Now.error in setOf("Sin señal", "NO SERVER", "NO TAILSCALE") && p.playWhenReady && Now.power &&
+                    (p.playerError != null || p.playbackState == Player.STATE_IDLE)) {
+                    val id = p.currentMediaItem?.mediaId ?: return@postDelayed
+                    radioTries = 0; Now.error = "RECONNECT"; Now.changed()
+                    if (isRadio(id)) p.seekToDefaultPosition(p.currentMediaItemIndex)
+                    p.prepare(); p.play()
+                }
+            }, 1500)                                                     // the network a moment to settle (DNS)
+        }
     }
 
     override fun onCreate() {
@@ -153,7 +179,7 @@ class RadioService : MediaLibraryService() {
                 else if (usb != null) { store.mode = "usb"; store.usbDisc = usb.first; store.usbTrack = usb.second; store.usbPos = 0 }
                 else if (item?.mediaId == Store.TUNED) { store.mode = "radio"; store.onTuned = true }
                 else Store.parse(item?.mediaId)?.let { (b, s) -> store.mode = "radio"; store.band = b; store.slot = s; store.onTuned = false }
-                Now.song = ""; Now.error = ""; Now.changed()
+                Now.song = ""; Now.error = ""; rpAt = 0; Now.changed()
             }
             override fun onMediaMetadataChanged(m: MediaMetadata) { Now.changed() }
             // a song from USB (0.1.15: or an MP3 CD's): its own tags once the file is read (the item keeps them: asked once)
@@ -236,6 +262,8 @@ class RadioService : MediaLibraryService() {
         })
         session = MediaLibrarySession.Builder(this, player, Library()).build()
         main.post(watch)
+        Sleep.base = { evenVol }; main.post(evenTick)
+        runCatching { getSystemService(android.net.ConnectivityManager::class.java).registerDefaultNetworkCallback(online) }
     }
 
     // 0.1.27: every few seconds: the car's menus told again when what's in them changed (a CD or a pendrive in or out,
@@ -248,8 +276,46 @@ class RadioService : MediaLibraryService() {
             menus()
             if (++ticks % 5 == 0) listPlace(false)
             scrobbleTick()
+            rpTick()
             main.postDelayed(this, 3_000)
         }
+    }
+
+    // ═══ 0.1.57: EVEN LEVEL, as the PC's (src/core/radio.js radioEvenTick). Stations go out at very different loudness
+    // (most AM/FM streams very loud, the hi-fi ones with room): the player's volume brings each one down to about
+    // −16 LUFS, never up, so changing stations doesn't jump. The loudness is measured before the volume (Levels), followed
+    // slowly (half a minute) so songs and talk keep their differences; each station keeps its level for the next time.
+    // MENÚ → VOLUMEN PAREJO turns it off. Only the radio: the rest plays at its own level
+    private val TARGET = -16.0
+    private var evenVol = 1f
+    private var evenKey = ""
+    private var evenFull = Double.NaN
+    private var evenN = 0
+    private var evenSaved = 0L
+    private fun evenSet(v: Float) { evenVol = v; player.volume = v * Sleep.fade }
+    private val evenTick = object : Runnable {
+        override fun run() { runCatching { evenStep() }; main.postDelayed(this, 500) }
+    }
+    private fun evenStep() {
+        val l = Levels.loudness()
+        val st = if (store.even && store.mode == "radio" && Now.power) radioStation() else null
+        if (st == null) { evenKey = ""; if (evenVol != 1f) evenSet(1f); return }
+        val key = (player.currentMediaItem?.mediaId ?: "") + "|" + st.q + "|" + st.cc
+        if (key != evenKey) {                                          // a station came on: its known level first
+            evenKey = key; evenFull = Double.NaN; evenN = 0; evenSaved = System.currentTimeMillis()
+            evenSet(store.gain(st).takeIf { it > 0f } ?: 1f)
+        }
+        if (!player.isPlaying || l.isNaN() || l < -50) return             // silence left out
+        evenN++
+        val k = if (evenN < 20) 1.0 / evenN else 0.5 / 30                // the first 10 s averaged, then a half-minute follow
+        evenFull = if (evenFull.isNaN()) l else evenFull + k * (l - evenFull)
+        if (evenN < 6) return                                          // 3 s before touching it
+        val want = 20 * log10(minOf(1.0, 10.0.pow((TARGET - evenFull) / 20)))
+        val now = 20 * log10(maxOf(0.01, evenVol.toDouble()))
+        val step = if (evenN < 30) 2.0 else 0.5                          // dB a tick: quick at first, then gently
+        val next = if (abs(want - now) <= step) want else now + sign(want - now) * step
+        evenSet(10.0.pow(next / 20).toFloat().coerceIn(0.05f, 1f))
+        if (evenN >= 30 && System.currentTimeMillis() - evenSaved > 30_000) { evenSaved = System.currentTimeMillis(); store.gainSet(st, evenVol) }
     }
 
     // 0.1.29: Last.fm (LastFm.kt): what plays now, as artist and song, every tick; the Scrobbler says when it's enough.
@@ -259,6 +325,25 @@ class RadioService : MediaLibraryService() {
     private var tickAt = 0L
     private var icySeen = ""
     @Volatile private var icyTrack: LastFm.Track? = null
+    // 0.1.57: Radio Paradise's FLAC mixes name no songs in the stream: its page says what plays on each (0 main, 1 mellow,
+    // 2 rock, 3 global), asked every 15 s while one plays (as deck-90's radioproxy.js)
+    @Volatile private var rpAt = 0L
+    private fun radioStation(): Station? {
+        val id = player.currentMediaItem?.mediaId ?: return null
+        return if (id == Store.TUNED) store.tuned else Store.parse(id)?.let { (b, s) -> store.station(b, s) }
+    }
+    private fun rpTick() {
+        if (!player.isPlaying || store.mode != "radio") return
+        val st = radioStation() ?: return
+        val chan = RadioBrowser.rpChannel(Resolver.urlOf(st) ?: st.url)
+        if (chan < 0 || System.currentTimeMillis() - rpAt < 15_000) return
+        rpAt = System.currentTimeMillis()
+        val id = player.currentMediaItem?.mediaId
+        background.execute {
+            val t = runCatching { RadioBrowser.rpNow(chan) }.getOrNull() ?: return@execute
+            main.post { if (player.currentMediaItem?.mediaId == id && t != Now.song) { Now.song = t; Now.changed() } }
+        }
+    }
     private fun scrobbleTick() {
         val now = System.currentTimeMillis(); val played = if (tickAt > 0 && player.isPlaying) now - tickAt else 0; tickAt = now
         if (!LastFm.signedIn) return
@@ -327,6 +412,7 @@ class RadioService : MediaLibraryService() {
 
     override fun onDestroy() {
         main.removeCallbacksAndMessages(null)
+        runCatching { getSystemService(android.net.ConnectivityManager::class.java).unregisterNetworkCallback(online) }
         holdOff()
         Sleep.attach(null)
         background.shutdownNow()
@@ -668,7 +754,9 @@ class Resolver(private val store: Store) : ResolvingDataSource.Resolver {
     private fun address(st: Station): String {
         val key = st.q + "|" + st.cc
         val bad = failed.remove(key)                                 // what failed last time is tried last
-        val url = (listOfNotNull(st.url.ifEmpty { null }, store.resolved(st)).filter { it != bad }.firstOrNull())
+        // 0.1.57: the address that played last first (it's kept only when it isn't the memory's own): a memory whose own
+        // address died tried it first every time, seconds of silence before the one that plays
+        val url = (listOfNotNull(store.resolved(st), st.url.ifEmpty { null }).filter { it != bad }.firstOrNull())
             ?: RadioBrowser.find(st.q, st.cc).filter { RadioBrowser.fits(st.q, it.name) }.map { it.url }.firstOrNull { it != bad }   // 0.1.26: that station only
             ?: bad ?: throw IOException("no station found for " + st.q)
         if (url != st.url) store.resolvedSet(st, url)
@@ -681,6 +769,7 @@ class Resolver(private val store: Store) : ResolvingDataSource.Resolver {
         private val failed = java.util.concurrent.ConcurrentHashMap<String, String>()
         // after an error: the next try skips the address that failed
         fun fail(st: Station) { last[st.q + "|" + st.cc]?.let { failed[st.q + "|" + st.cc] = it } }
+        fun urlOf(st: Station): String? = last[st.q + "|" + st.cc]
     }
 }
 
