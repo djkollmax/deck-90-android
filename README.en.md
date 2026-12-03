@@ -81,7 +81,8 @@ They're the same as on the PC:
 - **With the tablet standing up**, the DM-90's keys are really big and the display says more: on each row the length
   and quality (on the radio, each memory's quality and country, from the last time it played), above what comes next
   (NEXT), and below the sound's path and how everything is: Last.fm, SLEEP, the time and the temperature. The DM-90
-  takes most of the screen, the spectrum or VU meters a strip above it.
+  takes most of the screen, the spectrum or VU meters a strip above it. The list's letters are twice as big, to read it
+  from afar.
 - **DISP** on the DM-90 changes what the big digits say: what's left of the song, what's gone or the time (on the radio,
   the time or how long you've been on that station); held, it opens the menu. **COLOR** moved to **DIMMER** held.
 - How you left the face (which one, its colours, brightness and views) is kept by the app too, so it isn't lost.

@@ -732,8 +732,10 @@ function buildArtwork(d) {
   const gap = Math.min(12, Math.min(width, height) * .04);
   const mw = side ? (width - gap) / 2 : width;
   const mh = side ? height : (height - gap) / 2;
+  // 0.1.54: side by side, the two faces together in the middle (a wide strip left them at its ends)
+  const fw = side ? Math.min(mw, mh * 1.9) : mw, x0 = side ? (width - 2 * fw - gap) / 2 : 0;
   const meters = ['L', 'R'].map((ch, i) =>
-    vuArtwork(g, side ? i * (mw + gap) : 0, side ? 0 : i * (mh + gap), mw, mh, ch, skin, d));
+    vuArtwork(g, side ? x0 + i * (fw + gap) : 0, side ? 0 : i * (mh + gap), fw, mh, ch, skin, d));
   return { d, w, h, meters };
 }
 
@@ -1326,7 +1328,7 @@ function dmMount(on) {
   }
   box.hidden = false;
   if (!dm) {
-    dm = new Deck90Music(box, { theme: look.dmTheme === 'black' ? 'black' : 'silver', rows: dmRowsFor(), keyRoom: dmKeyRoom() }); dmL.tm = '';
+    dm = new Deck90Music(box, { theme: look.dmTheme === 'black' ? 'black' : 'silver', rows: dmRowsFor(), keyRoom: dmKeyRoom(), rowScale: dmScale() }); dmL.tm = '';
     if (dmTall() && !dmL.wx) { dmL.wx = 1; setTimeout(() => app.key('weather', false), 1500); }   // the state row's temperature (asks once)
     dm.svg.removeAttribute('width');
     for (const t of dm.svg.querySelectorAll('text')) {
@@ -1347,8 +1349,13 @@ function dmMount(on) {
 // and the symbols bigger. The component's own shapes, moved (its pressing and its lights work as before)
 function dmLabelSize(t, r) {
   const wd = r ? +r.getAttribute('width') || 72 : 72, y = r ? +r.getAttribute('y') : 0, h = r ? +r.getAttribute('height') : 29;
-  const n = [...t.textContent].length, size = Math.max(7, Math.min(h > 30 ? Math.min(19, 13 * h / 42) : 11.5, (wd - 10 - (n - 1) * .7) / (n * .7)));
+  const n = [...t.textContent].length, tall = h > 30, natural = (wd - 10 - (n - 1) * .7) / (n * .7);
+  // 0.1.54: on the tall keys a long word is drawn narrower (down to 70 %), as on a real faceplate, so it can be bigger
+  const size = Math.max(7, Math.min(tall ? Math.min(19, 13 * h / 42) : 11.5, tall ? natural / .7 : natural));
   t.setAttribute('font-size', size.toFixed(2)); if (r) t.setAttribute('y', (y + h / 2 + size * .36).toFixed(2));
+  const width = n * size * .7 + (n - 1) * .7;
+  if (tall && width > wd - 10) { t.setAttribute('textLength', (wd - 10).toFixed(1)); t.setAttribute('lengthAdjust', 'spacingAndGlyphs'); }
+  else { t.removeAttribute('textLength'); t.removeAttribute('lengthAdjust'); }
 }
 // 0.1.52: the keys fill their area, which a tablet standing up makes about twice as tall (keyRoom); the knob grows too
 function dmBigKeys() {
@@ -1374,17 +1381,18 @@ function dmBigKeys() {
 // 0.1.51: a tablet standing up: the unit alone, as tall as the screen, its list as long as fits (10 to 40 rows);
 // lying down, or on a phone, ten. Turned, it's built again for the new size
 function dmTall() { return innerWidth >= 600 && innerHeight > innerWidth * 1.1; }
+function dmScale() { return dmTall() ? 2 : 1; }                        // 0.1.54: standing up, the list's letters twice as big
 function dmKeyRoom() { return dmTall() ? 160 : 0; }                  // 0.1.52: standing up, keys much taller (0.1.53: 160)
 function dmRowsFor() {
   const w = innerWidth, h = innerHeight;
   if (!dmTall()) return 10;
   // the unit about four fifths of the height, the meters the rest (0.1.53: the unit first)
   const faceW = w - 16, room = h * .8 - 20;
-  return Math.max(10, Math.min(36, 10 + Math.floor((room * 1200 / faceW - 560 - dmKeyRoom()) / 23.4)));
+  return Math.max(5, Math.min(18, Math.floor((room * 1200 / faceW - 560 - dmKeyRoom() + 234) / (23.4 * dmScale()))));
 }
 addEventListener('resize', () => {
   clearTimeout(dmRowsFor.t);
-  dmRowsFor.t = setTimeout(() => { if (dm && dmFront && (dm.rows() !== dmRowsFor() || dm.keysArea().bottom !== 528 + dmKeyRoom())) { el('dmFace').replaceChildren(); dm = null; dmMount(true); read.last = ''; read(); } }, 250);
+  dmRowsFor.t = setTimeout(() => { if (dm && dmFront && (dm.rows() !== dmRowsFor() || dm.keysArea().bottom !== 528 + dmKeyRoom() || (dm.rowHeight && dm.rowHeight() !== 23.4 * dmScale()))) { el('dmFace').replaceChildren(); dm = null; dmMount(true); read.last = ''; read(); } }, 250);
 });
 function dmColor() {
   const c = DM_COLORS[(look.dmColor | 0) % DM_COLORS.length];
@@ -1444,7 +1452,13 @@ function dmPaint(s, track, off, greet, trouble) {
   // the list: the band's twelve memories, or the songs; the one playing in view, unless the person scrolled lately
   const at = radio ? (s.tuned ? 0 : s.slot || 0) : now.index;
   // 0.1.52: standing up, the list's last two rows tell the sound's path and the state (Last.fm, SLEEP, the time, the weather)
-  const info = dm.rows() >= 14, count = radio ? 12 : names.length, rows = dm.rows() - (info ? 3 : 0);
+  // 0.1.54: with the big letters a row holds about 39 letters (dm.cols()): the path and the state take two rows each if they need them
+  const cols = dm.cols ? dm.cols() : 80, big = cols < 60, info = dmTall(), count = radio ? 12 : names.length;
+  const t0 = new Date(), clock = two(t0.getHours()) + ':' + two(t0.getMinutes());
+  const state = [s.lfm ? 'LAST.FM ON' : '', s.sleep > 0 ? 'SLEEP ' + s.sleep + ' MIN' : '', s.loud ? 'EQ ON' : '', clock, wxTemp(s) ? wxTemp(s) + (s.wx.place ? ' ' + s.wx.place : '') : ''].filter(Boolean).join(' · ');
+  const path = big ? String(s.path || '').replace(/\bc2\./ig, '').replace(/\.decoder\b/ig, '') : s.path;   // "c2.android.flac.decoder": android.flac
+  const infoRows = info ? [...dmWrap(path ? 'PATH: ' + path : '', cols - 2), ...dmWrap(state, cols - 2)] : [];
+  const rows = dm.rows() - (infoRows.length ? infoRows.length + 1 : 0);
   dmL.rows = rows;
   if (at && Date.now() - dmL.scrolled > 6000 && (at - 1 < dmL.top || at - 1 >= dmL.top + rows)) dmL.top = Math.max(0, Math.min(count - rows, at - 1 - 2));
   dmL.top = Math.max(0, Math.min(Math.max(0, count - rows), dmL.top));
@@ -1457,25 +1471,31 @@ function dmPaint(s, track, off, greet, trouble) {
   const lead = radio ? '' : dmLead(names, u.artist || u.by || '');
   const r = s.rip || {}, next = !radio && at && at < count ? names[at] : '', place = at ? (radio ? 'M' : '') + at + '/' + count : count ? count + '' : '';
   const right = m === 'cd' && r.busy ? 'RIP ' + r.pct + '%' : next ? 'NEXT: ' + dmFit(lead && next.startsWith(lead) ? next.slice(lead.length) : next, 30) : m === 'cd' && s.rip && s.rip.ripped === 'yes' ? 'RIPPED · ' + place : place;
-  // a row's end holds 15 letters: "3:10 FLAC 16/44" (the rate's decimals go)
-  const ends = (s.ends || []).map(e => dmFit(String(e || '').replace(/(\d+\/\d+)\.\d+/g, '$1'), 15));
+  // a row's end holds 15 letters: "3:10 FLAC 16/44" (the rate's decimals go; with the big letters the rate goes: "3:10 FLAC")
+  const ends = (s.ends || []).map(e => dmFit(String(e || '').replace(big ? /\s*\d+\/\d+(\.\d+)?\s*$/ : /(\d+\/\d+)\.\d+/g, big ? '' : '$1'), 15));
   const headFull = head + (!radio && place0(at, count) ? ' · ' + place0(at, count) : '');
   const list = { header: next ? headFull : head, right, cursor: -1, top: dmL.top, count,
     rows: Array.from({ length: Math.min(rows, Math.max(0, count - dmL.top)) }, (_, i) => {
       const k = dmL.top + i, name = (lead && names[k] && names[k].startsWith(lead) ? names[k].slice(lead.length) : names[k]) || '';
       const end = k + 1 === at && radio ? [s.quality, s.cc].filter(Boolean).join(' ') : ends[k] || '';
-      return { text: dmFit(String(k + 1).padStart(2, '0') + ' ' + (name || (radio ? '—' : '')), 78 - (end ? [...end].length + 1 : 0)), end, playing: k + 1 === at, dim: !name };
+      return { text: dmFit(String(k + 1).padStart(2, '0') + ' ' + (name || (radio ? '—' : '')), cols - 2 - (end ? [...end].length + 1 : 0)), end, playing: k + 1 === at, dim: !name };
     }) };
-  if (info) {                                                         // a blank row, then the path and the state
+  if (infoRows.length) {                                              // a blank row, then the path and the state
     while (list.rows.length < rows) list.rows.push({ text: '', end: '', playing: false, dim: true });
-    const t = new Date(), clock = two(t.getHours()) + ':' + two(t.getMinutes());
-    const state = [s.lfm ? 'LAST.FM ON' : '', s.sleep > 0 ? 'SLEEP ' + s.sleep + ' MIN' : '', s.loud ? 'EQ ON' : '', clock, wxTemp(s) ? wxTemp(s) + (s.wx.place ? ' ' + s.wx.place : '') : ''].filter(Boolean).join(' · ');
-    list.rows.push({ text: '', end: '', dim: true }, { text: dmFit(s.path ? 'PATH: ' + s.path : '', 78), end: '', dim: true }, { text: dmFit(state, 78), end: '', dim: true });
+    list.rows.push({ text: '', end: '', dim: true }, ...infoRows.map(text => ({ text, end: '', dim: true })));
   }
   const lk = JSON.stringify(list);
   if (lk !== dmL.last) { dmL.last = lk; dm.setList(list); }
   // the cover in dots, when the app has one (SERVER, TEL, the CD)
   if ((s.coverKey || '') !== dmL.cover) { dmL.cover = s.coverKey || ''; dm.setCover(dmL.cover && app.cover ? app.cover() : ''); }
+}
+// a line in rows of n letters, cut after its " · " and " → " (two rows at most)
+function dmWrap(t, n) {
+  if (!t) return [];
+  const parts = String(t).split(/(?<= · | → )/), out = [''];
+  for (const p of parts) { if (out[out.length - 1] && [...(out[out.length - 1] + p)].length > n) out.push(''); out[out.length - 1] += p; }
+  const rows = out.map(r => r.trim()).filter(Boolean);
+  return rows.length > 2 ? [rows[0], dmFit(rows.slice(1).join(' '), n)] : rows.map(r => dmFit(r, n));
 }
 function place0(at, count) { return at && count ? at + '/' + count : ''; }
 function dmFit(t, max) { const a = [...String(t)]; return a.length > max ? a.slice(0, Math.max(1, max - 1)).join('') + '…' : a.join(''); }
@@ -1548,7 +1568,7 @@ function dmKey(k, info = {}) {
 // keeps there the station playing
 function dmTouch() {
   let y0 = null, moved = false, holdT = 0, held = false, row = -1, acc = 0;
-  const rowH = () => { const m = dm.svg.getScreenCTM(); return m ? 23.4 * m.d : 30; };
+  const rowH = () => { const m = dm.svg.getScreenCTM(); return m ? (dm.rowHeight ? dm.rowHeight() : 23.4) * m.d : 30; };
   dm.svg.addEventListener('pointerdown', e => {
     const r = e.target.closest && e.target.closest('[data-row]'); if (!r) return;
     y0 = e.clientY; moved = false; held = false; acc = 0; row = Number(r.getAttribute('data-row'));

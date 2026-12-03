@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.54
+
+- A tablet standing up: the DM-90's list with letters twice as big (the component's new `rowScale`, synced from
+  deck-90's dm90.js: up to 18 rows of about 39 letters, `dm.cols()`, `dm.rowHeight()`; its header 1.45×). The path and
+  the state wrap to two rows each if they need them (`dmWrap`; the decoder's name shortened, "android.flac"), and the
+  songs' ends lose the rate ("3:10 FLAC").
+- The tall keys' long words drawn narrower (`textLength`, down to 70 %) so they can be as big as the short ones.
+- The VU meters side by side meet in the middle of the strip instead of sitting at its ends (a tablet lying down).
+
 ## 0.1.53
 
 - A tablet standing up gives the DM-90 about four fifths of the height (`dmRowsFor`: up to 36 rows) and its keys a
