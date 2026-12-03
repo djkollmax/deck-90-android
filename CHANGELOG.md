@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.55
+
+- The DM-90 front set aside for now, at Damián's request: HDB held goes DP940 ↔ double DIN again, and a face left on
+  the DM-90 opens on the DP940. Its code stays (`'dm90'` out of `FRONTS`), for when it comes back.
+
 ## 0.1.54
 
 - A tablet standing up: the DM-90's list with letters twice as big (the component's new `rowScale`, synced from

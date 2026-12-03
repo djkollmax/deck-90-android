@@ -98,7 +98,8 @@ window.faceToast = toast;
 // the front (HDB held, 0.1.14): the DP940 or the double DIN, its photo, its display's place and its own display.
 // 0.1.49: or the DM-90, the PC's music unit as a stereo (dm90.js, the PC's own): its keys and its list instead of the photo
 let ddin = false, dmFront = false, dm = null;
-const FRONTS = ['dp940', 'ddin', 'dm90'], FRONT_NAMES = { dp940: 'DP940', ddin: 'DOBLE DIN', dm90: 'DM-90' };
+// 0.1.55: the DM-90 front set aside for now (its code stays; 'dm90' back in FRONTS brings it)
+const FRONTS = ['dp940', 'ddin'], FRONT_NAMES = { dp940: 'DP940', ddin: 'DOBLE DIN', dm90: 'DM-90' };
 const DM_ROW_OF = { 446: 'a', 493: 'b', 444: 'p', 474: 's', 500: 't' };   // the component's key rows, by their y
 const DM_COLORS = [['CIAN', '#80ffe5', '#193e34'], ['VERDE', '#b8ff6a', '#2a3a17'], ['ÁMBAR', '#ffbf5a', '#3f2e12'], ['AZUL', '#7cc4ff', '#18304a'],
   ['BLANCO', '#eef6ff', '#2f3640'], ['ROJO', '#ff6a55', '#3e1813'], ['VIOLETA', '#d59bff', '#33224a']];
@@ -733,7 +734,7 @@ function buildArtwork(d) {
   const mw = side ? (width - gap) / 2 : width;
   const mh = side ? height : (height - gap) / 2;
   // 0.1.54: side by side, the two faces together in the middle (a wide strip left them at its ends)
-  const fw = side ? Math.min(mw, mh * 1.9) : mw, x0 = side ? (width - 2 * fw - gap) / 2 : 0;
+  const fw = side && dmFront ? Math.min(mw, mh * 1.9) : mw, x0 = side ? (width - 2 * fw - gap) / 2 : 0;   // (the DM-90's strip only)
   const meters = ['L', 'R'].map((ch, i) =>
     vuArtwork(g, side ? x0 + i * (fw + gap) : 0, side ? 0 : i * (mh + gap), fw, mh, ch, skin, d));
   return { d, w, h, meters };

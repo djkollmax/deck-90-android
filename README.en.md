@@ -10,7 +10,7 @@ The '90s car stereo of [Deck 90](https://github.com/djkollmax/deck-90), on the p
 - **Your music:** a pendrive (**USB**), **CDs** in a USB drive, the phone's own music and your **Jellyfin** server
   (**SERVER**), with the same lists as on the PC.
 - **AUX:** what another app is playing, like Spotify or YouTube Music, on the display and under the stereo's keys.
-- **The stereo's face**, DP940, double DIN or DM-90, with its display, its keys and its 36 looks, plus needle **VU meters**
+- **The stereo's face**, DP940 or double DIN, with its display, its keys and its 36 looks, plus needle **VU meters**
   and a **spectrum** that measure what's playing.
 
 To install it, see [Installing](#installing): it installs and updates with Obtainium.
@@ -66,25 +66,7 @@ They're the same as on the PC:
 - **HDB** changes between four brightness levels. **HDB held** switches to the **double DIN stereo**, the PC's: twice
   as tall, with a big display (the station or the song in big letters, two dot-matrix lines with the song and the
   station or the artist and the album, a spectrum analyzer, the song's progress, the time and the temperature). Held
-  again, the **DM-90**, and then back to the DP940.
-- **The DM-90 face** is the PC rack's music unit made a stereo: a big display with what's playing, the album cover in
-  dots, the time of day (on the radio) or the song's time, and a list with the band's memories or every song of the
-  disc, the folder or the queue. Touch a row and it plays; sliding a finger along the list, or turning the knob, moves
-  through it, with a click you can feel. On the radio, a row held 1 second keeps the station playing there. The keys
-  change with the source: on the radio FM1 to FM5, HI-FI, AM, LOCAL, WORLD (any station in the world) and MEMO; on
-  the CD EJECT and RIP; on USB the folders; on the server MUSIC, ARTISTS, ALBUMS, RECENT, LISTS, QUEUE and SEARCH.
-  **SOURCE** goes through RADIO, USB, CD, SERVER and AUX (held, the same as MODE held). **EQ** opens the equalizer,
-  **DIMMER** and **COLOR** change the display's brightness and colour, and **FRONT** goes to the next face (held: the
-  menu). Above it a strip with the spectrum: a touch switches to the VU meters and back; held, it changes their look.
-  With the tablet standing up it's the DM-90 alone, taller, with a longer list and big VU meters or spectrum above;
-  on a phone standing up, the big keys stay below. On the radio the digits say PRESET.
-- **With the tablet standing up**, the DM-90's keys are really big and the display says more: on each row the length
-  and quality (on the radio, each memory's quality and country, from the last time it played), above what comes next
-  (NEXT), and below the sound's path and how everything is: Last.fm, SLEEP, the time and the temperature. The DM-90
-  takes most of the screen, the spectrum or VU meters a strip above it. The list's letters are twice as big, to read it
-  from afar.
-- **DISP** on the DM-90 changes what the big digits say: what's left of the song, what's gone or the time (on the radio,
-  the time or how long you've been on that station); held, it opens the menu. **COLOR** moved to **DIMMER** held.
+  again, back to the DP940.
 - How you left the face (which one, its colours, brightness and views) is kept by the app too, so it isn't lost.
 - **PWR** switches off (GOOD BYE) and on (HELLO). Held, it sets the sleep timer (**SLEEP**): 15, 30, 60 or 90
   minutes, and again to clear it. At the end the radio fades out over 10 seconds and switches off, even with the screen
