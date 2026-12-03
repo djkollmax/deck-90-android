@@ -79,7 +79,10 @@ Son las mismas que en la PC:
   grandes arriba; en el celular parado, abajo siguen las teclas grandes. En la radio los números dicen PRESET.
 - **Con la tablet parada**, las teclas del DM-90 son bien grandes y el display dice más: en cada fila la duración y la
   calidad (en la radio, la calidad y el país de cada memoria, desde la última vez que sonó), arriba lo que viene
-  (NEXT), y abajo por dónde pasa el sonido y cómo está todo: Last.fm, SLEEP, la hora y la temperatura.
+  (NEXT), y abajo por dónde pasa el sonido y cómo está todo: Last.fm, SLEEP, la hora y la temperatura. El DM-90 ocupa
+  casi toda la pantalla y el espectro o el VU quedan en una franja arriba.
+- **DISP** en el DM-90 cambia lo que dicen los números grandes: lo que falta del tema, lo que va o la hora (en la radio,
+  la hora o el tiempo en esa radio); apretado, abre el menú. **COLOR** pasó a **DIMMER** apretado.
 - Cómo dejaste el frente (cuál es, sus colores, brillos y vistas) lo guarda también la app, así no se pierde.
 - **PWR** apaga (GOOD BYE) y prende (HELLO). Mantenido, programa el apagado automático (**SLEEP**): 15, 30, 60 o 90
   minutos, y otra vez para sacarlo. Al final la radio baja sola en 10 segundos y se apaga, aunque la pantalla esté

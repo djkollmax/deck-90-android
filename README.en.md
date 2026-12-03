@@ -80,7 +80,10 @@ They're the same as on the PC:
   on a phone standing up, the big keys stay below. On the radio the digits say PRESET.
 - **With the tablet standing up**, the DM-90's keys are really big and the display says more: on each row the length
   and quality (on the radio, each memory's quality and country, from the last time it played), above what comes next
-  (NEXT), and below the sound's path and how everything is: Last.fm, SLEEP, the time and the temperature.
+  (NEXT), and below the sound's path and how everything is: Last.fm, SLEEP, the time and the temperature. The DM-90
+  takes most of the screen, the spectrum or VU meters a strip above it.
+- **DISP** on the DM-90 changes what the big digits say: what's left of the song, what's gone or the time (on the radio,
+  the time or how long you've been on that station); held, it opens the menu. **COLOR** moved to **DIMMER** held.
 - How you left the face (which one, its colours, brightness and views) is kept by the app too, so it isn't lost.
 - **PWR** switches off (GOOD BYE) and on (HELLO). Held, it sets the sleep timer (**SLEEP**): 15, 30, 60 or 90
   minutes, and again to clear it. At the end the radio fades out over 10 seconds and switches off, even with the screen

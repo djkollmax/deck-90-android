@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.53
+
+- A tablet standing up gives the DM-90 about four fifths of the height (`dmRowsFor`: up to 36 rows) and its keys a
+  taller panel (`keyRoom` 160); the meters keep the strip above.
+- DISP on the DM-90, in COLOR's place (COLOR is DIMMER held): the time digits show what's left, what's gone or the
+  clock (`look.dmDisp`); on the radio the clock or the time on the station (`look.dmDispR`, `dmTuned`). Held: MENÚ.
+- Standing up, the face asks the app for the weather once, for the state row's temperature.
+
 ## 0.1.52
 
 - A tablet standing up: the DM-90's keys fill a taller panel (the component's new `keyRoom` option, 100 units, and

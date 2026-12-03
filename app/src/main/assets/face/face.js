@@ -109,7 +109,8 @@ const DM_KEYS = {   // the keys' words by source: [key, label, what it does] (''
   server: { repeat: 'REPEAT', shuffle: 'RAND', artists: 'MUSIC', albums: 'ARTISTS', songs: 'ALBUMS', folders: 'RECENT', lists: 'LISTS', list: 'QUEUE', search: 'SEARCH', back: '', enter: '', queue: '' },
   aux: { repeat: '', shuffle: '', artists: '', albums: '', songs: '', folders: '', lists: '', list: '', search: '', back: '', enter: '', queue: '' },
 };
-const DM_FIXED = { setup: 'FRONT', all: 'EQ', dimmer: 'DIMMER', color: 'COLOR' };
+const DM_FIXED = { setup: 'FRONT', all: 'EQ', dimmer: 'DIMMER', color: 'DISP' };   // 0.1.53: DISP in COLOR's place (COLOR: DIMMER held)
+const DM_DISP = { song: ['rest', 'elapsed', 'clock'], radio: ['clock', 'time'] }, DM_DISP_NAME = { rest: 'LO QUE FALTA', elapsed: 'LO QUE VA', clock: 'HORA', time: 'TIEMPO EN ESTA RADIO' };
 const dmL = { top: 0, scrolled: 0, last: '', mode: '', cover: '' };
 const frontDp940 = { display: el('stDisplay').getAttribute('style'), aux: face.querySelector('.st-aux').getAttribute('style') };
 function frontApply() {
@@ -1325,7 +1326,8 @@ function dmMount(on) {
   }
   box.hidden = false;
   if (!dm) {
-    dm = new Deck90Music(box, { theme: look.dmTheme === 'black' ? 'black' : 'silver', rows: dmRowsFor(), keyRoom: dmKeyRoom() });
+    dm = new Deck90Music(box, { theme: look.dmTheme === 'black' ? 'black' : 'silver', rows: dmRowsFor(), keyRoom: dmKeyRoom() }); dmL.tm = '';
+    if (dmTall() && !dmL.wx) { dmL.wx = 1; setTimeout(() => app.key('weather', false), 1500); }   // the state row's temperature (asks once)
     dm.svg.removeAttribute('width');
     for (const t of dm.svg.querySelectorAll('text')) {
       if (t.textContent === 'DM-90 DIGITAL MUSIC SERVER') t.textContent = 'DM-90 DIGITAL MEDIA RECEIVER';
@@ -1372,13 +1374,13 @@ function dmBigKeys() {
 // 0.1.51: a tablet standing up: the unit alone, as tall as the screen, its list as long as fits (10 to 40 rows);
 // lying down, or on a phone, ten. Turned, it's built again for the new size
 function dmTall() { return innerWidth >= 600 && innerHeight > innerWidth * 1.1; }
-function dmKeyRoom() { return dmTall() ? 100 : 0; }                  // 0.1.52: standing up, keys about twice as tall
+function dmKeyRoom() { return dmTall() ? 160 : 0; }                  // 0.1.52: standing up, keys much taller (0.1.53: 160)
 function dmRowsFor() {
   const w = innerWidth, h = innerHeight;
   if (!dmTall()) return 10;
-  // the unit about two thirds of the height, the meters the rest (big)
-  const faceW = w - 16, room = h * .64 - 30;
-  return Math.max(10, Math.min(30, 10 + Math.floor((room * 1200 / faceW - 560 - dmKeyRoom()) / 23.4)));
+  // the unit about four fifths of the height, the meters the rest (0.1.53: the unit first)
+  const faceW = w - 16, room = h * .8 - 20;
+  return Math.max(10, Math.min(36, 10 + Math.floor((room * 1200 / faceW - 560 - dmKeyRoom()) / 23.4)));
 }
 addEventListener('resize', () => {
   clearTimeout(dmRowsFor.t);
@@ -1398,6 +1400,13 @@ function dmLabels(m) {
     const r = g.querySelector('rect'); t.textContent = w; dmLabelSize(t, r);
   }
 }
+// DISP: what the time digits show; the radio's time counts from the station tuned (its name, band and memory)
+function dmDisp(radio) { const l = DM_DISP[radio ? 'radio' : 'song'], v = look[radio ? 'dmDispR' : 'dmDisp']; return l.includes(v) ? v : l[0]; }
+function dmTuned(s) {
+  const k = [s.station, s.band, s.slot, s.tuned].join('|');
+  if (dmL.tunedKey !== k || !s.playing) { dmL.tunedKey = k; dmL.tunedAt = Date.now(); }
+  return Math.floor((Date.now() - dmL.tunedAt) / 1000);
+}
 function dmTime() { const t = new Date(); return t.getHours() * 60 + t.getMinutes(); }   // the clock in the minutes:seconds digits
 function dmPaint(s, track, off, greet, trouble) {
   const m = s.mode === 'tel' ? 'server' : s.mode || 'radio', u = s.mode === 'usb' && s.usb || s.mode === 'cd' && s.cd || s.mode === 'server' && s.jf || s.mode === 'aux' && s.aux || {};
@@ -1407,10 +1416,11 @@ function dmPaint(s, track, off, greet, trouble) {
   let now;
   if (greet) now = { title: greet, artist: '', quality: '', index: 0, total: 0, elapsed: 0, duration: 0, playing: false, paused: false };
   else if (radio) {
+    const tunedFor = dmTuned(s);                                    // counted always, so DISP shows it at once
     const where = s.tuned ? ['WORLD', s.cc, s.town].filter(Boolean).join(' · ') : [s.band + (s.freq ? ' ' + s.freq : ''), s.town].filter(Boolean).join(' · ');
     now = { title: trouble || s.song || s.station || 'DECK 90', artist: [s.song || trouble ? s.station : '', where].filter(Boolean).join(' · '),
       quality: [s.quality, s.scan ? 'SCAN' : '', s.memo ? 'A.MEM: TOUCH A MEMORY' : '', s.sleep > 0 ? 'SLEEP ' + s.sleep : ''].filter(Boolean).join(' · '),
-      index: s.tuned ? 0 : s.slot || 0, total: 12, elapsed: dmTime(), duration: 0, playing: !!s.playing, paused: !s.playing };
+      index: s.tuned ? 0 : s.slot || 0, total: 12, elapsed: dmDisp(true) === 'time' ? tunedFor : dmTime(), duration: 0, playing: !!s.playing, paused: !s.playing };
   } else {
     const t = track || {}, n = m === 'cd' ? u.at || u.n : u.n;
     // the song's own lines (the flags go to the quality's line); a state (NO DISC, READING, RIP…) as the other fronts say it
@@ -1420,10 +1430,14 @@ function dmPaint(s, track, off, greet, trouble) {
     const pos = u.pos || 0, idKey = m + ':' + n + ':' + (t.title || '');
     if (dmL.posId !== idKey || dmL.pos !== pos || !s.playing) { dmL.posId = idKey; dmL.pos = pos; dmL.posAt = Date.now(); }
     const elapsed = s.playing ? Math.min(u.len || 1e9, pos + (Date.now() - dmL.posAt) / 1000) : pos;
+    const shown = dmDisp(false);
     now = { title: t.title || '', artist, quality: [q, u.rand ? (u.all ? 'RAND ALL' : 'RAND') : '', u.rep === 1 ? 'REPEAT' : u.rep === 2 ? 'REPEAT 1' : '', s.sleep > 0 ? 'SLEEP ' + s.sleep : ''].filter(Boolean).join(' · '),
-      index: t.number ? n || t.number : 0, total: u.total || names.length, elapsed, duration: u.len || 0, playing: !!s.playing, paused: !s.playing && !!t.number };
+      index: t.number ? n || t.number : 0, total: u.total || names.length, elapsed: shown === 'clock' ? dmTime() : elapsed, duration: shown === 'clock' ? 0 : u.len || 0,
+      playing: !!s.playing, paused: !s.playing && !!t.number };
   }
   now.online = radio ? !!s.playing && !s.error : m === 'server' && !u.tel;
+  const tm = dmDisp(radio) === 'rest' ? 'remain' : 'elapsed';
+  if (dmL.tm !== tm) { dmL.tm = tm; dm.setTimeMode(tm); }
   dm.setNow(now);
   if (dm.setTrackWord) dm.setTrackWord(radio ? 'PRESET' : 'TRACK');
   dm.setModes({ repeat: radio ? 'off' : u.rep === 2 ? 'one' : u.rep ? 'all' : 'off', shuffle: !radio && !!u.rand });
@@ -1504,8 +1518,15 @@ function dmKey(k, info = {}) {
     case 'pause': case 'stop': if (s.playing) send('sel'); return;
     case 'prev': case 'next': return send(k);
     case 'all': return eqOpen();
-    case 'dimmer': look.dmDim = ((look.dmDim | 0) + 1) % 3; dm.setDimmer(look.dmDim); lookApply(); toast('DIMMER · ' + ['NORMAL', 'ALTO', 'BAJO'][look.dmDim], 1200); return;
-    case 'color': look.dmColor = ((look.dmColor | 0) + 1) % DM_COLORS.length; dmColor(); lookApply(); toast('COLOR · ' + DM_COLORS[look.dmColor][0], 1200); return;
+    case 'dimmer': if (hold) return dmKey('colornext');
+      look.dmDim = ((look.dmDim | 0) + 1) % 3; dm.setDimmer(look.dmDim); lookApply(); toast('DIMMER · ' + ['NORMAL', 'ALTO', 'BAJO'][look.dmDim] + ' · apretado: COLOR', 1400); return;
+    case 'color': {
+      if (hold) return menuOpen();
+      const r = radio ? 'dmDispR' : 'dmDisp', l = DM_DISP[radio ? 'radio' : 'song'];
+      look[r] = l[(l.indexOf(dmDisp(radio)) + 1) % l.length]; lookApply(); read.last = ''; read();
+      toast('DISP · ' + DM_DISP_NAME[look[r]] + ' · apretado: el menú', 1500); return;
+    }
+    case 'colornext': look.dmColor = ((look.dmColor | 0) + 1) % DM_COLORS.length; dmColor(); lookApply(); toast('COLOR · ' + DM_COLORS[look.dmColor][0], 1200); return;
     case 'repeat': return send('loc', hold);
     case 'shuffle': if (radio && hold) return finderOpen(true); return send('scan', hold);
   }
