@@ -332,11 +332,14 @@ class MainActivity : AppCompatActivity() {
         if (k != "scan" && scanning) { scanning = false; main.removeCallbacks(scan) }
         val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         // off, as a stereo switched off: only PWR, SEL, BAND, AUX and the memories (on the face or the big keys) switch it on
-        if (!Now.power && !(k == "pwr" && !hold || k == "sel" || k == "aux" || k == "band" && !hold || Regex("^(m[1-6]|mem\\d{1,2}|band:.+)$").matches(k))) return
+        if (!Now.power && !(k == "pwr" && !hold || k == "sel" || k == "aux" || k.startsWith("src:") || k == "band" && !hold || Regex("^(m[1-6]|mem\\d{1,2}|band:.+)$").matches(k))) return
         // MODE: RADIO → USB → CD → RADIO (held: pick the pendrive); the CD's slot on the face: the CD
         val tap = { web.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); refresh() }
         // MODE: RADIO → USB → CD → SERVER → RADIO
-        if (k == "mode") { when { hold && store.mode == "server" -> sourceNext(); hold -> usbChoose(); store.mode == "usb" -> toCd(); store.mode == "cd" -> toServer(); store.mode == "server" || store.mode == "aux" -> toRadio(); else -> toUsb() }; tap(); return }
+        // 0.1.56: MODE through the sources there are; held, the face opens FUENTE (here only from CARPETAS held: another folder)
+        if (k == "mode") { if (hold) usbChoose() else modeNext(); tap(); return }
+        if (k.startsWith("src:")) { val off = !Now.power; if (off) Now.on(); sourceGo(k.removePrefix("src:"), cycling = off); tap(); return }
+        if (k == "usbpick") { usbChoose(); tap(); return }
         if (k == "aux") { if (!Now.power) Now.on(); toAux(); tap(); return }   // 0.1.20: the other apps' music
         if (store.mode == "aux" && Now.power && auxKey(k)) { tap(); return }
         if (k == "mode:radio") { toRadio(); tap(); return }
@@ -688,6 +691,52 @@ class MainActivity : AppCompatActivity() {
     // server, user and password (MODE held asks again). On SERVER: SEL, ◀◀ ▶▶, 1–6 (held 7–12) the songs playing,
     // BAND the next album (held: the one before), SCAN RAND, LOC REP, EJECT (or MÚSICA on the big keys) the lists
     private fun jfFace(what: String, data: String = "null") = main.post { web.evaluateJavascript("window.faceJf&&faceJf(${JSONObject.quote(what)},$data)", null) }
+    // ═══ 0.1.56: FUENTE. MODE goes through the sources there are (RADIO → USB → CD → SERVER → TEL → AUX, skipping one
+    // not set up: no folder, no drive, not signed in, no permission); MODE held, on any face or the big keys, opens the
+    // menu with all six, how each is, and what sets one up. A source chosen there that isn't ready asks for what it needs
+    private val ORDER = listOf("radio", "usb", "cd", "server", "tel", "aux")
+    private fun current() = if (store.mode == "server" && Music.tel) "tel" else store.mode
+    private fun drive() = runCatching { CdDrive.find(getSystemService(Context.USB_SERVICE) as android.hardware.usb.UsbManager) != null }.getOrDefault(false)
+    private fun usable(src: String) = when (src) {
+        "radio" -> true
+        "usb" -> Usb.root.isNotEmpty()
+        "cd" -> drive()
+        "server" -> Jf.signedIn
+        "tel" -> Tel.ready
+        "aux" -> Aux.granted(this)
+        else -> false
+    }
+    private fun modeNext() {
+        val i = ORDER.indexOf(current())
+        sourceGo((1..ORDER.size).map { ORDER[(i + it + ORDER.size) % ORDER.size] }.first { usable(it) }, cycling = true)
+    }
+    private fun sourceGo(src: String, cycling: Boolean = false) {
+        if (!cycling && src == current() && Now.power) { if (src == "server" || src == "tel") jfFace("browse"); return }
+        when (src) {
+            "radio" -> toRadio()
+            "usb" -> if (Usb.root.isEmpty()) { store.mode = "usb"; controller?.pause(); usbChoose() } else toUsb()
+            "cd" -> toCd()
+            "server" -> { Music.set("srv"); toServer() }
+            "tel" -> { Music.set("tel"); toServer() }
+            "aux" -> toAux()
+        }
+    }
+    private fun sources(): String {
+        val cur = current()
+        fun o(id: String, name: String, sub: String) = JSONObject().put("id", id).put("name", name).put("sub", sub).put("ok", usable(id)).put("on", id == cur)
+        val st = store.station(store.band, store.slot)
+        val host = runCatching { java.net.URL(Jf.server).host }.getOrDefault("")
+        return JSONArray(listOf(
+            o("radio", "RADIO", store.band + " · " + store.slot + (st?.name?.let { " · $it" } ?: "")),
+            o("usb", "USB", if (Usb.root.isEmpty()) "Elegí el pendrive, la tarjeta SD o una carpeta" else Usb.rootName.ifEmpty { "MÚSICA" } + " · ${Usb.discs.size} " + if (Usb.discs.size == 1) "carpeta" else "carpetas"),
+            o("cd", "CD", if (!drive()) "Conectá la lectora por USB (OTG)" else if (Cd.count() > 0) (Cd.names?.album?.ifEmpty { null } ?: "Disco") + " · ${Cd.count()} temas" else "La lectora está: poné un disco"),
+            o("server", "SERVER", if (!Jf.signedIn) "Entrá a tu Jellyfin: servidor, usuario y contraseña"
+                else if (Jf.tailscaleOff()) "Tailscale apagado: en el Wi-Fi de casa lo busco solo"
+                else Jf.name + " · " + host + if (Jf.tailscale(Jf.server)) " (Tailscale)" else ""),
+            o("tel", "TEL", if (!Tel.ready) "La música del teléfono: Android te pide permiso" else "La música del teléfono · ${Tel.albums.size} discos"),
+            o("aux", "AUX", if (!Aux.granted(this)) "Spotify y las otras apps: Android pide permiso" else "Spotify y las otras apps")
+        )).toString()
+    }
     private fun toServer() {
         controller?.let { c -> if (Usb.parse(c.currentMediaItem?.mediaId) != null) store.usbPos = c.currentPosition }
         store.mode = "server"; Now.error = ""
@@ -695,7 +744,7 @@ class MainActivity : AppCompatActivity() {
         val lib = Music.now(); Thread { lib.read() }.start()
         val q = Jf.queueFrom(store.jfQueue)
         val name = if (Music.tel) "TEL · la música del teléfono" else "SERVER · " + Jf.name
-        if (q.isNotEmpty()) { playServer(q, store.jfIndex, store.jfPos, store.jfList); toast("MODE · $name") }
+        if (q.isNotEmpty() && Tel.mine(q.first().id) == Music.tel) { playServer(q, store.jfIndex, store.jfPos, store.jfList); toast("MODE · $name") }
         else { controller?.pause(); toast("MODE · $name · elegí qué escuchar"); jfFace("browse") }
         refresh()
     }
@@ -704,8 +753,7 @@ class MainActivity : AppCompatActivity() {
         if (!Music.tel) { toast("SERVER · tu música de Jellyfin: poné el servidor, el usuario y la contraseña"); jfFace("login") }
         else { toast("TEL · Android te va a pedir permiso para leer la música del teléfono"); telAsk.launch(Tel.permission) }
     }
-    // SOURCE (MODE held in SERVER, or the face's tabs): SRV → TEL → USB (the pendrive's mode) → SRV
-    private fun sourceNext() = sourceSet(if (!Music.tel) "tel" else "usb")
+    // SOURCE from the MÚSICA sheet's tabs: SRV, TEL or USB (the pendrive's mode)
     private fun sourceSet(src: String) {
         if (src == "usb") { Music.set("srv"); toUsb(); jfFace("close"); return }
         Music.set(src)
@@ -1012,6 +1060,7 @@ class MainActivity : AppCompatActivity() {
             .put("albums", Music.now().albums.size).put("artists", Music.now().artists.size).put("reading", Music.now().reading).toString()   // 0.1.17: the source's own counts
         // 0.1.10: SOURCE from the face's tabs: "srv", "tel" or "usb"
         @JavascriptInterface fun jfSource(src: String) { main.post { sourceSet(src) } }
+        @JavascriptInterface fun sources(): String = this@MainActivity.sources()   // 0.1.56: FUENTE's six, how each is
         // the answer comes back as faceFound(list), or faceFound(null) when Radio Browser didn't answer
         @JavascriptInterface fun search(q: String, cc: String) {
             Thread {

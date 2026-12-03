@@ -96,7 +96,7 @@ class RadioService : MediaLibraryService() {
     private fun reconnect(id: String, index: Int, ended: Boolean = false) {
         if (playingSince > 0 && System.currentTimeMillis() - playingSince > 30_000) radioTries = 0
         playingSince = 0
-        if (radioTries >= MAX_TRIES) { Now.error = if (isRadio(id)) "Sin señal" else "NO SERVER"; Now.changed(); holdOff(); return }
+        if (radioTries >= MAX_TRIES) { Now.error = if (isRadio(id)) "Sin señal" else if (Jf.tailscaleOff()) "NO TAILSCALE" else "NO SERVER"; Now.changed(); holdOff(); return }
         val wait = if (ended && radioTries == 0) 500L else RETRY_MS[radioTries.coerceAtMost(RETRY_MS.size - 1)]
         radioTries++
         Now.error = "RECONNECT"; Now.changed()
@@ -217,7 +217,7 @@ class RadioService : MediaLibraryService() {
                             main.post {
                                 if (still == false) { Now.error = "SIGN IN"; Now.changed() }
                                 else if (player.currentMediaItemIndex == index && jfSkips < 3 && player.hasNextMediaItem()) { jfSkips++; Now.error = ""; player.seekToNextMediaItem(); player.prepare(); player.play() }
-                                else { Now.error = "NO SERVER"; Now.changed() }
+                                else { Now.error = if (Jf.tailscaleOff()) "NO TAILSCALE" else "NO SERVER"; Now.changed() }
                             }
                         }.start(); return }
                         http != null && jfSkips < 3 && player.hasNextMediaItem() -> { jfSkips++; Now.error = ""; player.seekToNextMediaItem(); player.prepare(); player.play() }

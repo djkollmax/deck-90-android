@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.56
+
+- FUENTE: MODE held (the DP940's and the double DIN's), the big keys' source tab touched again or held, and the new
+  FUENTE key (in place of RADIO in USB, CD and SERVER) open a sheet with the six sources (`app.sources()`: RADIO, USB,
+  CD, SERVER, TEL, AUX), each with how it is, the one playing lit and one not set up quieter; USB's OTRA CARPETA
+  (`usbpick`) and SERVER's SERVIDOR (the sign-in) in their corner. A source touched (`src:<id>`) plays, or asks for what
+  it needs (the folder, the sign-in, the permission). MODE goes through the ready ones in that order (`modeNext`), TEL
+  and AUX now among them. Switching SERVER ↔ TEL doesn't play the other one's kept queue.
+- SERVER with Tailscale off: an address in 100.64.0.0/10 isn't waited for when no VPN is up (`Jf.tailscaleOff`,
+  ACCESS_NETWORK_STATE); the home address is tried, then the server looked for on the Wi-Fi with Jellyfin's discovery
+  (UDP 7359, "who is JellyfinServer?", the one with its id, `Jf.serverId` from /System/Info/Public; its address taken
+  from where the answer came). The one that answers is kept and the Tailscale one becomes the other. Not found: "NO
+  TAILSCALE" (TAILSCALE OFF on the display) and a plain message instead of a connection error.
+
 ## 0.1.55
 
 - The DM-90 front set aside for now, at Damián's request: HDB held goes DP940 ↔ double DIN again, and a face left on

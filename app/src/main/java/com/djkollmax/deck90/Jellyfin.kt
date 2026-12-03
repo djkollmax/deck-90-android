@@ -41,6 +41,7 @@ object Jf : MusicLib {
     // 0.1.16: the server's other address (its home one, as Jellyfin says it: LocalAddress), tried when the one in use
     // doesn't answer (Tailscale asleep at home, or the home address away from it); the one that answers is kept
     @Volatile var alt = ""; private set
+    @Volatile var serverId = ""; private set                         // 0.1.56: the server's own id, to know it again on the Wi-Fi
     @Volatile var user = ""; private set                             // the user's id
     @Volatile var name = ""; private set                             // the user's name, as Jellyfin says it
     @Volatile private var token = ""
@@ -65,7 +66,7 @@ object Jf : MusicLib {
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         server = p.getString("server", "") ?: ""; user = p.getString("user", "") ?: ""; name = p.getString("name", "") ?: ""
         token = p.getString("token", "") ?: ""
-        alt = p.getString("alt", "") ?: ""
+        alt = p.getString("alt", "") ?: ""; serverId = p.getString("sid", "") ?: ""
         device = p.getString("device", "") ?: ""
         if (device.isEmpty()) { device = "deck90-android-" + UUID.randomUUID().toString().take(12); p.edit().putString("device", device).apply() }
         runCatching {
@@ -78,7 +79,7 @@ object Jf : MusicLib {
     }
     private fun cache() = File(app.filesDir, "jellyfin-library.json")
     private fun save() { if (::app.isInitialized) app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-        .putString("server", server).putString("user", user).putString("name", name).putString("token", token).putString("alt", alt).apply() }
+        .putString("server", server).putString("user", user).putString("name", name).putString("token", token).putString("alt", alt).putString("sid", serverId).apply() }
 
     // "http://192.168.0.199:8096", "100.101.102.103:8096", "musica.casa.com": an address Jellyfin answers on
     fun clean(s: String): String {
@@ -93,6 +94,44 @@ object Jf : MusicLib {
 
     class Unauthorized : IOException("unauthorized")
     class Answered(val code: Int) : IOException("HTTP $code")          // the server answered, with an error
+    class NoTailscale : IOException("tailscale off")                  // 0.1.56: its address is Tailscale's, and Tailscale is off
+
+    // 0.1.56: Tailscale's addresses are 100.64.0.0/10; with no VPN up on the phone they can't answer, so they aren't
+    // waited for: the home address is tried at once, and the server looked for on the Wi-Fi (Jellyfin's discovery)
+    fun tailscale(a: String): Boolean {
+        val h = runCatching { URL(a).host }.getOrDefault("").split('.').map { it.toIntOrNull() ?: -1 }
+        return h.size == 4 && h[0] == 100 && h[1] in 64..127
+    }
+    @Volatile var vpn: () -> Boolean = {
+        runCatching {
+            val cm = app.getSystemService(android.net.ConnectivityManager::class.java)
+            @Suppress("DEPRECATION") cm.allNetworks.any { cm.getNetworkCapabilities(it)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) == true }
+        }.getOrDefault(true)
+    }
+    fun tailscaleOff(a: String = server) = tailscale(a) && !vpn()
+    // Jellyfin answers "who is JellyfinServer?" on UDP 7359 with its id and address; the address is taken from where the
+    // answer came (the one it says can be another of the PC's networks, Tailscale's itself). "" when none answers
+    @Volatile var discoverTo = "255.255.255.255"
+    @Volatile var discoverPort = 7359
+    @Volatile var discoverMs = 1500
+    fun discover(): String = runCatching {
+        java.net.DatagramSocket().use { sock ->
+            sock.broadcast = true; sock.soTimeout = discoverMs
+            val q = "who is JellyfinServer?".toByteArray()
+            sock.send(java.net.DatagramPacket(q, q.size, java.net.InetAddress.getByName(discoverTo), discoverPort))
+            val buf = ByteArray(4096); val end = System.currentTimeMillis() + discoverMs; var any = ""
+            while (System.currentTimeMillis() < end) {
+                val pk = java.net.DatagramPacket(buf, buf.size)
+                try { sock.receive(pk) } catch (e: java.net.SocketTimeoutException) { break }
+                val o = runCatching { JSONObject(String(pk.data, 0, pk.length)) }.getOrNull() ?: continue
+                val said = runCatching { URL(o.optString("Address")) }.getOrNull()
+                val a = (said?.protocol ?: "http") + "://" + pk.address.hostAddress + ":" + (said?.port?.takeIf { it > 0 } ?: 8096)
+                if (serverId.isNotEmpty() && o.optString("Id") == serverId) return@use a
+                if (any.isEmpty()) any = a
+            }
+            if (serverId.isEmpty()) any else ""
+        }
+    }.getOrDefault("")
 
     // 0.1.15: how long a question waits for the connection, and before it's asked again (tests shorten them)
     @Volatile var connectMs = 6000
@@ -102,15 +141,14 @@ object Jf : MusicLib {
                      base: String = server, wait: Int = 20_000): Any? {
         // 0.1.15: no answer at all: asked once more (a question that changes something, only when it never reached the server)
         return try {
-            try { ask(method, path, query, body, withToken, base, wait) }
+            try { if (base == server && tailscaleOff(base)) throw NoTailscale(); ask(method, path, query, body, withToken, base, wait) }
             catch (e: IOException) {
-                // 0.1.16: the address in use not reached: the other one, kept if it answers
-                val other = alt
-                if (!unreached(e) || base != server || other.isEmpty() || other == base) throw e
-                ask(method, path, query, body, withToken, other, wait).also { swap(base, other) }
+                // 0.1.16: the address in use not reached: the other one, kept if it answers (0.1.56: or the server found on the Wi-Fi)
+                if (!(unreached(e) || e is NoTailscale) || base != server) throw e
+                (elsewhere(base) { a -> ask(method, path, query, body, withToken, a, wait) } ?: throw e).v
             }
         } catch (e: IOException) {
-            if (e is Unauthorized || e is Answered || (method != "GET" && e !is java.net.ConnectException && e !is java.net.UnknownHostException)) throw e
+            if (e is Unauthorized || e is Answered || e is NoTailscale || (method != "GET" && e !is java.net.ConnectException && e !is java.net.UnknownHostException)) throw e
             Thread.sleep(againMs)
             ask(method, path, query, body, withToken, base, wait)
         }.also { if (withToken && base == server && error.isNotEmpty() && error != "signed out") { error = ""; Now.changed() } }   // it answers again
@@ -118,6 +156,19 @@ object Jf : MusicLib {
     // the connection never made (no answer at the address), not a server that answered slowly or with an error
     fun unreached(e: Exception) = e is java.net.ConnectException || e is java.net.NoRouteToHostException || e is java.net.UnknownHostException ||
         (e is java.net.SocketTimeoutException && (e.message ?: "").contains("connect", ignoreCase = true))
+    // the answer from the server's other address, or from where it answers on the Wi-Fi (that one kept as the address in
+    // use, the one that failed as the other); null when neither answers
+    private class Got(val v: Any?)
+    private fun elsewhere(base: String, ask: (String) -> Any?): Got? {
+        for (a in listOf(alt).filter { it.isNotEmpty() && it != base && !tailscaleOff(it) }) {
+            try { return Got(ask(a)).also { swap(base, a) } } catch (x: IOException) { if (!unreached(x)) throw x }
+        }
+        val found = discover()
+        if (found.isNotEmpty() && found != base) {
+            try { return Got(ask(found)).also { swap(base, found) } } catch (x: IOException) { if (!unreached(x)) throw x }
+        }
+        return null
+    }
     private fun swap(was: String, now: String) {
         synchronized(this) { if (server != was) return; server = now; alt = was }
         save(); Now.changed()
@@ -127,17 +178,20 @@ object Jf : MusicLib {
         if (server.isEmpty()) return
         runCatching {
             val o = ask("GET", "/System/Info/Public", emptyMap(), null, false, server, 8000) as? JSONObject ?: return
-            val home = clean(o.optString("LocalAddress"))
+            val home = clean(o.optString("LocalAddress")); val id = o.optString("Id")
+            if (id.isNotEmpty() && id != serverId) { serverId = id; save() }
             if (home.isNotEmpty() && home != server && home != alt) { alt = home; save() }
         }
     }
     // 0.1.16: whether the server answers at its address or the other one (switching to it); for the player's retries
     fun reach(): Boolean {
         if (server.isEmpty()) return false
-        for (a in listOf(server, alt).filter { it.isNotEmpty() }.distinct()) {
+        for (a in listOf(server, alt).filter { it.isNotEmpty() && !tailscaleOff(it) }.distinct()) {
             val ok = runCatching { ask("GET", "/System/Info/Public", emptyMap(), null, false, a, 8000) }.isSuccess
             if (ok) { if (a != server) swap(server, a); return true }
         }
+        val found = discover()                                       // 0.1.56: or where it answers on the Wi-Fi
+        if (found.isNotEmpty() && runCatching { ask("GET", "/System/Info/Public", emptyMap(), null, false, found, 8000) }.isSuccess) { if (found != server) swap(server, found); return true }
         return false
     }
     private fun ask(method: String, path: String, query: Map<String, Any?>, body: JSONObject?, withToken: Boolean, base: String, wait: Int): Any? {
@@ -161,7 +215,12 @@ object Jf : MusicLib {
     }
 
     // what to tell the person when the server doesn't answer, in their words
-    fun why(e: Exception, s: String = server): String = when (e) {
+    fun why(e: Exception, s: String = server): String = when {
+        (e is NoTailscale || unreached(e)) && tailscaleOff(s) ->
+            "Tailscale está apagado en el celular y en este Wi-Fi no encontré tu servidor: prendé Tailscale, o conectate al Wi-Fi de casa"
+        else -> whyNet(e, s)
+    }
+    private fun whyNet(e: Exception, s: String): String = when (e) {
         is Unauthorized -> "el servidor ya no te reconoce"
         is java.net.SocketTimeoutException -> if (unreached(e)) "no contesta $s: ¿Tailscale está prendido en el celular, o está en el Wi-Fi de casa?"
             else "$s tarda demasiado en contestar: probá de nuevo en un rato"

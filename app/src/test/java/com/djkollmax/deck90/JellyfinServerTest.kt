@@ -50,7 +50,7 @@ class JellyfinServerTest {
         val auth = headers["authorization"].orEmpty()
         val (code, body) = when {
             down -> 500 to ""
-            path == "/System/Info/Public" -> 200 to """{"ServerName":"max-3090","LocalAddress":"$home","Version":"10.11.3"}"""
+            path == "/System/Info/Public" -> 200 to """{"ServerName":"max-3090","LocalAddress":"$home","Version":"10.11.3","Id":"srv42"}"""
             path == "/Users/AuthenticateByName" -> {
                 if (String(sent).contains("\"Pw\":\"bien\"")) 200 to """{"AccessToken":"tok123","User":{"Id":"u1","Name":"Damián"}}""" else 401 to ""
             }
@@ -77,7 +77,7 @@ class JellyfinServerTest {
     @Before fun start() {
         http = listen()
         base = "127.0.0.1:" + http.localPort
-        Jf.connectMs = 2000; Jf.againMs = 50
+        Jf.connectMs = 2000; Jf.againMs = 50; Jf.discoverMs = 300; Jf.discoverTo = "127.0.0.1"; Jf.discoverPort = 9; Jf.vpn = { true }
     }
     // the same pretend server at another address (its home one)
     private fun listen(): ServerSocket = ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1")).also { sock ->
@@ -100,6 +100,39 @@ class JellyfinServerTest {
         assertEquals("was $was", home, Jf.server); assertEquals("http://$base", Jf.alt)
         assertTrue(Jf.stream("b1").startsWith(home + "/Audio/b1/"))
         assertTrue(Jf.reach())
+    }
+
+    // 0.1.56: Tailscale off on the phone and no home address known: the server is looked for on the Wi-Fi (Jellyfin's
+    // discovery, UDP 7359: its id and address) and the one with its id kept; Tailscale's address isn't even tried
+    @Test fun `with Tailscale off the server is found on the Wi-Fi`() {
+        val other = listen().also { others += it }
+        signedIn()
+        assertEquals("srv42", Jf.serverId)
+        val udp = java.net.DatagramSocket(0, java.net.InetAddress.getByName("127.0.0.1"))
+        Thread { runCatching { while (true) { val b = ByteArray(512); val p = java.net.DatagramPacket(b, b.size); udp.receive(p)
+            if (String(b, 0, p.length) != "who is JellyfinServer?") continue
+            for (id in listOf("otro", "srv42")) {   // another Jellyfin on the network answers too
+                val a = ("{\"Address\":\"http://100.90.1.2:" + other.localPort + "\",\"Id\":\"" + id + "\",\"Name\":\"max-3090\"}").toByteArray()
+                udp.send(java.net.DatagramPacket(a, a.size, p.address, p.port)) } } } }.apply { isDaemon = true }.start()
+        Jf.discoverPort = udp.localPort
+        // signed in at a Tailscale address (as away from home), Tailscale now off
+        val ts = "http://100.101.102.103:8096"
+        val server = Jf::class.java.getDeclaredField("server").apply { isAccessible = true }
+        val alt = Jf::class.java.getDeclaredField("alt").apply { isAccessible = true }
+        server.set(Jf, ts); alt.set(Jf, "")
+        Jf.vpn = { false }
+        assertTrue(Jf.tailscaleOff())
+        val t0 = System.currentTimeMillis()
+        assertTrue(Jf.read(force = true))
+        assertEquals("http://127.0.0.1:" + other.localPort, Jf.server)     // where it answered from, not the address it said
+        assertEquals(ts, Jf.alt)
+        assertTrue("not waiting for Tailscale", System.currentTimeMillis() - t0 < 1900)
+        udp.close()
+        // nothing answers on the Wi-Fi: said plainly
+        server.set(Jf, ts); alt.set(Jf, "")
+        assertFalse(Jf.reach())
+        assertTrue(Jf.why(Jf.NoTailscale()).startsWith("Tailscale está apagado en el celular"))
+        Jf.vpn = { true }
     }
 
     private fun signedIn() { assertEquals("", Jf.signIn(base, "damian", "bien")); synchronized(seen) { seen.clear() } }

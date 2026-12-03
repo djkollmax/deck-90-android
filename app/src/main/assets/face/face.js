@@ -210,6 +210,7 @@ function frontNext() {
   toast('FRENTE · ' + FRONT_NAMES[look.front] + (look.front === 'dm90' ? ' · SETUP: el frente siguiente' : ' · HDB apretado: el siguiente'), 2400);
 }
 function key(k, hold) {
+  if (k === 'mode' && hold) { srcOpen(); return; }                // 0.1.56: MODE held: FUENTE
   if (k === 'view') { viewNext(); return; }
   if (k === 'sdm') {
     look.color = (look.color - 1 + (hold ? STEREO_COLORS - 1 : 1)) % STEREO_COLORS + 1; lookApply();
@@ -270,13 +271,15 @@ const BANDS = ['FM1', 'FM2', 'FM3', 'FM4', 'FM5', 'HI-FI', 'AM', 'LOCAL'];   // 
     else if (k && k.dataset.k === 'disp') holdT = setTimeout(() => { held = true; menuOpen(); }, 1000);   // 0.1.29: MENÚ, as on the face
     else if (k && k.dataset.k === 'rip') holdT = setTimeout(() => { held = true; app.key('rip', true); }, 1000);   // 0.1.40: where the rips go
     // 0.1.47: CARPETAS held, or the USB (SERVER) switch held, is MODE held: USB's folder chosen again (SERVER's next source)
-    else if (k && k.dataset.k === 'discs' || e.target.closest('#padViews [data-v=radio].held')) holdT = setTimeout(() => { held = true; app.key('mode', true); setTimeout(read, 80); }, 1000);
+    else if (k && k.dataset.k === 'discs') holdT = setTimeout(() => { held = true; app.key('mode', true); setTimeout(read, 80); }, 1000);
+    else if (e.target.closest('#padViews [data-v=radio]')) holdT = setTimeout(() => { held = true; srcOpen(); }, 1000);   // 0.1.56: the source's tab held: FUENTE
   });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => pad.addEventListener(ev, () => clearTimeout(holdT)));
   pad.addEventListener('click', e => {
     if (held) { held = false; return; }
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.v) { viewSet(b.dataset.v); return; }
+    if (b.dataset.v) { if (b.dataset.v === 'radio' && b.classList.contains('on')) { srcOpen(); return; } viewSet(b.dataset.v); return; }   // 0.1.56: the source's tab, showing: FUENTE
+    if (b.dataset.k === 'fuente') { srcOpen(); return; }
     if (b.dataset.band) app.key('band:' + b.dataset.band.replace('-', ''), false);
     else if (b.dataset.m) app.key('mem' + b.dataset.m, false);
     else if (b.dataset.k === 'discs') { discsOpen(); return; }
@@ -314,18 +317,20 @@ function padFit() {
   if (box.style.gridAutoRows !== rows) box.style.gridAutoRows = rows;
 }
 new ResizeObserver(() => padFit()).observe(el('padMems'));
-const USB_PAD = [['discprev', '◀ CARPETA'], ['discs', 'CARPETAS'], ['discnext', 'CARPETA ▶'], ['mode:radio', 'RADIO']];
-const CD_PAD = [['eject', '⏏ EXPULSAR'], ['rip', 'RIP'], ['scan', 'RAND'], ['loc', 'REP'], ['mode:radio', 'RADIO']];   // 0.1.40: RIP, the disc to FLAC
-const JF_PAD = [['jfbrowse', 'MÚSICA'], ['scan', 'RAND'], ['loc', 'REP'], ['mode:radio', 'RADIO']];
+const USB_PAD = [['discprev', '◀ CARPETA'], ['discs', 'CARPETAS'], ['discnext', 'CARPETA ▶'], ['fuente', 'FUENTE']];
+const CD_PAD = [['eject', '⏏ EXPULSAR'], ['rip', 'RIP'], ['scan', 'RAND'], ['loc', 'REP'], ['fuente', 'FUENTE']];   // 0.1.40: RIP, the disc to FLAC
+const JF_PAD = [['jfbrowse', 'MÚSICA'], ['scan', 'RAND'], ['loc', 'REP'], ['fuente', 'FUENTE']];
 function padSync(s) {
   const usb = s.mode === 'usb' || s.mode === 'cd' || s.mode === 'server', bands = el('padBands');
   if (bands.dataset.mode !== s.mode) {                               // USB: the folders in place of the bands
     bands.dataset.mode = s.mode; bands.classList.toggle('usb', usb);
     bands.replaceChildren(...(usb ? (s.mode === 'cd' ? CD_PAD : s.mode === 'server' ? JF_PAD : USB_PAD).map(([k, t]) => { const x = document.createElement('button'); x.dataset.k = k; x.textContent = t; return x; })
       : BANDS.map(b => { const x = document.createElement('button'); x.textContent = b; x.dataset.band = b; return x; })));
-    const v = document.querySelector('#padViews [data-v=radio]'); if (v) { v.textContent = usb ? s.mode.toUpperCase() : 'RADIO'; v.classList.toggle('held', s.mode === 'usb' || s.mode === 'server'); }
     const sc = document.querySelector('.pad-row [data-k=scan]'); if (sc) sc.textContent = usb ? 'RAND' : 'SCAN';
   }
+  // 0.1.56: the source's tab says which one plays (▾: touched again, or held, FUENTE)
+  const v = document.querySelector('#padViews [data-v=radio]');
+  if (v) { const w = (s.mode === 'server' ? (s.jf && s.jf.tel ? 'TEL' : 'SERVER') : (s.mode || 'radio').toUpperCase()) + ' ▾'; if (v.textContent !== w) v.textContent = w; v.classList.add('held'); }
   if (usb) {
     const rip = bands.querySelector('[data-k=rip]'), r = s.rip || {};   // 0.1.40: RIP lit while it rips, with how far
     bands.querySelector('[data-k=discs]')?.classList.add('held');   // 0.1.47: held, another folder
@@ -448,6 +453,7 @@ function jfTrack(s, u, extra) {
   if (!u.signedIn && u.tel) { title = 'PHONE MUSIC'; artist = 'ALLOW ANDROID TO READ IT · SEL'; }
   else if (!u.signedIn) { title = 'SIGN IN'; artist = 'SERVER, USER AND PASSWORD · EJECT'; }
   else if (s.error === 'NO SERVER') { title = 'NO SERVER'; artist = 'IS IT ON? AWAY FROM HOME: TAILSCALE'; }
+  else if (s.error === 'NO TAILSCALE') { title = 'TAILSCALE OFF'; artist = 'TURN IT ON, OR THE HOME WI-FI'; }   // 0.1.56
   else if (!u.total) { title = u.reading ? 'READING' : u.tel ? 'PHONE' : 'SERVER'; artist = (u.albums ? u.albums + ' ALBUMS · ' : '') + 'EJECT: THE LISTS · MODE HELD: SOURCE'; }
   else {
     ok = true; title = extra || u.title || 'SERVER';
@@ -457,8 +463,8 @@ function jfTrack(s, u, extra) {
 }
 function jfNow(s, u) {
   el('nowBand').textContent = (u.tel ? 'TEL' : 'SERVER') + (u.total ? ' · TEMA ' + u.n + '/' + u.total : u.name ? ' · ' + u.name.toUpperCase() : '') + (u.rand ? ' · RAND' : '') + (u.rep ? ' · REP' : '') + (s.sleep > 0 ? ' · SLEEP ' + s.sleep + "'" : '');
-  el('nowName').textContent = !u.signedIn && u.tel ? 'La música del teléfono' : !u.signedIn ? 'Tu música de Jellyfin' : s.error === 'NO SERVER' ? 'No contesta el servidor' : u.title || 'Elegí qué escuchar';
-  el('nowSong').textContent = !u.signedIn && u.tel ? 'SEL: Android te pide permiso para leerla' : !u.signedIn ? 'MÚSICA → SERVIDOR: servidor, usuario y contraseña' : s.error === 'NO SERVER' ? '¿Está prendido? Fuera de casa: Tailscale' : u.total ? [u.artist, u.album].filter(Boolean).join(' · ') : 'MÚSICA (abajo) o EJECT: las listas';
+  el('nowName').textContent = !u.signedIn && u.tel ? 'La música del teléfono' : !u.signedIn ? 'Tu música de Jellyfin' : s.error === 'NO SERVER' ? 'No contesta el servidor' : s.error === 'NO TAILSCALE' ? 'Tailscale está apagado' : u.title || 'Elegí qué escuchar';
+  el('nowSong').textContent = !u.signedIn && u.tel ? 'SEL: Android te pide permiso para leerla' : !u.signedIn ? 'MÚSICA → SERVIDOR: servidor, usuario y contraseña' : s.error === 'NO SERVER' ? '¿Está prendido? Fuera de casa: Tailscale' : s.error === 'NO TAILSCALE' ? 'Prendelo en el celular, o conectate al Wi-Fi de casa: ahí lo busco solo' : u.total ? [u.artist, u.album].filter(Boolean).join(' · ') : 'MÚSICA (abajo) o EJECT: las listas';
   const hi = /FLAC|ALAC|WAV/.test(s.quality || ''), q = el('nowQ'); q.textContent = (hi ? 'HI-FI · ' : '') + (s.quality || ''); q.classList.toggle('hifi', hi);
 }
 function usbNow(s, u) {
@@ -1047,6 +1053,32 @@ function lfmPaint(st, err) {
   el('lfmGo').disabled = false;
 }
 window.faceLfm = (err, st) => { lfmPaint(typeof st === 'string' ? JSON.parse(st) : st, err); if (!err && st && st.signedIn) toast('LAST.FM · conectado como ' + st.user); };
+// ═══ 0.1.56: FUENTE: the six sources as the app says they are (app.sources()); one touched plays (or asks for what it
+// needs: the folder, the server, the permission); USB's and SERVER's corner key sets them up again
+function srcOpen() {
+  let list = []; try { list = JSON.parse(app.sources ? app.sources() : '[]') || []; } catch (_) {}
+  const box = el('srcList'); box.replaceChildren();
+  for (const x of list) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'src' + (x.on ? ' on' : '') + (x.ok ? '' : ' off'); b.dataset.src = x.id;
+    b.innerHTML = '<b></b><small></small>'; b.querySelector('b').textContent = x.name; b.querySelector('small').textContent = x.sub || '';
+    const more = x.id === 'usb' && x.ok ? ['usbpick', 'OTRA CARPETA'] : x.id === 'server' && x.ok ? ['login', 'SERVIDOR'] : null;
+    if (more) { const i = document.createElement('i'); i.dataset.more = more[0]; i.textContent = more[1]; b.append(i); }
+    box.append(b);
+  }
+  el('srcBox').classList.add('show');
+}
+(function srcBuild() {
+  const close = () => el('srcBox').classList.remove('show');
+  el('srcClose').addEventListener('click', close);
+  el('srcBox').addEventListener('click', e => {
+    if (e.target.id === 'srcBox') return close();
+    const more = e.target.closest('[data-more]'), b = e.target.closest('[data-src]'); if (!b) return;
+    close();
+    if (more && more.dataset.more === 'login') return jfLoginOpen();
+    if (more) app.key(more.dataset.more, false); else app.key('src:' + b.dataset.src, false);
+    setTimeout(read, 80);
+  });
+})();
 function menuOpen() {
   try { lfmPaint(JSON.parse(app.lfm ? app.lfm() : 'null'), ''); } catch (_) {}
   el('menuBox').classList.add('show');
@@ -1533,7 +1565,7 @@ function dmKey(k, info = {}) {
   }
   switch (k) {
     case 'power': return send('pwr', hold);
-    case 'source': if (hold) return send('mode', true); return send(m === 'server' ? 'aux' : 'mode');   // SERVER → AUX → RADIO
+    case 'source': if (hold) return srcOpen(); return send(m === 'server' ? 'aux' : 'mode');   // SERVER → AUX → RADIO
     case 'setup': return hold ? menuOpen() : frontNext();
     case 'play': if (!s.playing) send('sel'); return;
     case 'pause': case 'stop': if (s.playing) send('sel'); return;

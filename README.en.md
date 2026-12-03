@@ -71,7 +71,12 @@ They're the same as on the PC:
 - **PWR** switches off (GOOD BYE) and on (HELLO). Held, it sets the sleep timer (**SLEEP**): 15, 30, 60 or 90
   minutes, and again to clear it. At the end the radio fades out over 10 seconds and switches off, even with the screen
   off.
-- **MODE** goes from the radio to **USB**, **CD** and **SERVER**, and back to the radio.
+- **MODE** goes through the sources that are ready: **RADIO**, **USB**, **CD**, **SERVER**, **TEL** and **AUX** (it
+  skips one still to set up: no folder, no drive, not signed in to the server, or no permission). **MODE held for a
+  second** opens **FUENTE**: all six, how each one is (the folder, the disc, the server and whether Tailscale is off),
+  and touching one switches to it or asks for what it needs. From there too, **OTRA CARPETA** for USB and **SERVIDOR**
+  to sign in to another. On the big keys, the source's tab (USB ▾, SERVER ▾…) touched again, or held, and the
+  **FUENTE** key open the same menu.
 - **AUX** (the round key on the right) goes to another app's music: see [AUX](#aux-other-apps-music).
 
 ## The equalizer
@@ -108,8 +113,8 @@ Beside the quality, **LAST.FM** shows, lit red when a song goes. Your Last.fm pa
 
 ## USB and CD
 
-- **USB:** the music on a pendrive plugged in with an OTG adapter, or in a folder of the phone or its card. **MODE held
-  for a second** chooses it. Each folder with music is an album. ◀◀ ▶▶ change song, 1 to 6 (and 7 to 12 held) go to a
+- **USB:** the music on a pendrive plugged in with an OTG adapter, or in a folder of the phone or its card. **FUENTE → USB**
+  (MODE held) chooses it, and **OTRA CARPETA** changes it. Each folder with music is an album. ◀◀ ▶▶ change song, 1 to 6 (and 7 to 12 held) go to a
   song, **BAND** changes folder, **SCAN** is RAND and **LOC** is REP. The display shows each file's song, artist and
   album, and its quality (FLAC 24/96, MP3 320).
 - **CD:** a USB CD or DVD drive (OTG). The first time, Android asks whether Deck 90 may use it. Audio CDs play exactly
@@ -147,7 +152,11 @@ Like the DM-90 on the PC. The first time you choose SERVER with MODE, it asks fo
 `192.168.0.199:8096`), your user and your password. Deck 90 keeps the permission Jellyfin gives it, never the
 password. To sign in again, MÚSICA → SERVIDOR.
 
-- **SOURCE:** in SERVER, **MODE held for a second** (or the tabs at the top of MÚSICA) goes through **SERVIDOR** (your
+- **Away from home, with Tailscale:** if Tailscale is off on the phone, Deck 90 doesn't sit waiting for that address:
+  it tries the home one and looks for the server on the Wi-Fi by itself (Jellyfin answers who it is), and goes on with
+  the one that answers. If it doesn't find it, the display says **TAILSCALE OFF**: turn it on, or join the home Wi-Fi.
+
+- **TEL:** in **FUENTE** (MODE held), or with the tabs at the top of MÚSICA, you choose **SERVIDOR** (your
   Jellyfin), **TELÉFONO** (TEL: all the music in the phone's or tablet's memory and SD card, from the library Android
   already keeps, with artists, albums and covers; the first time Android asks for permission to read it) and **USB**.
   What you copy to the phone shows up by itself. In the car, TEL is **TEL · MÚSICA DEL TELÉFONO**.

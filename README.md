@@ -70,7 +70,12 @@ Son las mismas que en la PC:
 - **PWR** apaga (GOOD BYE) y prende (HELLO). Mantenido, programa el apagado automático (**SLEEP**): 15, 30, 60 o 90
   minutos, y otra vez para sacarlo. Al final la radio baja sola en 10 segundos y se apaga, aunque la pantalla esté
   apagada.
-- **MODE** pasa de la radio a **USB**, al **CD** y a **SERVER**, y de vuelta a la radio.
+- **MODE** pasa por las fuentes que están listas: **RADIO**, **USB**, **CD**, **SERVER**, **TEL** y **AUX** (saltea
+  la que falta armar: sin carpeta, sin lectora, sin entrar al servidor o sin permiso). **MODE apretado un segundo** abre
+  **FUENTE**: las seis, cómo está cada una (la carpeta, el disco, el servidor y si Tailscale está apagado), y tocando
+  una pasa a esa o pide lo que le falta. Desde ahí también **OTRA CARPETA** para USB y **SERVIDOR** para entrar a
+  otro. En las teclas grandes, la pestaña de la fuente (USB ▾, SERVER ▾…) tocada otra vez, o apretada, y la tecla
+  **FUENTE** abren el mismo menú.
 - **AUX** (el botón redondo de la derecha) pasa a la música de otra app: ver [AUX](#aux-la-música-de-otras-apps).
 
 ## El ecualizador
@@ -110,7 +115,7 @@ pasa por Deck 90.
 ## USB y CD
 
 - **USB:** la música de un pendrive enchufado con un adaptador OTG, o de una carpeta del celular o de la tarjeta.
-  **MODE apretado un segundo** la elige. Cada carpeta con música es un disco. ◀◀ ▶▶ pasan de tema, 1 a 6 (y 7 a 12
+  **FUENTE → USB** (MODE apretado) la elige, y **OTRA CARPETA** la cambia. Cada carpeta con música es un disco. ◀◀ ▶▶ pasan de tema, 1 a 6 (y 7 a 12
   manteniendo) van a un tema, **BAND** pasa de carpeta, **SCAN** es RAND y **LOC** es REP. El display muestra el tema,
   el artista y el disco de cada archivo, y la calidad (FLAC 24/96, MP3 320).
 - **CD:** una lectora de CD o DVD por USB (OTG). La primera vez Android pregunta si Deck 90 puede usarla. Los CD de
@@ -148,7 +153,11 @@ Como el DM-90 de la PC. La primera vez que elegís SERVER con MODE, pide la dire
 `192.168.0.199:8096`), el usuario y la contraseña. Deck 90 guarda el permiso que le da Jellyfin, nunca la contraseña.
 Para entrar de nuevo, MÚSICA → SERVIDOR.
 
-- **SOURCE:** en SERVER, **MODE apretado un segundo** (o las pestañas de arriba de MÚSICA) pasa por **SERVIDOR** (tu
+- **Fuera de casa, con Tailscale:** si Tailscale está apagado en el celular, Deck 90 no se queda esperando esa
+  dirección: prueba la de casa y busca el servidor en el Wi-Fi solo (Jellyfin contesta quién es), y sigue con la que
+  contesta. Si no lo encuentra, el display dice **TAILSCALE OFF**: prendelo, o conectate al Wi-Fi de casa.
+
+- **TEL:** en **FUENTE** (MODE apretado), o con las pestañas de arriba de MÚSICA, se elige **SERVIDOR** (tu
   Jellyfin), **TELÉFONO** (TEL: toda la música de la memoria del celular o la tablet y de la tarjeta SD, de la
   biblioteca que Android ya tiene armada, con artistas, discos y tapas; la primera vez Android pide permiso para leerla)
   y **USB**. Lo que copies al teléfono aparece solo. En el auto, TEL está como **TEL · MÚSICA DEL TELÉFONO**.

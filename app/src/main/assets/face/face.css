@@ -353,6 +353,19 @@ body:is([data-view=vu], [data-view=spec]) :is(.pad-bands, .pad-mems) { display: 
 .now-lfm.on { display: inline-block; }
 .now-lfm.hit { color: #fff; background: #d51007; border-color: #ff5a4a; box-shadow: 0 0 10px #ff3b2f; }
 .menu-card { max-height: 100%; overflow-y: auto; }
+/* 0.1.56: FUENTE: six big keys, two by two; the one playing lit, one not set up yet quieter, with what it needs */
+.src-card { max-height: 100%; overflow-y: auto; }
+.src-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.src { position: relative; appearance: none; display: grid; align-content: center; gap: 6px; min-height: 96px; padding: 12px 14px; text-align: left;
+  border: 1px solid #070809; border-radius: 6px; color: var(--ivory);
+  background: linear-gradient(#3b3f40 0%, #272a2c 10%, #1e2123 49%, #141618 52%, #0c0d0e 100%); box-shadow: inset 0 1px #ffffff3b, 0 1px 2px #000b; }
+.src b { font: 400 22px/1 var(--mono); letter-spacing: .12em; color: var(--amber); }
+.src small { font: 13px/1.3 var(--sans, sans-serif); color: #aebd9b; }
+.src.on { border-color: var(--cyan); box-shadow: inset 0 0 0 1px var(--cyan), 0 0 12px #5ff2dc55; }
+.src.on b { color: var(--cyan); }
+.src.off b { color: #8d8a7c; }
+.src i { justify-self: start; margin-top: 2px; font: 700 12px/1 var(--mono); letter-spacing: .08em; padding: 9px 12px; border: 1px solid #4c4840;
+  border-radius: 4px; color: #aebd9b; font-style: normal; background: #0b0d0e; }
 .menu-go, .lfm-go button, .lfm-links button { appearance: none; min-height: 46px; border: 1px solid #070809; border-radius: 5px; color: var(--ivory);
   background: linear-gradient(#3b3f40 0%, #272a2c 10%, #1e2123 49%, #141618 52%, #0c0d0e 100%); box-shadow: inset 0 1px #ffffff3b, 0 1px 2px #000b;
   font: 400 15px/1 var(--mono); letter-spacing: .08em; }
