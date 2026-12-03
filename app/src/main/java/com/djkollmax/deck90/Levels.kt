@@ -7,7 +7,9 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.pow
@@ -23,7 +25,7 @@ import kotlin.math.sqrt
 @UnstableApi
 object Levels : TeeAudioProcessor.AudioBufferSink {
     const val SPECTRUM_BANDS = 28
-    private const val N = 2048
+    private const val N = 4096                                      // 0.1.59: as the PC's analyser (10.8 Hz a bin: the bass bands apart)
     private const val BLOCK = 512                                    // frames per measured block (~12 ms at 44.1 kHz)
     private const val RING = 256                                     // blocks kept: ~3 s, more than any lead
     private var encoding = C.ENCODING_INVALID
@@ -137,7 +139,12 @@ object Levels : TeeAudioProcessor.AudioBufferSink {
         val lo = 40.0; val hi = minOf(16000.0, rate / 2.0)
         for (k in 0 until SPECTRUM_BANDS) {
             val f0 = lo * (hi / lo).pow(k.toDouble() / SPECTRUM_BANDS); val f1 = lo * (hi / lo).pow((k + 1.0) / SPECTRUM_BANDS)
-            val i0 = (f0 * N / rate).toInt().coerceIn(1, N / 2 - 1); val i1 = (f1 * N / rate).toInt().coerceIn(i0, N / 2 - 1)
+            // 0.1.59: the bins whose middle is in the band (a band narrower than a bin: the bin nearest its middle); the
+            // bins counted were the ones under its edges, one below it included
+            val bw = rate.toDouble() / N
+            var i0 = ceil(f0 / bw).toInt(); var i1 = floor(f1 / bw).toInt()
+            if (i1 < i0) { i0 = Math.round(sqrt(f0 * f1) / bw).toInt(); i1 = i0 }
+            i0 = i0.coerceIn(1, N / 2 - 1); i1 = i1.coerceIn(i0, N / 2 - 1)
             var e = 0.0
             for (i in i0..i1) e = max(e, re[i] * re[i] + im[i] * im[i])
             out[k] = (10 * log10(e / (N * N / 16.0) + 1e-12)).toFloat()   // ≈ dBFS of a sine in that band
@@ -188,10 +195,19 @@ object Levels : TeeAudioProcessor.AudioBufferSink {
     }
 
     // peaks then RMS: "pl,pr,rl,rr"
+    // 0.1.59: the RMS over the last 8 blocks (4096 frames, ~93 ms: the PC's VU window; one block of 12 ms made the needles
+    // shiver), the peaks of the block heard
     fun now(at: Long = System.currentTimeMillis()): String {
         val i = heard(at); if (i < 0) return "0,0,0,0"
-        return "${vals[i * 4]},${vals[i * 4 + 1]},${vals[i * 4 + 2]},${vals[i * 4 + 3]}"
+        var l = 0.0; var r = 0.0; var n = 0
+        for (k in 0 until VU_BLOCKS) {
+            val j = ((i - k) % RING + RING) % RING
+            if (heardAt[j] == Long.MAX_VALUE || heardAt[j] > heardAt[i]) break
+            l += vals[j * 4 + 2].toDouble().let { it * it }; r += vals[j * 4 + 3].toDouble().let { it * it }; n++
+        }
+        return "${vals[i * 4]},${vals[i * 4 + 1]},${sqrt(l / n).toFloat()},${sqrt(r / n).toFloat()}"
     }
+    private const val VU_BLOCKS = 8
     @Volatile private var askedAt = 0L
     // 0.1.58: EVEN LEVEL's measure only while it's wanted (the radio playing with it on: RadioService says)
     @Volatile var loudOn = false

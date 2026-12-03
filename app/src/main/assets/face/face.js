@@ -633,7 +633,7 @@ let dmMeterHeld = false;
 
 const db = x => x > 0 ? 20 * Math.log10(x) : -90;
 let avg = -24, at = 0;
-const vu = { l: -20, r: -20, ref: -22, peakL: 0, peakR: 0 };
+const vu = { l: -20, r: -20, vl: 0, vr: 0, rms: -18, peakL: 0, peakR: 0 };
 const SB = 28, BARS = 14;                                          // measured in 28 bands, shown as 14 wide bars (each the louder of two)
 const sp = { bar: new Float32Array(BARS), peak: new Float32Array(BARS), hold: new Float32Array(BARS), top: -24 };
 const fc = k => 40 * Math.pow(400, (k + .5) / SB);                 // a band's middle: 40 Hz × 400^…, up to 16 kHz
@@ -696,12 +696,22 @@ document.fonts?.ready.then(() => { dirty = true; });                 // 0.1.29: 
 // VU calibration and ballistics.
 const VU_MARKS = [-20, -10, -7, -5, -3, -2, -1, 0, 1, 2, 3];
 const vuPos = v => Math.max(-0.03, Math.min(1.06, (Math.pow(10, v / 20) - 0.1) / (Math.pow(10, 3 / 20) - 0.1)));
+// 0.1.59: as the PC's VU (src/ui/app/audio.js tickVU, loop.js AUTO). The RMS over ~93 ms (the app's 4096 frames);
+// AUTO: 0 VU follows the music slowly (6 s), the needles living around −4 VU whether a quiet 70s master or a loud one
+// plays; the needle a damped spring (ωn 17 rad/s, ζ 0.8): ~300 ms to rise, with a moving coil's slight overshoot; the
+// PEAK lamp lit a quarter second for the needle in the red (+1 VU) or a peak within 3 dB of full scale
+function vuSpring(key, vel, target, dt) {
+  const T = dt / 1000, steps = Math.max(1, Math.ceil(T / 0.004)), h = T / steps, wn = 17, z = 0.8;
+  for (let i = 0; i < steps; i++) { const a = wn * wn * (target - vu[key]) - 2 * z * wn * vu[vel]; vu[vel] += a * h; vu[key] += vu[vel] * h; }
+  if (vu[key] < -70) { vu[key] = -70; vu[vel] = 0; }
+  if (vu[key] > 6) { vu[key] = 6; vu[vel] = 0; }                  // the pin stop
+}
 function vuFrame(rl, rr, pl, pr, dt, W, H) {
   const dl = db(rl), dr = db(rr), loud = Math.max(dl, dr);
-  if (loud > -60) vu.ref += (loud - vu.ref) * (1 - Math.exp(-dt / 4000));
-  const k = 1 - Math.exp(-dt / 95);                                  // about the 300 ms a VU needle takes
-  vu.l += (Math.max(-26, dl - vu.ref - 2) - vu.l) * k; vu.r += (Math.max(-26, dr - vu.ref - 2) - vu.r) * k;
-  vu.peakL = pl >= .97 ? 350 : Math.max(0, vu.peakL - dt); vu.peakR = pr >= .97 ? 350 : Math.max(0, vu.peakR - dt);
+  if (loud > -55) vu.rms += (loud - vu.rms) * (1 - Math.exp(-dt / 6000));   // silence and fades left out
+  const ref = Math.max(4, Math.min(24, -vu.rms - 4));               // 0 VU = −ref dBFS
+  vuSpring('l', 'vl', Math.max(-70, dl + ref), dt); vuSpring('r', 'vr', Math.max(-70, dr + ref), dt);
+  vu.peakL = vu.l >= 1 || pl > .708 ? 250 : Math.max(0, vu.peakL - dt); vu.peakR = vu.r >= 1 || pr > .708 ? 250 : Math.max(0, vu.peakR - dt);
   drawNeedle(artwork.meters[0], vu.l, vu.peakL > 0);
   drawNeedle(artwork.meters[1], vu.r, vu.peakR > 0);
 }

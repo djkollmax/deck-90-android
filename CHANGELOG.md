@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.59
+
+- The meters as precise as the PC's. The VU: its RMS over ~93 ms (`Levels.now`, the last 8 blocks: one block of 12 ms
+  made the needles shiver and read low), the PC's needle (a damped spring, ωn 17 rad/s, ζ 0.8: ~300 ms to rise, a
+  moving coil's slight overshoot; it was an exponential in dB, 440 ms), its AUTO (0 VU following the music over 6 s,
+  the needles around −4 VU) and its PEAK lamp (+1 VU, or a peak within 3 dB of full scale). The spectrum: a 4096-point
+  FFT as the PC's analyser (10.8 Hz a bin: the bass bands apart, they shared bins), each band the bins whose middle is
+  in it (one under its lower edge was counted); a test reads a tone in every band at its level, within 1.6 dB.
+
 ## 0.1.58
 
 - A memory is checked once for a better stream of itself, as the PC does: after half a minute playing, with its format

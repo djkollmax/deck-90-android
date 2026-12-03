@@ -26,6 +26,28 @@ class LevelsTest {
         assertTrue("far bands quiet", b[0] < b[top] - 30)
     }
 
+    // 0.1.59: every band reads a tone in it at its level (a sine at half the scale in both channels: −6 dBFS), within
+    // the window's 1.5 dB (between two bins), and its neighbours lower; from 50 Hz up the bands are apart
+    @Test fun `the spectrum reads each band's tone at its level`() {
+        val lo = 40.0; val hi = 16000.0; val k = Levels.SPECTRUM_BANDS
+        for (b in 1 until k) {
+            val f = lo * Math.pow(hi / lo, (b + .5) / k)                   // the band's middle
+            Levels.feedForTest(FloatArray(8192 * 2) { i -> (0.5 * sin(2 * PI * f * (i / 2) / rate)).toFloat() }, rate, 2)
+            val bands = Levels.bandsForTest()
+            val top = bands.indices.maxByOrNull { bands[it] }!!
+            assertEquals("${f.toInt()} Hz lights its band", b, top)
+            assertEquals("${f.toInt()} Hz at −6 dBFS", -6.0, bands[b].toDouble(), 1.6)
+        }
+    }
+
+    // 0.1.59: the VU's RMS is over ~93 ms (8 blocks), as the PC's: a sine at half the scale reads 0.354 steady
+    @Test fun `the VU's RMS is steady over the PC's window`() {
+        val t0 = System.currentTimeMillis()
+        Levels.feedForTest(tone(8192, 0.5, 0.5), rate, 2)
+        val (_, _, rl, rr) = Levels.now(t0 + 190).split(",").map { it.toFloat() }
+        assertEquals(0.354f, rl, 0.005f); assertEquals(0.354f, rr, 0.005f)
+    }
+
     // 0.1.57: EVEN LEVEL's loudness, as BS.1770: a 1 kHz sine at −20 dBFS in both channels is −20 LUFS, in one −23
     @Test fun `the loudness is measured as BS_1770 (LUFS)`() {
         Levels.loudness()
