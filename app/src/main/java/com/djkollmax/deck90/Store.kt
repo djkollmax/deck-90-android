@@ -132,6 +132,9 @@ class Store(context: Context) {
         set(v) { p.edit().putBoolean("even", v).apply() }
     fun gain(st: Station): Float = p.getFloat("gain." + key(st), 0f)
     fun gainSet(st: Station, g: Float) { p.edit().putFloat("gain." + key(st), g).apply() }
+    // 0.1.58: a memory checked once for a better stream of itself (RadioService.hqTick)
+    fun hqChecked(st: Station): Boolean = p.getBoolean("hq." + key(st), false)
+    fun hqSet(st: Station) { p.edit().putBoolean("hq." + key(st), true).apply() }
 
     companion object {
         // 0.1.21: "aux" too (0.1.20 kept it but read it back as "radio", so AUX never took over the keys)

@@ -7,7 +7,7 @@ El estéreo de auto de los 90 de [Deck 90](https://github.com/djkollmax/deck-90)
 
 - **La radio** con las mismas bandas y memorias que en la PC (FM1 a FM5, HI-FI y AM, doce memorias por banda), **LOCAL**
   con las radios de donde estés y la búsqueda de radios de todo el mundo. Como en la PC, cada radio suena con su
-  mejor calidad (FLAC cuando la hay), todas a un **volumen parejo**, con el nombre del tema (también en los FLAC de
+  mejor calidad (FLAC cuando la hay; las memorias que ya tenías se revisan una vez por si hay una mejor), todas a un **volumen parejo**, con el nombre del tema (también en los FLAC de
   Radio Paradise), y si se corta la señal vuelve sola: apenas vuelve internet, o probando media hora.
 - **Tu música:** un pendrive (**USB**), los **CD** de una lectora por USB, la memoria del teléfono y tu servidor
   **Jellyfin** (**SERVER**), con las mismas listas que en la PC.

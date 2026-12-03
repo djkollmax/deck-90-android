@@ -106,10 +106,10 @@ object Levels : TeeAudioProcessor.AudioBufferSink {
                 val v = if (bytes == 2) b.short / 32768f else b.float
                 val a = abs(v)
                 if (c == 0) { bl = max(bl, a); sl += v * v } else if (c == 1) { br = max(br, a); sr += v * v }
-                if (c < 2) { mix += v; val k = kWeigh(c, v.toDouble()); kE += k * k }
+                if (c < 2) { mix += v; if (loudOn) { val k = kWeigh(c, v.toDouble()); kE += k * k } }
             }
             sample[sampleAt] = mix / minOf(2, channels); sampleAt = (sampleAt + 1) % N
-            frame++; bf++; kF++
+            frame++; bf++; if (loudOn) kF++
             if (bf == BLOCK) close((now + leadMs + frame * frameMs).toLong())
         }
     }
@@ -121,7 +121,9 @@ object Levels : TeeAudioProcessor.AudioBufferSink {
         val i = (written % RING).toInt()
         vals[i * 4] = bl.coerceAtMost(1f); vals[i * 4 + 1] = br.coerceAtMost(1f)
         vals[i * 4 + 2] = sqrt(sl / bf).toFloat().coerceAtMost(1f); vals[i * 4 + 3] = sqrt(sr / bf).toFloat().coerceAtMost(1f)
-        if (++sinceFft >= 2 || written == 0L) { sinceFft = 0; spectrum(lastBands) }   // ~43 a second
+        // ~43 a second, 0.1.58: only while someone looks at it (the face asked in the last 2 s): with the screen off or
+        // the app closed nothing is computed for nobody (the meters' peaks and RMS go on: they cost nothing)
+        if ((++sinceFft >= 2 || written == 0L) && heard - askedAt < 2_000 + leadMs) { sinceFft = 0; spectrum(lastBands) }
         System.arraycopy(lastBands, 0, bandsRing, i * SPECTRUM_BANDS, SPECTRUM_BANDS)
         heardAt[i] = heard
         written++
@@ -190,7 +192,11 @@ object Levels : TeeAudioProcessor.AudioBufferSink {
         val i = heard(at); if (i < 0) return "0,0,0,0"
         return "${vals[i * 4]},${vals[i * 4 + 1]},${vals[i * 4 + 2]},${vals[i * 4 + 3]}"
     }
+    @Volatile private var askedAt = 0L
+    // 0.1.58: EVEN LEVEL's measure only while it's wanted (the radio playing with it on: RadioService says)
+    @Volatile var loudOn = false
     fun spectrumNow(at: Long = System.currentTimeMillis()): String {
+        askedAt = at
         val i = heard(at); if (i < 0) return ""
         val sb = StringBuilder(SPECTRUM_BANDS * 6)
         for (k in 0 until SPECTRUM_BANDS) { if (k > 0) sb.append(','); sb.append(Math.round(bandsRing[i * SPECTRUM_BANDS + k] * 10) / 10f) }
@@ -203,7 +209,7 @@ object Levels : TeeAudioProcessor.AudioBufferSink {
         if (newStream) flush(sampleRate, channelCount, C.ENCODING_PCM_FLOAT)
         val bb = ByteBuffer.allocate(samples.size * 4).order(ByteOrder.nativeOrder())
         samples.forEach { bb.putFloat(it) }; bb.flip()
-        sinceFft = 1; handleBuffer(bb)
+        sinceFft = 1; askedAt = System.currentTimeMillis(); loudOn = true; handleBuffer(bb)
     }
     internal fun bandsForTest(): FloatArray { val i = ((written - 1) % RING).toInt(); return bandsRing.copyOfRange(i * SPECTRUM_BANDS, (i + 1) * SPECTRUM_BANDS) }
 }

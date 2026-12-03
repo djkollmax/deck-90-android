@@ -277,6 +277,7 @@ class RadioService : MediaLibraryService() {
             if (++ticks % 5 == 0) listPlace(false)
             scrobbleTick()
             rpTick()
+            hqTick()
             main.postDelayed(this, 3_000)
         }
     }
@@ -294,11 +295,12 @@ class RadioService : MediaLibraryService() {
     private var evenSaved = 0L
     private fun evenSet(v: Float) { evenVol = v; player.volume = v * Sleep.fade }
     private val evenTick = object : Runnable {
-        override fun run() { runCatching { evenStep() }; main.postDelayed(this, 500) }
+        override fun run() { runCatching { evenStep() }; main.postDelayed(this, if (player.isPlaying) 500 else 3_000) }   // 0.1.58: idle, rarely
     }
     private fun evenStep() {
         val l = Levels.loudness()
         val st = if (store.even && store.mode == "radio" && Now.power) radioStation() else null
+        Levels.loudOn = st != null && player.isPlaying                   // 0.1.58: measured only for this
         if (st == null) { evenKey = ""; if (evenVol != 1f) evenSet(1f); return }
         val key = (player.currentMediaItem?.mediaId ?: "") + "|" + st.q + "|" + st.cc
         if (key != evenKey) {                                          // a station came on: its known level first
@@ -343,6 +345,39 @@ class RadioService : MediaLibraryService() {
             val t = runCatching { RadioBrowser.rpNow(chan) }.getOrNull() ?: return@execute
             main.post { if (player.currentMediaItem?.mediaId == id && t != Now.song) { Now.song = t; Now.changed() } }
         }
+    }
+    // ═══ 0.1.58: a memory is checked once for a better stream of the same station, as the PC does (src/core/radio.js
+    // radioResolve): after half a minute playing, with what it plays known (format and bitrate), Radio Browser's best of
+    // that name; clearly better (1.2× its worth: FLAC over anything, AAC 320 over MP3 128) it plays from the next time
+    // the memory is tuned (the one playing isn't cut). A better one that doesn't answer falls back to the old by itself
+    private fun hqTick() {
+        if (!player.isPlaying || store.mode != "radio" || playingSince == 0L || System.currentTimeMillis() - playingSince < 30_000) return
+        val st = radioStation() ?: return
+        if (store.hqChecked(st)) return
+        val now = Resolver.urlOf(st) ?: return
+        val (codec, kbps) = playingQuality() ?: return
+        store.hqSet(st)
+        if (codec == "FLAC") return                                      // nothing better
+        background.execute {
+            val top = runCatching { RadioBrowser.find(st.q, st.cc).firstOrNull { RadioBrowser.fits(st.q, it.name) } }.getOrNull() ?: return@execute
+            if (top.url != now && RadioBrowser.score(top.codec, top.bitrate) > 1.2 * RadioBrowser.score(codec, kbps)) {
+                android.util.Log.i("Deck90", "radio: a better stream for ${st.name}, ${top.codec} ${top.bitrate} (was $codec $kbps)")
+                store.resolvedSet(st, top.url)
+            }
+        }
+    }
+    // what plays now: its format and bitrate (the stream's own word, icy-br, when the decoder doesn't say); null unknown
+    private fun playingQuality(): Pair<String, Int>? {
+        val f = player.currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO }?.getTrackFormat(0) ?: return null
+        val codec = when (f.sampleMimeType) {
+            androidx.media3.common.MimeTypes.AUDIO_FLAC -> "FLAC"; androidx.media3.common.MimeTypes.AUDIO_AAC -> "AAC"
+            androidx.media3.common.MimeTypes.AUDIO_MPEG -> "MP3"; androidx.media3.common.MimeTypes.AUDIO_OPUS -> "OPUS"
+            androidx.media3.common.MimeTypes.AUDIO_VORBIS -> "OGG"; else -> return null
+        }
+        if (codec == "FLAC") return codec to 0
+        val icy = f.metadata?.let { m -> (0 until m.length()).map { m.get(it) }.filterIsInstance<androidx.media3.extractor.metadata.icy.IcyHeaders>().firstOrNull() }
+        val kbps = if (f.bitrate > 0) f.bitrate / 1000 else if ((icy?.bitrate ?: 0) > 0) icy!!.bitrate / 1000 else return null
+        return codec to kbps
     }
     private fun scrobbleTick() {
         val now = System.currentTimeMillis(); val played = if (tickAt > 0 && player.isPlaying) now - tickAt else 0; tickAt = now

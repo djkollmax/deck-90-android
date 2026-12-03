@@ -652,6 +652,7 @@ function ddSpectrum(str, dt) {
   for (let b = 0; b < 20; b++) dd.out[b] = Math.max(0, Math.min(1, (dd.out[b] - (dd.top - 44)) / 44));
   return dd.out;
 }
+let stillFor = 0, stillMode = '';
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = at ? Math.min(200, now - at) : 16; at = now;
@@ -672,7 +673,12 @@ function frame(now) {
     dm.setLevels(f(dl), f(dr));
   }
   if (mode === 'radio') return;
+  // 0.1.58: nothing playing for 4 s (the needles on their stop, the bars down): the meters aren't drawn again until
+  // something plays or changes them (60 drawings a second of the same picture, for nothing)
+  stillFor = on ? 0 : stillFor + dt;
   const d = Math.min(2, window.devicePixelRatio || 1);           // 2× is sharp on a phone; more only costs frames
+  if (stillFor > 4000 && !dirty && artwork?.d === d && stillMode === mode) return;
+  stillMode = mode;
   if (dirty || artwork?.d !== d) {
     dirty = false;
     artwork = buildArtwork(d);

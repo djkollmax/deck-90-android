@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.58
+
+- A memory is checked once for a better stream of itself, as the PC does: after half a minute playing, with its format
+  and bitrate known (the decoder's, or icy-br), Radio Browser's best of that name; 1.2× better and it plays from the next
+  tuning (`RadioService.hqTick`, `Store.hqChecked`). FLAC isn't checked.
+- Less work for nobody, nothing seen or heard changes: the spectrum's FFT only while the face asks for it (screen off,
+  app closed, a view without it: none); EVEN LEVEL's K-weighting only for the radio playing with it on
+  (`Levels.loudOn`), its tick every 3 s while nothing plays; the meters' canvas not drawn again 4 s after the sound
+  stopped, until it plays or changes.
+
 ## 0.1.57
 
 - Radio Browser: nl1 and at1 are gone; its own server list (`all.api…/json/servers`) is asked once a day and tried

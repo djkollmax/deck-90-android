@@ -7,7 +7,8 @@ The '90s car stereo of [Deck 90](https://github.com/djkollmax/deck-90), on the p
 
 - **The radio** with the same bands and memories as on the PC (FM1 to FM5, HI-FI and AM, twelve memories per band),
   **LOCAL** with the stations where you are, and a search of stations from all over the world. As on the PC, each
-  station plays in its best quality (FLAC when there is one), all at an **even volume**, with the song's name (Radio
+  station plays in its best quality (FLAC when there is one; the memories you already had are checked once for a better
+  one), all at an **even volume**, with the song's name (Radio
   Paradise's FLAC mixes too), and when the signal drops it comes back by itself: as soon as the internet is back, or
   trying for half an hour.
 - **Your music:** a pendrive (**USB**), **CDs** in a USB drive, the phone's own music and your **Jellyfin** server
