@@ -75,7 +75,8 @@ Son las mismas que en la PC:
   QUEUE y SEARCH. **SOURCE** pasa por RADIO, USB, CD, SERVER y AUX (apretado, lo mismo que MODE apretado). **EQ**
   abre el ecualizador, **DIMMER** y **COLOR** cambian el brillo y el color del display, y **FRONT** pasa al frente
   siguiente (apretado: el menú). Arriba tiene una franja con el espectro: tocándola pasa al VU y vuelve; apretada,
-  cambia el diseño. Parada la tablet, abajo siguen las teclas grandes.
+  cambia el diseño. Con la tablet parada queda el DM-90 solo, más alto, con una lista más larga y el VU o el espectro
+  grandes arriba; en el celular parado, abajo siguen las teclas grandes. En la radio los números dicen PRESET.
 - Cómo dejaste el frente (cuál es, sus colores, brillos y vistas) lo guarda también la app, así no se pierde.
 - **PWR** apaga (GOOD BYE) y prende (HELLO). Mantenido, programa el apagado automático (**SLEEP**): 15, 30, 60 o 90
   minutos, y otra vez para sacarlo. Al final la radio baja sola en 10 segundos y se apaga, aunque la pantalla esté

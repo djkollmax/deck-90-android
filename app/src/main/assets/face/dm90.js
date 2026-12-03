@@ -3,12 +3,14 @@
 //  DM-90 DIGITAL MUSIC SERVER (7.10.0): the faceplate of the rack's music unit, double height (1200 × 560), in the
 //  DT-90 and DC-90's materials (their metal, keys, screws and VFD, the same glyphs). It only draws and says what was
 //  touched; ui/jukebox/jukebox.js gives it the song and the list and does what the keys ask.
-//    const dm = new Deck90Music(container, { theme: 'silver' | 'black' });
+//    const dm = new Deck90Music(container, { theme: 'silver' | 'black', rows: 10 });   7.10.45: rows 10–40 (more: a
+//      taller unit, its list longer, the keys and knob lower; the phone app's DM-90 front standing up)
 //    dm.setNow({ title, artist, quality, index, total, elapsed, duration, playing, paused, online })
 //    dm.setList({ header, right, rows: [{ text, sub, end, playing }], cursor, top, count })   // rows: the visible ones
 //    dm.setSource(active, have)   7.10.24: SERVER, PC or USB lit on the display (active: 'server' | 'pc' | 'usb'; have:
 //      { server, pc, usb } the ones there are, a little brighter than the rest)
 //    dm.setCover(url)   7.10.25: the album's cover in the display's own dots (7.10.27: 40 × 40, four brightnesses), at the left of the title ('' none)
+//    dm.setTrackWord(word)   7.10.45: the word over the track's digits (TRACK by default)
 //    dm.setModes({ repeat, shuffle }); dm.setView(key); dm.setLevels(l, r); dm.setPower(on); dm.setTheme(t); dm.setDimmer(0–2)
 //    dm.onKey((key, { hold, index, double, delta, fraction }) => …)   keys: the ids in LAYOUT.keys, 'row' (a list
 //      row clicked: index is its place among the visible rows), 'wheel' (the knob or the list: delta in rows),
@@ -122,10 +124,10 @@ function grainMarkup(label) {
   return paths;
 }
 
-function buildFaceplate(p) {
+function buildFaceplate(p, extra = 0) {
   const label = css('label', '#313332'), dim = css('label-dim', '#666c68'), edge = css('edge', '#838d86');
   const top = 'var(--face-top,var(--face,var(--_d90-face-top,#deded8)))', face = css('face', '#bfc3bc'), bottom = 'var(--face-bottom,var(--face,var(--_d90-face-bottom,#8e968e)))';
-  const H = 560, DY = 36, DH = 386;
+  const H = 560 + extra, DY = 36, DH = 386 + extra;   // 7.10.45: taller by `extra` for more rows (the list grows)
   return `<defs>
     <linearGradient id="${p}-chassis-metal" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#626a64"/><stop offset=".009" stop-color="#232a25"/><stop offset=".04" stop-color="#151b17"/>
@@ -188,7 +190,7 @@ function buildFaceplate(p) {
     <g font-family="Arial,Helvetica,sans-serif" fill="${dim}" font-size="7.1" letter-spacing="1.35">
       <text x="1153" y="23" text-anchor="end">JELLYFIN · PC · USB</text>
       <text x="75" y="${H - 9}" text-anchor="middle" font-size="6.1">STANDBY</text>
-      <text x="1100" y="540" text-anchor="middle" font-size="6.1">SELECT</text>
+      <text x="1100" y="${540 + extra}" text-anchor="middle" font-size="6.1">SELECT</text>
     </g>
     <path d="M35 31H1165" stroke="#050b07" stroke-opacity=".25" stroke-width=".7"/>
     <path d="M35 31.65H1165" stroke="#fff" stroke-opacity=".19" stroke-width=".5"/>
@@ -198,15 +200,15 @@ function buildFaceplate(p) {
     <rect x="41.2" y="${DY + 5}" width="1117.6" height="${DH - 10}" rx="2.5" fill="url(#${p}-glass)"/>
     <path d="M45 ${DY + 5.3}H1155" stroke="#d9eee2" stroke-opacity=".14" stroke-width=".55"/>
     <path d="M45 ${DY + DH - 4.75}H1155" stroke="#9fb7a6" stroke-opacity=".23" stroke-width=".6"/>
-    <path d="M35 433.2H1165" stroke="#050c07" stroke-width=".6" stroke-opacity=".27"/>
-    <path d="M35 433.85H1165" stroke="#fff" stroke-width=".42" stroke-opacity=".19"/>
+    <path d="M35 ${433.2 + extra}H1165" stroke="#050c07" stroke-width=".6" stroke-opacity=".27"/>
+    <path d="M35 ${433.85 + extra}H1165" stroke="#fff" stroke-width=".42" stroke-opacity=".19"/>
     <use href="#${p}-rack-screw" x="17" y="16"/><use href="#${p}-rack-screw" x="1183" y="16"/>
     <use href="#${p}-rack-screw" x="17" y="${H - 16}"/><use href="#${p}-rack-screw" x="1183" y="${H - 16}"/>
   </g>`;
 }
 
 class Deck90Music {
-  constructor(container, { theme = 'silver' } = {}) {
+  constructor(container, { theme = 'silver', rows = ROWS } = {}) {
     if (!container || !container.appendChild) throw new TypeError('Deck90Music needs a container element.');
     this.root = container; global.__deck90MusicCount = (global.__deck90MusicCount || 0) + 1; this.prefix = 'deck90dm-' + global.__deck90MusicCount;
     this._state = { theme: theme === 'black' ? 'black' : 'silver', powered: true, view: '',
@@ -214,10 +216,12 @@ class Deck90Music {
       list: { header: '', right: '', rows: [], cursor: -1, top: 0, count: 0 }, levels: { left: 0, right: 0 } };
     this._callbacks = new Set(); this._presses = new Map(); this._listeners = []; this._cache = {}; this._meterCounts = { left: -1, right: -1 };
     this._frame = null; this._remain = true; this._knobAngle = 0;
-    this.svg = node('svg', { xmlns: SVG_NS, viewBox: '0 0 1200 560', width: '100%', preserveAspectRatio: 'xMidYMid meet', role: 'group', 'aria-label': 'DECK 90 DM-90 Digital Music Server' });
+    // 7.10.45: rows: the list's rows (10 to 40); past 10 the unit is taller, its keys and knob lower
+    this._rows = Math.max(ROWS, Math.min(40, Math.trunc(Number(rows)) || ROWS)); this._extra = (this._rows - ROWS) * ROW_H; this._h = 560 + this._extra;
+    this.svg = node('svg', { xmlns: SVG_NS, viewBox: '0 0 1200 ' + this._h, width: '100%', preserveAspectRatio: 'xMidYMid meet', role: 'group', 'aria-label': 'DECK 90 DM-90 Digital Music Server' });
     Object.assign(this.svg.style, { width: '100%', height: 'auto', display: 'block', userSelect: 'none' });
     this._applyTheme();
-    this.svg.innerHTML = buildFaceplate(this.prefix);
+    this.svg.innerHTML = buildFaceplate(this.prefix, this._extra);
     this._display = node('g', { 'data-role': 'display', 'aria-hidden': 'true', filter: `url(#${this.prefix}-vfd-glow)` });
     this.svg.append(this._display);
     this._buildDisplay(); this._buildKeys(); this._buildKnob();
@@ -236,7 +240,7 @@ class Deck90Music {
   setList(u = {}) {
     const l = this._state.list;
     for (const k of ['header', 'right']) if (k in u) l[k] = clean(u[k]);
-    if (Array.isArray(u.rows)) l.rows = u.rows.slice(0, ROWS).map(r => ({ text: clean(r.text), sub: clean(r.sub), end: clean(r.end), playing: !!r.playing, dim: !!r.dim }));
+    if (Array.isArray(u.rows)) l.rows = u.rows.slice(0, this._rows).map(r => ({ text: clean(r.text), sub: clean(r.sub), end: clean(r.end), playing: !!r.playing, dim: !!r.dim }));
     for (const k of ['cursor', 'top', 'count']) if (k in u) l[k] = Number(u[k]) | 0;
     this._renderList(); return this;
   }
@@ -293,6 +297,8 @@ class Deck90Music {
     img.src = url;
     return this;
   }
+  // 7.10.45: the word over the track's digits (TRACK; the phone app's radio says PRESET)
+  setTrackWord(word) { const w = clean(word || 'TRACK').toUpperCase().slice(0, 8); if (w !== this._trackWordNow) { this._trackWordNow = w; this._trackWord.setAttribute('d', dotsPath(w, 278, 53, 1.4)); } return this; }
   setView(key) { this._state.view = VIEW_KEYS.includes(key) ? key : ''; this._updateLeds(); return this; }
   setTimeMode(mode) { this._remain = mode !== 'elapsed'; this._cache.time = null; this._renderNow(); return this; }
   setLevels(left, right) { this._state.levels = { left: clamp(left), right: clamp(right) }; this._paintLevels(); return this; }
@@ -307,7 +313,7 @@ class Deck90Music {
   }
   setPower(on) { this._state.powered = !!on; this._paintDim(); this._powerLed.setAttribute('fill', on ? LIT : DIM); this._paintLevels(); this._updateLeds(); this._schedule(); return this; }
   setTheme(theme) { this._state.theme = theme === 'black' ? 'black' : 'silver'; this._applyTheme(); return this; }
-  rows() { return ROWS; }
+  rows() { return this._rows; }
   _emit(key, info = {}) { for (const cb of [...this._callbacks]) cb(key, Object.assign({ hold: false }, info)); }
   _listen(t, type, cb, opt) { t.addEventListener(type, cb, opt); this._listeners.push([t, type, cb, opt]); }
   _applyTheme() {
@@ -333,7 +339,7 @@ class Deck90Music {
     const D = this._display, p = this.prefix;
     this._timeDigits = this._digits(58, 54, 4, 1.23, true);
     this._minus = node('rect', { x: 42, y: 83, width: 11, height: 5, rx: 1, fill: DIM }); D.append(this._minus);
-    D.append(this._text('TRACK', 278, 53, 1.4));
+    this._trackWord = this._text('TRACK', 278, 53, 1.4); D.append(this._trackWord);
     this._trackDigits = this._digits(276, 80, 4, .55, false);      // 7.10.13: four digits (SHUFFLE ALL queues thousands)
     this._total = node('path', { fill: LIT }); D.append(this._total);
     // 7.10.24: the source, as a 90s unit's input lamps
@@ -365,14 +371,14 @@ class Deck90Music {
     this._header = node('path', { fill: LIT }); this._headerRight = node('path', { fill: LIT }); D.append(this._header, this._headerRight);
     this._rowBar = node('rect', { x: 46, y: 0, width: 1092, height: 21, rx: 2, fill: LIT, opacity: 0 }); D.append(this._rowBar);
     this._rowNodes = [];
-    for (let i = 0; i < ROWS; i++) {
+    for (let i = 0; i < this._rows; i++) {
       const y = ROW_Y + i * ROW_H;
       const hit = node('rect', { x: 44, y: y - 4, width: 1096, height: ROW_H, fill: 'transparent', 'data-row': i });
       hit.style.cursor = 'pointer';
       const mark = node('path', { fill: LIT }), main = node('path', { fill: LIT }), sub = node('path', { fill: LIT, opacity: .9 }), end = node('path', { fill: LIT });   // 7.10.3: brighter
       D.append(mark, main, sub, end); this._rowNodes.push({ y, mark, main, sub, end, hit });
     }
-    D.append(node('rect', { x: 1143, y: ROW_Y - 3, width: 6, height: ROWS * ROW_H - 4, rx: 1.5, fill: DIM }));
+    D.append(node('rect', { x: 1143, y: ROW_Y - 3, width: 6, height: this._rows * ROW_H - 4, rx: 1.5, fill: DIM }));
     this._thumb = node('rect', { x: 1143, y: ROW_Y - 3, width: 6, height: 0, rx: 1.5, fill: LIT }); D.append(this._thumb);
     // the rows take clicks (the display ignores the pointer otherwise)
     this._hits = node('g', { 'data-role': 'list-rows' });
@@ -386,12 +392,12 @@ class Deck90Music {
     this._listen(this._hits, 'wheel', wheel, { passive: false });
     this._wheel = wheel;
     // 7.10.2: the scroll bar takes the pointer: a click on it jumps there, the thumb drags (a long list in a moment)
-    const H = ROWS * ROW_H - 4, bar = node('rect', { x: 1137, y: ROW_Y - 6, width: 21, height: H + 6, fill: 'transparent', 'data-role': 'scrollbar' });
+    const H = this._rows * ROW_H - 4, bar = node('rect', { x: 1137, y: ROW_Y - 6, width: 21, height: H + 6, fill: 'transparent', 'data-role': 'scrollbar' });
     bar.style.cursor = 'pointer'; this.svg.append(bar); this._bar = bar;
     const yOf = e => { const m = this.svg.getScreenCTM(); return m ? (e.clientY - m.f) / m.d : 0; };
     let grab = null;
     const seek = y => {
-      const l = this._state.list; if (l.count <= ROWS) return;
+      const l = this._state.list; if (l.count <= this._rows) return;
       const h = Number(this._thumb.getAttribute('height')) || 8, f = Math.max(0, Math.min(1, (y - grab - (ROW_Y - 3)) / Math.max(1, H - h)));
       this._emit('seek', { fraction: f });
     };
@@ -409,6 +415,7 @@ class Deck90Music {
   }
   _buildKeys() {
     this._buttons = {};
+    this._low = node('g', { transform: `translate(0 ${this._extra})` }); this.svg.append(this._low);   // 7.10.45: under a longer list
     const label = 'var(--key-label,var(--_d90-key-label,#d2d7d5))';
     const icons = { play: 'M-4-6L6 0L-4 6Z', stop: 'M-5-5H5V5H-5Z', pause: 'M-5-5H-1V5H-5ZM1-5H5V5H1Z', prev: 'M-7-5H-5V5H-7ZM-4 0L3-5V5ZM3 0L10-5V5Z', next: 'M7-5H9V5H7ZM-8-5L-1 0L-8 5ZM-1-5L6 0L-1 5Z' };
     for (const [key, b] of Object.entries(LAYOUT.keys)) {
@@ -425,7 +432,7 @@ class Deck90Music {
       }
       const led = node('rect', { x: b.x + 7, y: b.y + b.h - 3.6, width: b.w - 14, height: 1.2, fill: DIM, opacity: .25 }); g.append(led);
       this._buttons[key] = { g, face, led, icon, pressed: false, hover: false, focused: false };
-      this.svg.append(g);
+      this._low.append(g);
       const start = (e, kind) => {
         if (kind === 'pointer' && e.button !== undefined && e.button !== 0) return;
         if (this._presses.has(key)) return;
@@ -448,7 +455,7 @@ class Deck90Music {
       this._listen(g, 'keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) start(e, 'keyboard'); } });
       this._listen(g, 'keyup', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); finish(e); } });
     }
-    this._powerLed = node('circle', { cx: 125, cy: 456.5, r: 2.2, fill: LIT }); this.svg.append(this._powerLed);
+    this._powerLed = node('circle', { cx: 125, cy: 456.5, r: 2.2, fill: LIT }); this._low.append(this._powerLed);
   }
   // the SELECT knob: turning it (the wheel, or dragging up and down) moves through the list
   _buildKnob() {
@@ -461,20 +468,20 @@ class Deck90Music {
     for (let i = 0; i < 36; i++) { const a = i * Math.PI / 18; grip.append(node('path', { d: `M${k.cx + Math.cos(a) * (k.r - 6)} ${k.cy + Math.sin(a) * (k.r - 6)}L${k.cx + Math.cos(a) * (k.r - 1.5)} ${k.cy + Math.sin(a) * (k.r - 1.5)}`, stroke: '#fff', 'stroke-opacity': .12, 'stroke-width': 1 })); }
     this._knobMark = node('line', { x1: k.cx, y1: k.cy - k.r + 9, x2: k.cx, y2: k.cy - k.r + 19, stroke: LIT, 'stroke-width': 2.4, 'stroke-linecap': 'round' });
     g.append(grip, node('circle', { cx: k.cx, cy: k.cy, r: k.r * .55, fill: 'none', stroke: '#fff', 'stroke-opacity': .08 }), this._knobMark);
-    this.svg.append(g); this._knob = g;
+    this._low.append(g); this._knob = g;
     this._listen(g, 'wheel', this._wheel, { passive: false });
     let dragY = null, acc = 0;
     this._listen(g, 'pointerdown', e => { dragY = e.clientY; acc = 0; try { g.setPointerCapture(e.pointerId); } catch (_) {} });
     this._listen(g, 'pointermove', e => {
       if (dragY === null) return;
-      const box = this.svg.getBoundingClientRect(), unit = 14 * box.height / 560;   // 14 px of the drawing a row
+      const box = this.svg.getBoundingClientRect(), unit = 14 * box.height / this._h;   // 14 px of the drawing a row
       acc += (e.clientY - dragY) / unit; dragY = e.clientY;
       const n = Math.trunc(acc); if (n) { acc -= n; this._turnKnob(n); this._emit('wheel', { delta: n }); }
     });
     const up = () => { dragY = null; };
     this._listen(g, 'pointerup', up); this._listen(g, 'pointercancel', up);
     this._listen(g, 'keydown', e => {
-      const d = { ArrowDown: 1, ArrowUp: -1, PageDown: ROWS, PageUp: -ROWS }[e.key];
+      const d = { ArrowDown: 1, ArrowUp: -1, PageDown: this._rows, PageUp: -this._rows }[e.key];
       if (d) { e.preventDefault(); e.stopPropagation(); this._turnKnob(d); this._emit('wheel', { delta: d }); }
     });
   }
@@ -536,7 +543,7 @@ class Deck90Music {
     this._header.setAttribute('d', dotsPath(fit(l.header, 64), 52, 154, 1.65));
     const right = fit(l.right, 36);
     this._headerRight.setAttribute('d', dotsPath(right, 1146 - [...right].length * 9.9 + 1.65, 154, 1.65));
-    for (let i = 0; i < ROWS; i++) {
+    for (let i = 0; i < this._rows; i++) {
       const r = l.rows[i], n = this._rowNodes[i], sel = r && l.top + i === l.cursor;
       n.mark.setAttribute('d', r ? dotsPath(sel ? '>' : r.playing ? '*' : '', 52, n.y, PITCH) : '');
       n.main.setAttribute('d', r ? dotsPath(fit(r.text, r.sub ? COLS.main.max : 88), COLS.main.x, n.y, PITCH) : '');
@@ -549,9 +556,9 @@ class Deck90Music {
       if (sel) { this._rowBar.setAttribute('y', n.y - 3.2); this._rowBar.setAttribute('opacity', .15); }
     }
     if (!(l.cursor >= l.top && l.cursor < l.top + l.rows.length)) this._rowBar.setAttribute('opacity', 0);
-    const H = ROWS * ROW_H - 4, h = l.count > ROWS ? Math.max(14, H * ROWS / l.count) : 0;
+    const R = this._rows, H = R * ROW_H - 4, h = l.count > R ? Math.max(14, H * R / l.count) : 0;
     this._thumb.setAttribute('height', h);
-    this._thumb.setAttribute('y', ROW_Y - 3 + (l.count > ROWS ? (H - h) * l.top / Math.max(1, l.count - ROWS) : 0));
+    this._thumb.setAttribute('y', ROW_Y - 3 + (l.count > R ? (H - h) * l.top / Math.max(1, l.count - R) : 0));
   }
   _paintLevels() {
     for (const ch of ['left', 'right']) {

@@ -471,3 +471,9 @@ body[data-front=dm90] .stereo .st-face[data-front=dm90] { width: min(100%, 100vw
   body[data-front=dm90] .stereo .st-face[data-front=dm90] { width: min(100%, (100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 2.1429); }
 }
 @media (min-aspect-ratio: 3/2) and (max-height: 560px) { body[data-front=dm90] .pad { display: none; } }
+/* 0.1.51: a tablet standing up: the DM-90 alone (its list grows to the screen's height: face.js), the strip above */
+@media (max-aspect-ratio: 10/11) and (min-width: 600px) {
+  body[data-front=dm90] .pad { display: none; }
+  body[data-front=dm90] .stereo { justify-content: flex-start; }
+  body[data-front=dm90] .dm-strip { flex: 1 1 0; height: auto; min-height: 70px; }
+}

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.51
+
+- The DM-90 front's keys for a finger (`dmBigKeys`): the component's 29-unit keys made 42 (26–31 on the left
+  column), taking the gaps between the rows; letters up to 13 and the symbols ×1.4.
+- A tablet standing up: the DM-90 alone (the big keys' pad hidden), its list as long as about two thirds of the
+  height allows (`dmRowsFor`: 10–30 rows, through the component's new `rows` option, synced from deck-90's
+  dm90.js), the meters' strip the rest; turned, the unit is built again for its new size.
+- The song's time counts on the face between the app's states (`dmL.posAt`): the app tells the position only when
+  something changes, so the countdown moved every ten seconds or so.
+- On the radio the digits are headed PRESET, not TRACK (`setTrackWord`, also new in the component).
+
 ## 0.1.50
 
 - The DM-90 front's list: a row is cut to the display's width (78 letters, less the quality at its right) with "…";
