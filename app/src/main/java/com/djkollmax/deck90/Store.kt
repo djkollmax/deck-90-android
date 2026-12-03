@@ -110,6 +110,9 @@ class Store(context: Context) {
     var faceLook: String
         get() = p.getString("faceLook", "") ?: ""
         set(v) { p.edit().putString("faceLook", v.take(4000)).apply() }
+    // 0.1.52: the quality each station was last heard at (its codec and bitrate), for the DM-90's list of memories
+    fun heard(st: Station, q: String) { val k = "heard." + (st.url.ifEmpty { st.name }).hashCode(); if (q.isNotEmpty() && p.getString(k, "") != q) p.edit().putString(k, q).apply() }
+    fun heardAt(st: Station): String = p.getString("heard." + (st.url.ifEmpty { st.name }).hashCode(), "") ?: ""
     var askedAuxMeter: Boolean                                     // 0.1.22: AUX's meters asked for once
         get() = p.getBoolean("askedAuxMeter", false)
         set(v) { p.edit().putBoolean("askedAuxMeter", v).apply() }

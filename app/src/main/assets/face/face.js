@@ -99,7 +99,7 @@ window.faceToast = toast;
 // 0.1.49: or the DM-90, the PC's music unit as a stereo (dm90.js, the PC's own): its keys and its list instead of the photo
 let ddin = false, dmFront = false, dm = null;
 const FRONTS = ['dp940', 'ddin', 'dm90'], FRONT_NAMES = { dp940: 'DP940', ddin: 'DOBLE DIN', dm90: 'DM-90' };
-const DM_ROWS = { 446: [437, 42], 493: [485, 42], 444: [436, 31], 474: [471, 26], 500: [501, 26] };
+const DM_ROW_OF = { 446: 'a', 493: 'b', 444: 'p', 474: 's', 500: 't' };   // the component's key rows, by their y
 const DM_COLORS = [['CIAN', '#80ffe5', '#193e34'], ['VERDE', '#b8ff6a', '#2a3a17'], ['ÁMBAR', '#ffbf5a', '#3f2e12'], ['AZUL', '#7cc4ff', '#18304a'],
   ['BLANCO', '#eef6ff', '#2f3640'], ['ROJO', '#ff6a55', '#3e1813'], ['VIOLETA', '#d59bff', '#33224a']];
 const DM_KEYS = {   // the keys' words by source: [key, label, what it does] ('' hides the key)
@@ -1325,7 +1325,7 @@ function dmMount(on) {
   }
   box.hidden = false;
   if (!dm) {
-    dm = new Deck90Music(box, { theme: look.dmTheme === 'black' ? 'black' : 'silver', rows: dmRowsFor() });
+    dm = new Deck90Music(box, { theme: look.dmTheme === 'black' ? 'black' : 'silver', rows: dmRowsFor(), keyRoom: dmKeyRoom() });
     dm.svg.removeAttribute('width');
     for (const t of dm.svg.querySelectorAll('text')) {
       if (t.textContent === 'DM-90 DIGITAL MUSIC SERVER') t.textContent = 'DM-90 DIGITAL MEDIA RECEIVER';
@@ -1345,35 +1345,44 @@ function dmMount(on) {
 // and the symbols bigger. The component's own shapes, moved (its pressing and its lights work as before)
 function dmLabelSize(t, r) {
   const wd = r ? +r.getAttribute('width') || 72 : 72, y = r ? +r.getAttribute('y') : 0, h = r ? +r.getAttribute('height') : 29;
-  const n = [...t.textContent].length, size = Math.max(7, Math.min(h > 30 ? 13 : 11.5, (wd - 10 - (n - 1) * .7) / (n * .7)));
+  const n = [...t.textContent].length, size = Math.max(7, Math.min(h > 30 ? Math.min(19, 13 * h / 42) : 11.5, (wd - 10 - (n - 1) * .7) / (n * .7)));
   t.setAttribute('font-size', size.toFixed(2)); if (r) t.setAttribute('y', (y + h / 2 + size * .36).toFixed(2));
 }
+// 0.1.52: the keys fill their area, which a tablet standing up makes about twice as tall (keyRoom); the knob grows too
 function dmBigKeys() {
+  const area = dm.keysArea ? dm.keysArea() : { top: 436, bottom: 528 }, top = area.top + 1, bottom = area.bottom, gap = 6;
+  const hk = (bottom - top - gap) / 2, hp = (bottom - top - 2 * gap) * .38, hs = (bottom - top - 2 * gap - hp) / 2;
+  const ROWS_AT = { a: [top, hk], b: [top + hk + gap, hk], p: [top, hp], s: [top + hp + gap, hs], t: [top + hp + hs + 2 * gap, hs] };
   for (const g of dm.svg.querySelectorAll('g[data-key]')) {
     const rects = g.querySelectorAll('rect'), face = rects[1]; if (!face) continue;
-    const y0 = +face.getAttribute('y'), to = DM_ROWS[y0]; if (!to) continue;
+    const y0 = +(face.dataset.y0 || face.getAttribute('y')), to = ROWS_AT[DM_ROW_OF[y0]]; if (!to) continue;
+    face.dataset.y0 = y0;
     const [y, h] = to, x = +face.getAttribute('x'), w = +face.getAttribute('width');
     rects[0].setAttribute('y', y + 1.8); rects[0].setAttribute('height', h);
     face.setAttribute('y', y); face.setAttribute('height', h);
     const shine = g.querySelector('path:not([pointer-events])'); if (shine) shine.setAttribute('d', `M${x + 3} ${y + 1.3}H${x + w - 3}`);
     const led = rects[2]; if (led) led.setAttribute('y', y + h - 4.4);
-    const icon = g.querySelector('path[pointer-events]'); if (icon) icon.setAttribute('transform', `translate(${x + w / 2} ${y + h / 2}) scale(1.4)`);
+    const icon = g.querySelector('path[pointer-events]'); if (icon) icon.setAttribute('transform', `translate(${x + w / 2} ${y + h / 2}) scale(${(1.4 * Math.min(2, h / 42)).toFixed(2)})`);
     const t = g.querySelector('text'); if (t) dmLabelSize(t, face);
   }
-  const led = dm._powerLed; if (led) led.setAttribute('cy', 451.5);
+  const led = dm._powerLed; if (led) led.setAttribute('cy', (top + hp / 2).toFixed(1));
+  const k = Math.min(1.6, (bottom - top) / 92);                     // the knob: as big as the area lets it (it stays left of x 1036)
+  if (dm._knob && k > 1.05) dm._knob.setAttribute('transform', `translate(1100 ${((top + bottom) / 2).toFixed(1)}) scale(${k.toFixed(2)}) translate(-1100 -484)`);
 }
 // 0.1.51: a tablet standing up: the unit alone, as tall as the screen, its list as long as fits (10 to 40 rows);
 // lying down, or on a phone, ten. Turned, it's built again for the new size
+function dmTall() { return innerWidth >= 600 && innerHeight > innerWidth * 1.1; }
+function dmKeyRoom() { return dmTall() ? 100 : 0; }                  // 0.1.52: standing up, keys about twice as tall
 function dmRowsFor() {
   const w = innerWidth, h = innerHeight;
-  if (w < 600 || h <= w * 1.1) return 10;
+  if (!dmTall()) return 10;
   // the unit about two thirds of the height, the meters the rest (big)
   const faceW = w - 16, room = h * .64 - 30;
-  return Math.max(10, Math.min(30, 10 + Math.floor((room * 1200 / faceW - 560) / 23.4)));
+  return Math.max(10, Math.min(30, 10 + Math.floor((room * 1200 / faceW - 560 - dmKeyRoom()) / 23.4)));
 }
 addEventListener('resize', () => {
   clearTimeout(dmRowsFor.t);
-  dmRowsFor.t = setTimeout(() => { if (dm && dmFront && dm.rows() !== dmRowsFor()) { el('dmFace').replaceChildren(); dm = null; dmMount(true); read.last = ''; read(); } }, 250);
+  dmRowsFor.t = setTimeout(() => { if (dm && dmFront && (dm.rows() !== dmRowsFor() || dm.keysArea().bottom !== 528 + dmKeyRoom())) { el('dmFace').replaceChildren(); dm = null; dmMount(true); read.last = ''; read(); } }, 250);
 });
 function dmColor() {
   const c = DM_COLORS[(look.dmColor | 0) % DM_COLORS.length];
@@ -1420,28 +1429,41 @@ function dmPaint(s, track, off, greet, trouble) {
   dm.setModes({ repeat: radio ? 'off' : u.rep === 2 ? 'one' : u.rep ? 'all' : 'off', shuffle: !radio && !!u.rand });
   // the list: the band's twelve memories, or the songs; the one playing in view, unless the person scrolled lately
   const at = radio ? (s.tuned ? 0 : s.slot || 0) : now.index;
-  const count = radio ? 12 : names.length, rows = dm.rows();
+  // 0.1.52: standing up, the list's last two rows tell the sound's path and the state (Last.fm, SLEEP, the time, the weather)
+  const info = dm.rows() >= 14, count = radio ? 12 : names.length, rows = dm.rows() - (info ? 3 : 0);
+  dmL.rows = rows;
   if (at && Date.now() - dmL.scrolled > 6000 && (at - 1 < dmL.top || at - 1 >= dmL.top + rows)) dmL.top = Math.max(0, Math.min(count - rows, at - 1 - 2));
   dmL.top = Math.max(0, Math.min(Math.max(0, count - rows), dmL.top));
   const head = radio ? (s.tuned ? 'WORLD' : s.band) + ' · MEMORIES' + (s.memo ? ' · A.MEM' : '')
     : m === 'cd' ? 'CD' + (u.album ? ' · ' + u.album + (u.year ? ' (' + u.year + ')' : '') : '') + ' · ' + (u.total || 0)
     : m === 'usb' ? 'USB' + (u.discName ? ' · ' + u.discName : '') + (u.discs ? ' · ' + u.disc + '/' + u.discs : '')
     : m === 'server' ? (u.tel ? 'PHONE' : 'SERVER') + ' · QUEUE' : 'AUX' + (u.app ? ' · ' + u.app : '');
-  const r = s.rip || {}, right = m === 'cd' && r.busy ? 'RIP ' + r.pct + '%' : m === 'cd' && s.rip && s.rip.ripped === 'yes' ? 'RIPPED' : at ? (radio ? 'M' : '') + at + ' / ' + count : count ? count + '' : '';
   // 0.1.50: a file's name that starts with its band ("GORILLAZ - THE MOUNTAIN…") loses it when most of the list does:
   // the band is on the line above; and a row never runs past the display (80 letters, less what's at its right)
   const lead = radio ? '' : dmLead(names, u.artist || u.by || '');
-  const list = { header: head, right, cursor: -1, top: dmL.top, count,
+  const r = s.rip || {}, next = !radio && at && at < count ? names[at] : '', place = at ? (radio ? 'M' : '') + at + '/' + count : count ? count + '' : '';
+  const right = m === 'cd' && r.busy ? 'RIP ' + r.pct + '%' : next ? 'NEXT: ' + dmFit(lead && next.startsWith(lead) ? next.slice(lead.length) : next, 30) : m === 'cd' && s.rip && s.rip.ripped === 'yes' ? 'RIPPED · ' + place : place;
+  // a row's end holds 15 letters: "3:10 FLAC 16/44" (the rate's decimals go)
+  const ends = (s.ends || []).map(e => dmFit(String(e || '').replace(/(\d+\/\d+)\.\d+/g, '$1'), 15));
+  const headFull = head + (!radio && place0(at, count) ? ' · ' + place0(at, count) : '');
+  const list = { header: next ? headFull : head, right, cursor: -1, top: dmL.top, count,
     rows: Array.from({ length: Math.min(rows, Math.max(0, count - dmL.top)) }, (_, i) => {
       const k = dmL.top + i, name = (lead && names[k] && names[k].startsWith(lead) ? names[k].slice(lead.length) : names[k]) || '';
-      const end = k + 1 === at && radio ? s.quality || '' : '';
+      const end = k + 1 === at && radio ? [s.quality, s.cc].filter(Boolean).join(' ') : ends[k] || '';
       return { text: dmFit(String(k + 1).padStart(2, '0') + ' ' + (name || (radio ? '—' : '')), 78 - (end ? [...end].length + 1 : 0)), end, playing: k + 1 === at, dim: !name };
     }) };
+  if (info) {                                                         // a blank row, then the path and the state
+    while (list.rows.length < rows) list.rows.push({ text: '', end: '', playing: false, dim: true });
+    const t = new Date(), clock = two(t.getHours()) + ':' + two(t.getMinutes());
+    const state = [s.lfm ? 'LAST.FM ON' : '', s.sleep > 0 ? 'SLEEP ' + s.sleep + ' MIN' : '', s.loud ? 'EQ ON' : '', clock, wxTemp(s) ? wxTemp(s) + (s.wx.place ? ' ' + s.wx.place : '') : ''].filter(Boolean).join(' · ');
+    list.rows.push({ text: '', end: '', dim: true }, { text: dmFit(s.path ? 'PATH: ' + s.path : '', 78), end: '', dim: true }, { text: dmFit(state, 78), end: '', dim: true });
+  }
   const lk = JSON.stringify(list);
   if (lk !== dmL.last) { dmL.last = lk; dm.setList(list); }
   // the cover in dots, when the app has one (SERVER, TEL, the CD)
   if ((s.coverKey || '') !== dmL.cover) { dmL.cover = s.coverKey || ''; dm.setCover(dmL.cover && app.cover ? app.cover() : ''); }
 }
+function place0(at, count) { return at && count ? at + '/' + count : ''; }
 function dmFit(t, max) { const a = [...String(t)]; return a.length > max ? a.slice(0, Math.max(1, max - 1)).join('') + '…' : a.join(''); }
 // the "BAND - " most of the names begin with (the artist's, or any one shared by most of them)
 function dmLead(names, artist) {
@@ -1463,12 +1485,13 @@ function dmKey(k, info = {}) {
   const hold = !!info.hold, s = view, m = s.mode === 'tel' ? 'server' : s.mode || 'radio', radio = m === 'radio';
   const send = (key, h) => { app.key(key, !!h); setTimeout(read, 80); };
   if (k === 'row') {
+    if (info.index >= (dmL.rows || 10)) return;                       // the state's rows
     const n = dmL.top + info.index + 1;
     if (radio && s.memo) send('keep' + n, true); else send('mem' + n);
     return;
   }
   if (k === 'wheel' || k === 'seek') {
-    const count = (s.memories || []).length || 12, max = Math.max(0, count - dm.rows());
+    const count = (s.memories || []).length || 12, max = Math.max(0, count - (dmL.rows || dm.rows()));
     dmL.top = Math.max(0, Math.min(max, k === 'wheel' ? dmL.top + info.delta : Math.round(info.fraction * max)));
     dmL.scrolled = Date.now(); dmL.last = ''; if (app.tick && k === 'wheel') app.tick(); read.last = ''; read();
     return;

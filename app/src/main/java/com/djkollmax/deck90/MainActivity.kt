@@ -229,6 +229,7 @@ class MainActivity : AppCompatActivity() {
         val usb = store.mode == "usb"
         val aux = if (store.mode == "aux") Aux.state(this) else null
         if (aux?.optBoolean("playing") != true) auxPlayingSince = 0L else if (auxPlayingSince == 0L) auxPlayingSince = System.currentTimeMillis()
+        if (store.mode == "radio" && playing && st != null) quality(c).takeIf { it.isNotEmpty() }?.let { store.heard(st, it) }   // 0.1.52
         val jfs = if (store.mode == "server") jfState(c) else null
         val album = jfs?.optString("albumId").orEmpty()
         when {   // 0.1.49: the DM-90 front's cover in dots
@@ -254,12 +255,26 @@ class MainActivity : AppCompatActivity() {
                 else store.memories(band).map { it?.name ?: "" }))
             .put("keepBand", Bands.label(keepBand()))
             .put("coverKey", if (coverData.isEmpty()) "" else coverKey)   // 0.1.49: a cover ready for cover()
+            .put("ends", JSONArray(rowEnds(c, band)))                    // 0.1.52: what the DM-90's list says at each row's right
             .put("town", if (band == Bands.LOCAL) store.localAt()?.optString("town") ?: "" else "")
             .put("wx", wx ?: JSONObject.NULL)
             .toString()
     }
 
     private val MAX_KEYS = 999
+    // 0.1.52: beside each memory or song in the DM-90's list: a station's quality (as last heard) and its country; a
+    // CD track's length; a server song's length and quality; a pendrive song's kind of file
+    private fun rowEnds(c: MediaController?, band: String): List<String> {
+        val mmss = { s: Int -> if (s > 0) "${s / 60}:" + (s % 60).toString().padStart(2, '0') else "" }
+        return when (store.mode) {
+            "server" -> jfQueue(c).take(MAX_KEYS).map { listOf(mmss(it.len), Jf.quality(it)).filter { x -> x.isNotEmpty() }.joinToString(" ") }
+            "cd" -> if (Cd.status == "audio") Cd.tracks.take(MAX_KEYS).map { mmss(it.sectors / 75) + " CD 16/44" } else emptyList()
+            "usb" -> { val d = Usb.parse(c?.currentMediaItem?.mediaId)?.first ?: store.usbDisc
+                Usb.discs.getOrNull(d - 1)?.songs?.take(MAX_KEYS)?.map { s -> s.name.substringAfterLast('.', "").uppercase().take(4).takeIf { it.length in 2..4 } ?: "" } ?: emptyList() }
+            "radio" -> store.memories(band).map { st -> if (st == null) "" else listOf(store.heardAt(st), st.cc.uppercase()).filter { it.isNotEmpty() }.joinToString(" ") }
+            else -> emptyList()
+        }
+    }
     // the folder playing's songs, for the big keys (the disc the player is on, else the one kept)
     private fun usbSongs(c: MediaController?): List<String>? {
         val d = Usb.parse(c?.currentMediaItem?.mediaId)?.first ?: store.usbDisc

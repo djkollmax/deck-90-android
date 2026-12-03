@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.52
+
+- A tablet standing up: the DM-90's keys fill a taller panel (the component's new `keyRoom` option, 100 units, and
+  `keysArea()`, synced from deck-90's dm90.js): two rows of about 88 units, the left column and the knob scaled to
+  match. The list gives its last three rows to a blank, the sound's path (`PATH:`) and a state line (LAST.FM ON,
+  SLEEP n MIN, EQ ON, the clock, the temperature and place).
+- Each row's end (`state.ends`, `rowEnds` in MainActivity): the server's length and quality, the CD's mm:ss and
+  CD 16/44, USB's file type, and on the radio each memory's quality and country as last heard (`Store.heard`, kept
+  when it plays); the rate's decimals go so they fit the component's 15 letters. The header's right says
+  `NEXT: …`, its left the place in the list.
+
 ## 0.1.51
 
 - The DM-90 front's keys for a finger (`dmBigKeys`): the component's 29-unit keys made 42 (26–31 on the left

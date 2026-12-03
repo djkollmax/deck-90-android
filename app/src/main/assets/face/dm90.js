@@ -10,6 +10,7 @@
 //    dm.setSource(active, have)   7.10.24: SERVER, PC or USB lit on the display (active: 'server' | 'pc' | 'usb'; have:
 //      { server, pc, usb } the ones there are, a little brighter than the rest)
 //    dm.setCover(url)   7.10.25: the album's cover in the display's own dots (7.10.27: 40 × 40, four brightnesses), at the left of the title ('' none)
+//      keyRoom: height added under the keys (7.10.46), for a page that lays them out bigger (dm.keysArea() says where)
 //    dm.setTrackWord(word)   7.10.45: the word over the track's digits (TRACK by default)
 //    dm.setModes({ repeat, shuffle }); dm.setView(key); dm.setLevels(l, r); dm.setPower(on); dm.setTheme(t); dm.setDimmer(0–2)
 //    dm.onKey((key, { hold, index, double, delta, fraction }) => …)   keys: the ids in LAYOUT.keys, 'row' (a list
@@ -124,10 +125,10 @@ function grainMarkup(label) {
   return paths;
 }
 
-function buildFaceplate(p, extra = 0) {
+function buildFaceplate(p, extra = 0, room = 0) {
   const label = css('label', '#313332'), dim = css('label-dim', '#666c68'), edge = css('edge', '#838d86');
   const top = 'var(--face-top,var(--face,var(--_d90-face-top,#deded8)))', face = css('face', '#bfc3bc'), bottom = 'var(--face-bottom,var(--face,var(--_d90-face-bottom,#8e968e)))';
-  const H = 560 + extra, DY = 36, DH = 386 + extra;   // 7.10.45: taller by `extra` for more rows (the list grows)
+  const H = 560 + extra + room, DY = 36, DH = 386 + extra;   // 7.10.46: + room under the keys, for bigger ones   // 7.10.45: taller by `extra` for more rows (the list grows)
   return `<defs>
     <linearGradient id="${p}-chassis-metal" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#626a64"/><stop offset=".009" stop-color="#232a25"/><stop offset=".04" stop-color="#151b17"/>
@@ -190,7 +191,7 @@ function buildFaceplate(p, extra = 0) {
     <g font-family="Arial,Helvetica,sans-serif" fill="${dim}" font-size="7.1" letter-spacing="1.35">
       <text x="1153" y="23" text-anchor="end">JELLYFIN · PC · USB</text>
       <text x="75" y="${H - 9}" text-anchor="middle" font-size="6.1">STANDBY</text>
-      <text x="1100" y="${540 + extra}" text-anchor="middle" font-size="6.1">SELECT</text>
+      <text x="1100" y="${540 + extra + room}" text-anchor="middle" font-size="6.1">SELECT</text>
     </g>
     <path d="M35 31H1165" stroke="#050b07" stroke-opacity=".25" stroke-width=".7"/>
     <path d="M35 31.65H1165" stroke="#fff" stroke-opacity=".19" stroke-width=".5"/>
@@ -208,7 +209,7 @@ function buildFaceplate(p, extra = 0) {
 }
 
 class Deck90Music {
-  constructor(container, { theme = 'silver', rows = ROWS } = {}) {
+  constructor(container, { theme = 'silver', rows = ROWS, keyRoom = 0 } = {}) {
     if (!container || !container.appendChild) throw new TypeError('Deck90Music needs a container element.');
     this.root = container; global.__deck90MusicCount = (global.__deck90MusicCount || 0) + 1; this.prefix = 'deck90dm-' + global.__deck90MusicCount;
     this._state = { theme: theme === 'black' ? 'black' : 'silver', powered: true, view: '',
@@ -217,11 +218,12 @@ class Deck90Music {
     this._callbacks = new Set(); this._presses = new Map(); this._listeners = []; this._cache = {}; this._meterCounts = { left: -1, right: -1 };
     this._frame = null; this._remain = true; this._knobAngle = 0;
     // 7.10.45: rows: the list's rows (10 to 40); past 10 the unit is taller, its keys and knob lower
-    this._rows = Math.max(ROWS, Math.min(40, Math.trunc(Number(rows)) || ROWS)); this._extra = (this._rows - ROWS) * ROW_H; this._h = 560 + this._extra;
+    this._rows = Math.max(ROWS, Math.min(40, Math.trunc(Number(rows)) || ROWS)); this._extra = (this._rows - ROWS) * ROW_H;
+    this._room = Math.max(0, Math.min(400, Number(keyRoom) || 0)); this._h = 560 + this._extra + this._room;   // 7.10.46: keyRoom: height added under the keys (the phone app lays them out bigger)
     this.svg = node('svg', { xmlns: SVG_NS, viewBox: '0 0 1200 ' + this._h, width: '100%', preserveAspectRatio: 'xMidYMid meet', role: 'group', 'aria-label': 'DECK 90 DM-90 Digital Music Server' });
     Object.assign(this.svg.style, { width: '100%', height: 'auto', display: 'block', userSelect: 'none' });
     this._applyTheme();
-    this.svg.innerHTML = buildFaceplate(this.prefix, this._extra);
+    this.svg.innerHTML = buildFaceplate(this.prefix, this._extra, this._room);
     this._display = node('g', { 'data-role': 'display', 'aria-hidden': 'true', filter: `url(#${this.prefix}-vfd-glow)` });
     this.svg.append(this._display);
     this._buildDisplay(); this._buildKeys(); this._buildKnob();
@@ -314,6 +316,8 @@ class Deck90Music {
   setPower(on) { this._state.powered = !!on; this._paintDim(); this._powerLed.setAttribute('fill', on ? LIT : DIM); this._paintLevels(); this._updateLeds(); this._schedule(); return this; }
   setTheme(theme) { this._state.theme = theme === 'black' ? 'black' : 'silver'; this._applyTheme(); return this; }
   rows() { return this._rows; }
+  // 7.10.46: the keys' area, in the drawing's units relative to their group (y from, y to)
+  keysArea() { return { top: 436, bottom: 528 + this._room, shift: this._extra }; }
   _emit(key, info = {}) { for (const cb of [...this._callbacks]) cb(key, Object.assign({ hold: false }, info)); }
   _listen(t, type, cb, opt) { t.addEventListener(type, cb, opt); this._listeners.push([t, type, cb, opt]); }
   _applyTheme() {
