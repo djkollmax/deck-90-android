@@ -389,6 +389,11 @@ body:is([data-view=vu], [data-view=spec]) :is(.pad-bands, .pad-mems) { display: 
 .lfm:not([data-st=wait]) #lfmDone { display: none; }
 .now-tags .now-q { max-width: none; flex: 0 1 auto; min-width: 0; }
 .now-tags { flex: 0 1 auto; }
+/* 0.1.60: the line over the song goes to two rows when it doesn't fit (USB · 3/11 · TEMA 8/18 · RAND and HI-FI · FLAC
+   16/44.1 were cut on a tablet standing up): the tags to the right of the second, nothing cut unless it's longer still */
+.now-top { flex-wrap: wrap; row-gap: 5px; }
+.now-band { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.now-tags { margin-left: auto; max-width: 100%; }
 
 /* 0.1.30: the sound's path, small under the song: the decoder, the PCM, where it comes out */
 .now-path { margin-top: 4px; min-height: 1.2em; overflow: hidden; white-space: normal; overflow-wrap: anywhere;

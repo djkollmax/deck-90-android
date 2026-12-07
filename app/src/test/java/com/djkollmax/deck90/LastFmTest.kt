@@ -47,4 +47,17 @@ class LastFmTest {
     }
 
     private companion object { const val SIG = "4b1fe62eb056c03672443be528ff2633" }
+
+    // 0.1.60: Last.fm asks a Pro account for track.getInfo now: MusicBrainz's recordings each way say which way round
+    @Test fun `which way round a song goes, by MusicBrainz`() {
+        LastFm.resetForTest()
+        LastFm.mbGapMs = 0
+        LastFm.mbCount = { artist, _ -> if (artist == "The Cure") 164 else 0 }
+        assertEquals(true, LastFm.flipped("Lullaby", "The Cure"))
+        assertEquals(false, LastFm.flipped("The Cure", "Lullaby"))
+        LastFm.mbCount = { _, _ -> throw java.io.IOException("HTTP 503") }
+        assertEquals(null, LastFm.flipped("The Cure", "Lullaby"))
+        assertTrue(LastFm.pro(LastFm.LfmError(26, "Pro Required - The owner of this API key must have an active Pro subscription to call this method")))
+        assertFalse(LastFm.pro(LastFm.LfmError(6, "Track not found")))
+    }
 }

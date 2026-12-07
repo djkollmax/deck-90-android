@@ -141,12 +141,36 @@ object LastFm {
     }
     // which way round a radio's "A - B" goes: Last.fm's listeners for A as the artist and B the song, and the other way
     // (some stations send "Song - Artist"); null when it can't say. Blocking
+    // 0.1.60: since December 2026 Last.fm answers track.getInfo with "Pro Required" (a paid account): it isn't asked
+    // again for a day, and MusicBrainz (free, no account; a question a second) counts its recordings each way instead,
+    // on Last.fm's scale (× 100), as deck-90's electron/lastfm.js
+    @Volatile private var proUntil = 0L
+    @Volatile var mbGapMs = 1100L
+    @Volatile var mbCount: (String, String) -> Int = { artist, title -> mbAsk(artist, title) }
     fun flipped(a: String, b: String): Boolean? {
-        if (s("key").isEmpty()) return null
-        fun listeners(artist: String, track: String): Long = try {
-            call("track.getInfo", mapOf("artist" to artist, "track" to track, "autocorrect" to "1"), post = false, signed = false).optJSONObject("track")?.optString("listeners")?.toLongOrNull() ?: 0
-        } catch (e: LfmError) { if (e.code == 6) 0 else throw e }
-        return try { val asIs = listeners(a, b); val flip = listeners(b, a); flip > asIs * 3 && flip > 50 } catch (_: Exception) { null }
+        if (s("key").isNotEmpty() && System.currentTimeMillis() > proUntil) {
+            fun listeners(artist: String, track: String): Long = try {
+                call("track.getInfo", mapOf("artist" to artist, "track" to track, "autocorrect" to "1"), post = false, signed = false).optJSONObject("track")?.optString("listeners")?.toLongOrNull() ?: 0
+            } catch (e: LfmError) { if (e.code == 6) 0 else throw e }
+            try { val asIs = listeners(a, b); val flip = listeners(b, a); return flip > asIs * 3 && flip > 50 }
+            catch (e: LfmError) { if (!pro(e)) return null; proUntil = System.currentTimeMillis() + 86_400_000L }
+            catch (_: Exception) { return null }
+        }
+        return try {
+            val asIs = mbCount(a, b) * 100L; Thread.sleep(mbGapMs); val flip = mbCount(b, a) * 100L
+            flip > asIs * 3 && flip > 50
+        } catch (_: Exception) { null }
+    }
+    fun pro(e: Exception) = Regex("pro required", RegexOption.IGNORE_CASE).containsMatchIn(e.message ?: "")
+    private fun mbAsk(artist: String, title: String): Int {
+        fun clean(t: String) = t.replace(Regex("[\"\\\\]"), " ").trim()
+        val q = java.net.URLEncoder.encode("artist:\"" + clean(artist) + "\" AND recording:\"" + clean(title) + "\"", "UTF-8")
+        val c = java.net.URL("https://musicbrainz.org/ws/2/recording?query=$q&limit=1&fmt=json").openConnection() as java.net.HttpURLConnection
+        c.connectTimeout = 8000; c.readTimeout = 8000
+        c.setRequestProperty("User-Agent", "Deck90-Android/" + BuildConfigInfo.version + " ( https://github.com/djkollmax/deck-90-android )")
+        c.setRequestProperty("Accept", "application/json")
+        if (c.responseCode != 200) throw java.io.IOException("HTTP " + c.responseCode)
+        return JSONObject(c.inputStream.bufferedReader().use { it.readText() }).getInt("count")
     }
     fun run(task: () -> Unit) { io.submit(task) }
     internal fun resetForTest() { cfg = JSONObject().put("queue", JSONArray()); prefs = null }

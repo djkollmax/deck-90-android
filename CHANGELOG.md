@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.60
+
+- The radio's "Artist - Song" order: Last.fm's `track.getInfo` answers "Pro Required" since 2026-12-02, so a title
+  sent the other way round ("Song - Artist") wasn't turned any more. MusicBrainz says which way round now (its count of
+  recordings for each order, a second apart, with Deck 90's User-Agent); Last.fm is asked again a day later
+  (`LastFm.flipped`, `mbCount`), as deck-90 7.10.47.
+- The line over the song goes to two rows when it doesn't fit: on a tablet standing up "USB · 3/11 · TEMA 8/18 · RAND"
+  and "HI-FI · FLAC 16/44.1" were cut with an ellipsis.
+
 ## 0.1.59
 
 - The meters as precise as the PC's. The VU: its RMS over ~93 ms (`Levels.now`, the last 8 blocks: one block of 12 ms
