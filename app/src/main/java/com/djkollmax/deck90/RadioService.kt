@@ -147,7 +147,7 @@ class RadioService : MediaLibraryService() {
         Jf.load(this)
         Music.load(this)
         Eq.load(this)
-        LastFm.load(this)
+        LastFm.load(this); ListenBrainz.load(this)                  // 0.1.61: ListenBrainz too
         val http = DefaultHttpDataSource.Factory().setUserAgent("Deck90-Android/" + BuildConfigInfo.version)
             .setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(10_000).setReadTimeoutMs(15_000)
         val data = ResolvingDataSource.Factory(CdOrDefault.Factory(DefaultDataSource.Factory(this, http)), Resolver(store))   // the CD's own (Cd.kt)
@@ -323,7 +323,8 @@ class RadioService : MediaLibraryService() {
     // 0.1.29: Last.fm (LastFm.kt): what plays now, as artist and song, every tick; the Scrobbler says when it's enough.
     // A radio's song is its "A - B" (the right way round once Last.fm says which); the rest, the player's own names.
     // Not AUX (another app's, which scrobbles on its own), nothing with the stereo off
-    private val scrobbler = Scrobbler({ LastFm.nowPlaying(it) }, { LastFm.scrobble(it) })
+    // 0.1.61: and ListenBrainz (ListenBrainz.kt), whichever is connected, the same moments
+    private val scrobbler = Scrobbler({ LastFm.nowPlaying(it); ListenBrainz.nowPlaying(it) }, { LastFm.scrobble(it); ListenBrainz.scrobble(it) })
     private var tickAt = 0L
     private var icySeen = ""
     @Volatile private var icyTrack: LastFm.Track? = null
@@ -381,7 +382,7 @@ class RadioService : MediaLibraryService() {
     }
     private fun scrobbleTick() {
         val now = System.currentTimeMillis(); val played = if (tickAt > 0 && player.isPlaying) now - tickAt else 0; tickAt = now
-        if (!LastFm.signedIn) return
+        if (!LastFm.signedIn && !ListenBrainz.signedIn) return
         val mode = store.mode
         val t: LastFm.Track? = when {
             !Now.power || mode == "aux" -> null

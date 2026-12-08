@@ -63,7 +63,7 @@ They're the same as on the PC:
   you travel. LOC again goes back to the band before. **Held**, it opens the search with all the stations around (also
   **CERCA** in the search). The first time it asks for your approximate location.
 - **VOL ▲** goes up one step and **▼** three. **ATT** mutes. The volume shows big on the display.
-- **DISP** changes what it shows (**held**, it opens the **MENÚ**: the equalizer, the stations' **even volume** and [Last.fm](#lastfm)): NORMAL, the time, the temperature (where you are; the first time it asks for your
+- **DISP** changes what it shows (**held**, it opens the **MENÚ**: the equalizer, the stations' **even volume**, [Last.fm](#lastfm) and ListenBrainz): NORMAL, the time, the temperature (where you are; the first time it asks for your
   approximate location), time and temperature, and the weather.
 - **SDM** goes through the PC's 36 display colours and looks, including those that change the whole face (TOKIO,
   ESTUDIO, TITANIO). Held, it goes back to the one before.
@@ -114,6 +114,12 @@ because Spotify and the other apps already do it), with the screen off and in th
 2. Paste the **API key** and the **secret** and tap **CONECTAR**. Last.fm opens: allow Deck 90 and come back to the app.
 
 Beside the quality, **LAST.FM** shows, lit red when a song goes. Your Last.fm password never passes through Deck 90.
+
+### ListenBrainz
+
+The same, at the same moments, on your [ListenBrainz](https://listenbrainz.org) profile (free, by MusicBrainz's people),
+alone or beside Last.fm. No API account: **DISP held** → MENÚ → LISTENBRAINZ → **VER MI TOKEN**, copy the *User token*,
+paste it and tap **CONECTAR**. The tag reads **LISTENBRAINZ** (or **SCROBBLE** with both).
 
 ## USB and CD
 

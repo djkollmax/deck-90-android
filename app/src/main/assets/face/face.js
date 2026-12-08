@@ -63,6 +63,10 @@ const app = window.Deck90Android || {                              // a browser:
   lfmBegin: () => setTimeout(() => { window.lfmDemo = { hasKey: true, signedIn: false, waiting: true, sent: 0, queued: 0 }; faceLfm('', window.lfmDemo); }, 300),
   lfmFinish: () => setTimeout(() => { window.lfmDemo = { hasKey: true, signedIn: true, user: 'djkollmax', waiting: false, sent: 0, queued: 0 }; faceLfm('', window.lfmDemo); }, 300),
   lfmOut: () => { window.lfmDemo = null; faceLfm('', JSON.parse(app.lfm())); }, lfmPage: () => {},
+  lbz: () => JSON.stringify(window.lbzDemo || { signedIn: false, user: '', sent: 0, queued: 0 }),
+  lbzConnect: t => setTimeout(() => { if (t.length !== 36) return faceLbz('El token tiene 36 letras, números y guiones (está en listenbrainz.org/settings)', JSON.parse(app.lbz()));
+    window.lbzDemo = { signedIn: true, user: 'djkollmax', sent: 0, queued: 0 }; faceLbz('', window.lbzDemo); }, 300),
+  lbzOut: () => { window.lbzDemo = null; faceLbz('', JSON.parse(app.lbz())); }, lbzPage: () => {},
   key: (k, hold) => { if (k === 'loc' && hold) setTimeout(() => faceNear('Mar del Plata', [{ name: 'Radio de la costa', url: 'http://x', codec: 'MP3', bitrate: 128, cc: 'AR', place: 'Mar del Plata' }, { name: 'Onda Atlántica', url: 'http://y', codec: 'AAC', bitrate: 64, cc: 'AR', place: '' }]), 300); else toast('tecla ' + k); },
 };
 const face = el('stFace');
@@ -522,7 +526,7 @@ function read() {
   sk?.classList.toggle('lit', s.mode === 'radio' || !s.mode ? !!s.scan : !!u0.rand);
   if (sk && s.mode === 'usb') sk.textContent = u0.all ? 'RAND TODO' : 'RAND';   // 0.1.48: RAND, then RAND TODO (every folder)                 // 0.1.36: LOUD red with the equalizer on a curve
   if (ddin && disp) { const t = new Date(); disp.setClock(two(t.getHours()) + ':' + two(t.getMinutes())); disp.setTemp(wxTemp(s)); }
-  const key = JSON.stringify([track || radio, off, s.memories, s.scan, s.slot, s.band, s.mode, s.lfm, s.lfmAt, s.path]);
+  const key = JSON.stringify([track || radio, off, s.memories, s.scan, s.slot, s.band, s.mode, s.lfm, s.lfmName, s.lfmAt, s.path]);
   face.classList.toggle('off', off);
   el('stereoView').classList.toggle('aux-on', live);
   if (usbOn && disp && !off) disp.setElapsed(u.pos || 0);
@@ -1056,6 +1060,7 @@ function eqOpen() {
 // signs in by itself (LISTO if it didn't)
 function lfmTag(s) {
   const t = el('nowLfm'); t.classList.toggle('on', !!s.lfm);
+  const name = s.lfmName || 'LAST.FM'; if (t.textContent !== name) { t.textContent = name; t.title = name === 'SCROBBLE' ? 'Last.fm y ListenBrainz' : name === 'LISTENBRAINZ' ? 'ListenBrainz' : 'Last.fm'; }
   if (lfmSeen !== null && s.lfmAt && s.lfmAt !== lfmSeen) { t.classList.add('hit'); clearTimeout(lfmTag.t); lfmTag.t = setTimeout(() => t.classList.remove('hit'), 1600); }
   lfmSeen = s.lfmAt || 0;
 }
@@ -1069,6 +1074,15 @@ function lfmPaint(st, err) {
   el('lfmGo').disabled = false;
 }
 window.faceLfm = (err, st) => { lfmPaint(typeof st === 'string' ? JSON.parse(st) : st, err); if (!err && st && st.signedIn) toast('LAST.FM · conectado como ' + st.user); };
+// 0.1.61: LISTENBRAINZ in MENÚ: the user token pasted, CONECTAR; the same songs as Last.fm, beside it or alone
+function lbzPaint(st, err) {
+  if (!st) return;
+  el('lbzBox').dataset.st = st.signedIn ? 'on' : 'off';
+  el('lbzState').textContent = st.signedIn ? 'CONECTADO · ' + String(st.user || '').toUpperCase() : 'APAGADO';
+  el('lbzMsg').textContent = err ? '⚠ ' + err : st.signedIn ? (st.sent || 0) + ' temas mandados' + (st.queued ? ' · ' + st.queued + ' esperando internet' : '') : '';
+  el('lbzGo').disabled = false;
+}
+window.faceLbz = (err, st) => { st = typeof st === 'string' ? JSON.parse(st) : st; lbzPaint(st, err); if (!err && st && st.signedIn) { el('lbzToken').value = ''; toast('LISTENBRAINZ · conectado como ' + st.user); } };
 // ═══ 0.1.56: FUENTE: the six sources as the app says they are (app.sources()); one touched plays (or asks for what it
 // needs: the folder, the server, the permission); USB's and SERVER's corner key sets them up again
 function srcOpen() {
@@ -1100,6 +1114,7 @@ function menuEven() { const s = view || {}; el('menuEvenState').textContent = s.
 function menuOpen() {
   menuEven();
   try { lfmPaint(JSON.parse(app.lfm ? app.lfm() : 'null'), ''); } catch (_) {}
+  try { lbzPaint(JSON.parse(app.lbz ? app.lbz() : 'null'), ''); } catch (_) {}
   el('menuBox').classList.add('show');
 }
 (function menuBuild() {
@@ -1117,6 +1132,13 @@ function menuOpen() {
   el('lfmOut').addEventListener('click', () => app.lfmOut());
   el('lfmCreate').addEventListener('click', () => app.lfmPage('create'));
   el('lfmMine').addEventListener('click', () => app.lfmPage('mine'));
+  el('lbzGo').addEventListener('click', () => {
+    if (!app.lbzConnect) return;
+    el('lbzGo').disabled = true; el('lbzMsg').textContent = 'Preguntándole a ListenBrainz…';
+    app.lbzConnect(el('lbzToken').value.trim());
+  });
+  el('lbzOut').addEventListener('click', () => app.lbzOut());
+  el('lbzPage').addEventListener('click', () => app.lbzPage());
 })();
 
 // ═══ RADIO SEARCH (SCAN held, as on the PC: src/ui/tuner/finder.js): any station in the world, by name and/or
@@ -1508,7 +1530,7 @@ function dmPaint(s, track, off, greet, trouble) {
   // 0.1.54: with the big letters a row holds about 39 letters (dm.cols()): the path and the state take two rows each if they need them
   const cols = dm.cols ? dm.cols() : 80, big = cols < 60, info = dmTall(), count = radio ? 12 : names.length;
   const t0 = new Date(), clock = two(t0.getHours()) + ':' + two(t0.getMinutes());
-  const state = [s.lfm ? 'LAST.FM ON' : '', s.sleep > 0 ? 'SLEEP ' + s.sleep + ' MIN' : '', s.loud ? 'EQ ON' : '', clock, wxTemp(s) ? wxTemp(s) + (s.wx.place ? ' ' + s.wx.place : '') : ''].filter(Boolean).join(' · ');
+  const state = [s.lfm ? (s.lfmName || 'LAST.FM') + ' ON' : '', s.sleep > 0 ? 'SLEEP ' + s.sleep + ' MIN' : '', s.loud ? 'EQ ON' : '', clock, wxTemp(s) ? wxTemp(s) + (s.wx.place ? ' ' + s.wx.place : '') : ''].filter(Boolean).join(' · ');
   const path = big ? String(s.path || '').replace(/\bc2\./ig, '').replace(/\.decoder\b/ig, '') : s.path;   // "c2.android.flac.decoder": android.flac
   const infoRows = info ? [...dmWrap(path ? 'PATH: ' + path : '', cols - 2), ...dmWrap(state, cols - 2)] : [];
   const rows = dm.rows() - (infoRows.length ? infoRows.length + 1 : 0);

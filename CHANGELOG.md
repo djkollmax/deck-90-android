@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.61
+
+- ListenBrainz, beside Last.fm or instead of it (as deck-90 7.10.48 and Spotless 2.3.0): the same songs at the same
+  moments (`Scrobbler`) go to the person's ListenBrainz profile, playing now and then a listen. MENÚ → LISTENBRAINZ
+  takes the user token (VER MI TOKEN opens listenbrainz.org/settings), checked with `validate-token`; listens wait
+  while offline and go together (`import`, `single` for one); a token ListenBrainz stops taking signs out and keeps
+  them (`ListenBrainz.kt`). The tag over the song reads LAST.FM, LISTENBRAINZ or SCROBBLE (both).
+
 ## 0.1.60
 
 - The radio's "Artist - Song" order: Last.fm's `track.getInfo` answers "Pro Required" since 2026-12-02, so a title

@@ -60,7 +60,7 @@ Son las mismas que en la PC:
   día si viajás. LOC otra vez vuelve a la banda de antes. **Mantenida**, abre la búsqueda con todas las de la zona
   (también **CERCA** en la búsqueda). La primera vez pide la ubicación aproximada.
 - **VOL ▲** sube de a un paso y **▼** de a tres. **ATT** silencia. El volumen se ve grande en el display.
-- **DISP** cambia lo que muestra (**mantenido** abre el **MENÚ**: el ecualizador, el **volumen parejo** de las radios y [Last.fm](#lastfm)): NORMAL, HORA, TEMPERATURA (la de donde estés; la primera vez pide la ubicación
+- **DISP** cambia lo que muestra (**mantenido** abre el **MENÚ**: el ecualizador, el **volumen parejo** de las radios, [Last.fm](#lastfm) y ListenBrainz): NORMAL, HORA, TEMPERATURA (la de donde estés; la primera vez pide la ubicación
   aproximada), HORA Y TEMPERATURA y TIEMPO.
 - **SDM** recorre los 36 colores y looks del display de la PC, incluidos los que cambian el frente entero (TOKIO,
   ESTUDIO, TITANIO). Mantenido, vuelve al anterior.
@@ -113,6 +113,12 @@ porque Spotify y las otras apps ya lo hacen solas), también con la pantalla apa
 
 Al lado de la calidad aparece **LAST.FM**, que se prende en rojo cuando manda un tema. Tu contraseña de Last.fm nunca
 pasa por Deck 90.
+
+### ListenBrainz
+
+Lo mismo, en los mismos momentos, en tu perfil de [ListenBrainz](https://listenbrainz.org) (gratis, de los de
+MusicBrainz), solo o junto con Last.fm. No pide cuenta de API: **DISP mantenido** → MENÚ → LISTENBRAINZ → **VER MI
+TOKEN**, copiá el *User token*, pegalo y tocá **CONECTAR**. Arriba dice **LISTENBRAINZ** (o **SCROBBLE** si están los dos).
 
 ## USB y CD
 

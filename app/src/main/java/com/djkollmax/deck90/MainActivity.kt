@@ -135,6 +135,9 @@ class MainActivity : AppCompatActivity() {
         if (LastFm.status().optBoolean("waiting")) LastFm.run { val err = LastFm.finish(); lfmFace(err) }
     }
     private fun lfmFace(err: String) = main.post { web.evaluateJavascript("window.faceLfm&&faceLfm(${JSONObject.quote(err)},${LastFm.status()})", null) }
+    private fun lbzFace(err: String) = main.post { web.evaluateJavascript("window.faceLbz&&faceLbz(${JSONObject.quote(err)},${ListenBrainz.status()})", null) }
+    // the tag over the song: where the songs go
+    private fun lfmName() = when { LastFm.signedIn && ListenBrainz.signedIn -> "SCROBBLE"; ListenBrainz.signedIn -> "LISTENBRAINZ"; else -> "LAST.FM" }
     override fun onPause() { web.onPause(); web.pauseTimers(); super.onPause() }
     override fun onDestroy() { web.destroy(); super.onDestroy() }
 
@@ -247,7 +250,8 @@ class MainActivity : AppCompatActivity() {
             .put("mono", band == "AM" && !tuned).put("quality", if (aux != null) aux.optString("app").uppercase() else if (store.mode == "cd" && Cd.status == "audio" && Cd.parse(c?.currentMediaItem?.mediaId) != null) "PCM 16/44.1"
                 else if (store.mode == "server") Jf.quality(Jf.song(Jf.parse(c?.currentMediaItem?.mediaId) ?: "")) else quality(c))
             .put("memo", now < memo).put("scan", scanning).put("power", Now.power).put("greet", Now.greeting(now)).put("flash", flash).put("sleep", Sleep.left(now))
-            .put("lfm", LastFm.signedIn).put("lfmAt", LastFm.sentAt)                 // 0.1.29: Last.fm on, and when one last went
+            .put("lfm", LastFm.signedIn || ListenBrainz.signedIn).put("lfmAt", maxOf(LastFm.sentAt, ListenBrainz.sentAt))   // 0.1.29: Last.fm on, and when one last went
+            .put("lfmName", lfmName())                                                 // 0.1.61: and/or ListenBrainz
             .put("loud", Eq.on && Eq.gains.any { it != 0f }).put("even", store.even)   // 0.1.36: LOUD lit red while the equalizer shapes the sound
             .put("path", AudioPath.now(this, controller?.isPlaying == true))   // 0.1.30: decoder → PCM → where it comes out
             // 0.1.11: every song of the disc, folder or queue (the big keys scroll), not only the first twelve
@@ -1044,6 +1048,11 @@ class MainActivity : AppCompatActivity() {
             val url = if (which == "create") "https://www.last.fm/api/account/create" else "https://www.last.fm/api/accounts"
             main.post { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
         }
+        // 0.1.61: ListenBrainz (ListenBrainz.kt): its state; CONECTAR with the token pasted; SALIR; its settings page
+        @JavascriptInterface fun lbz(): String { ListenBrainz.load(this@MainActivity); return ListenBrainz.status().toString() }
+        @JavascriptInterface fun lbzConnect(token: String) { ListenBrainz.load(this@MainActivity); ListenBrainz.run { lbzFace(ListenBrainz.connect(token)) } }
+        @JavascriptInterface fun lbzOut() { ListenBrainz.signOut(); lbzFace("") }
+        @JavascriptInterface fun lbzPage() { main.post { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://listenbrainz.org/settings/"))) } } }
         @JavascriptInterface fun discs(): String = discsJson()
         // SERVER (Jellyfin): sign in (the password goes to the server and is forgotten: the token is kept), the lists, play
         @JavascriptInterface fun jfSignIn(server: String, user: String, pw: String) {

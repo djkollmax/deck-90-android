@@ -384,8 +384,11 @@ body:is([data-view=vu], [data-view=spec]) :is(.pad-bands, .pad-mems) { display: 
 #lfmGo { color: #ff7a6c; }
 #lfmDone { color: var(--cyan); font-size: 12px; }
 #lfmOut { color: #aebd9b; }
-.lfm[data-st=on] .lfm-keys, .lfm[data-st=on] :is(#lfmGo, #lfmDone) { display: none; }
-.lfm:not([data-st=on]) #lfmOut { display: none; }
+.lfm[data-st=on] .lfm-keys, .lfm[data-st=on] :is(#lfmGo, #lfmDone, #lbzGo) { display: none; }
+/* 0.1.61: ListenBrainz's box: its orange */
+.lbz { border-color: #3a3020; background: linear-gradient(#17120b, #0c0a08); }
+.lbz .lfm-head b { color: #f0a04b; text-shadow: 0 0 8px #eb743b66; }
+.lfm:not([data-st=on]) :is(#lfmOut, #lbzOut) { display: none; }
 .lfm:not([data-st=wait]) #lfmDone { display: none; }
 .now-tags .now-q { max-width: none; flex: 0 1 auto; min-width: 0; }
 .now-tags { flex: 0 1 auto; }
