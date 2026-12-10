@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.63
+
+- iPhone (web): a watchdog for Web Audio that gives nothing (an AudioContext kept stopped, or meters at zero or frozen
+  for 8 s while a station plays): the station goes on through the plain element (it sounds, without the VU), and so does
+  the rest of the session. MENÚ → DIAGNÓSTICO shows how the sound goes, live (the context's state, which element, its
+  time and ready state, the meters, what Safari can play), probes the page's own server for the station (status,
+  kind, bytes) and lists the last events; COPIAR, and PROBAR CON VU to go back through Web Audio.
+
 ## 0.1.62
 
 - Deck 90 for iPhone: the same face as a web app (web/), at deck-90.pages.dev behind Cloudflare Access (an email code).

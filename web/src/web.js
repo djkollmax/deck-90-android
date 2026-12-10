@@ -169,6 +169,10 @@
   //  volume, SLEEP's fade): the site's own streams (/api/stream) and the server's songs (Jellyfin answers with CORS).
   //  The plain one plays what Web Audio may not read (an HLS station straight from its server): it sounds, with
   //  the meters still. iOS lets a page start sound only from a touch: the first key unlocks both ═══
+  // ── what happened with the sound, for MENÚ → DIAGNÓSTICO (the iPhone can't be looked at from here) ──
+  const LOG = [];
+  const log = (...a) => { const t = new Date(); LOG.push(t.toTimeString().slice(0, 8) + '.' + String(t.getMilliseconds()).padStart(3, '0') + ' ' + a.join(' ')); if (LOG.length > 80) LOG.shift(); };
+  const short = u => String(u || '').replace(/^https?:\/\/[^/]+\/api\/stream\?u=/, 'W:').replace(/^data:.*/, 'SILENT').slice(0, 70);
   const P = { ctx: null, g: new Audio(), plain: new Audio(), use: null, want: 0, playing: false, buffering: false, startedAt: 0, nodes: null };
   P.g.crossOrigin = 'anonymous'; P.g.preload = 'none'; P.plain.preload = 'none';
   for (const a of [P.g, P.plain]) { a.setAttribute('playsinline', ''); a.setAttribute('webkit-playsinline', ''); }
@@ -179,7 +183,7 @@
     graph();
     if (P.ctx && P.ctx.state !== 'running') P.ctx.resume().catch(() => {});
     if (unlocked) return;
-    unlocked = true;
+    unlocked = true; log('unlock', 'ctx', P.ctx ? P.ctx.state + ' ' + P.ctx.sampleRate : 'none', 'session', navigator.audioSession ? navigator.audioSession.type : 'n/a');
     for (const a of [P.g, P.plain]) if (!a.src) { a.src = SILENT; a.play().then(() => { if (a.src === SILENT) a.pause(); }).catch(() => {}); }
   }
   const BANDS10 = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
@@ -203,7 +207,7 @@
     lim.connect(kS); kS.connect(kH); kH.connect(kSplit); kSplit.connect(kL, 0); kSplit.connect(kR, 1);
     vol.gain.value = K.vol;
     P.nodes = { pre, eq, lim, even, vol, fade, aL, aR, aMix, kL, kR, bufL: new Float32Array(8192), bufR: new Float32Array(8192), spec: new Float32Array(2048), kb: new Float32Array(16384) };
-    on(ctx, 'statechange', () => { if (ctx.state !== 'running' && P.playing && P.use === P.g) ctx.resume().catch(() => {}); });
+    on(ctx, 'statechange', () => { log('ctx', ctx.state); if (ctx.state !== 'running' && P.playing && P.use === P.g) ctx.resume().catch(e => log('ctx resume', e.name)); });
     eqApply(true);
     return P.nodes;
   }
@@ -224,10 +228,15 @@
       const end = ok => { if (done) return; done = true; clearTimeout(t); a.removeEventListener('playing', yes); a.removeEventListener('error', no); res(ok && my === P.want); };
       const yes = () => end(true), no = () => end(false), t = setTimeout(() => end(!a.paused && a.readyState >= 3), 12000);
       a.addEventListener('playing', yes); a.addEventListener('error', no);
-      a.play().catch(e => { if (e && e.name === 'NotAllowedError') { Now.error = 'TOUCH'; } end(false); });
+      log('start', plain ? 'plain' : 'graph', short(url), 'ctx', P.ctx ? P.ctx.state : '-');
+      a.play().catch(e => { log('play() refused', e && e.name, e && e.message); if (e && e.name === 'NotAllowedError') { Now.error = 'TOUCH'; } end(false); });
     });
   }
   for (const a of [P.g, P.plain]) {
+    const nm = a === P.g ? 'graph' : 'plain';
+    for (const ev of ['loadedmetadata', 'canplay', 'playing', 'waiting', 'stalled', 'pause', 'ended', 'abort', 'emptied'])
+      on(a, ev, () => { if (a.src && a.src !== SILENT) log(nm, ev, 't=' + a.currentTime.toFixed(1), 'rs=' + a.readyState); });
+    on(a, 'error', () => { if (a.src && a.src !== SILENT) log(nm, 'ERROR', a.error ? a.error.code + ' ' + (a.error.message || '') : '?', short(a.src)); });
     on(a, 'playing', () => { if (a !== P.use) return; P.playing = true; P.buffering = false; if (!P.startedAt) P.startedAt = now(); Now.error = ''; media(); });
     on(a, 'pause', () => { if (a !== P.use) return; P.playing = false; media(); });
     on(a, 'waiting', () => { if (a !== P.use) return; P.buffering = true; });
@@ -236,6 +245,24 @@
     on(a, 'stalled', () => { if (a === P.use && K.mode === 'radio' && P.startedAt) setTimeout(() => { if (a === P.use && a.readyState < 3 && !a.paused) radioDropped(); }, 8000); });
   }
   const isPlaying = () => !!(P.use && !P.use.paused && P.playing);
+  // ── the sound through Web Audio that doesn't come out (an AudioContext the iPhone keeps stopped, or that gets
+  //  nothing from a stream): 8 s playing with the meters at exact zero, the context woken first; still nothing, the
+  //  radio goes on straight (the plain element: it sounds, without the VU), and so does the rest of this session ──
+  const dog = { t: 0, quiet: 0, lv: '' };
+  setInterval(() => {
+    if (P.use !== P.g || !isPlaying() || K.mode !== 'radio' || !P.nodes) { dog.quiet = 0; dog.t = 0; return; }
+    dog.t = P.g.currentTime;
+    // nothing measured: exact zeros, the same numbers frozen (a stopped context keeps its last ones), or a context not running
+    const lv = levels(), peak = Math.max(...lv.split(',').slice(0, 2).map(Number)), frozen = lv === dog.lv; dog.lv = lv;
+    if (peak > 0 && !frozen && P.ctx.state === 'running' || now() - P.startedAt < 3000) { dog.quiet = 0; return; }
+    if (++dog.quiet === 3 && P.ctx.state !== 'running') { log('watchdog: ctx', P.ctx.state, '→ resume'); P.ctx.resume().catch(() => {}); }
+    if (dog.quiet >= 8 && radioUrl) {
+      log('watchdog: Web Audio silent 8 s, ctx', P.ctx.state, '→ plain'); dog.quiet = 0;
+      P.graphOff = true; const u = radioUrl, st = current();
+      start(viaWorker(u), true).then(ok => { if (ok && st) played(st, u); });
+      toast('VU · este iPhone no deja medir el sonido de la radio: sigue sonando, sin VU ni ecualizador. Mandame la pantalla de MENÚ → DIAGNÓSTICO', 5000);
+    }
+  }, 1000);
   function pause() { if (P.use) P.use.pause(); P.playing = false; }
 
   // ═══ THE RADIO ═══
@@ -273,7 +300,7 @@
   // an address through the site's worker; an https one the worker couldn't reach (a port it doesn't go to) straight,
   // without the meters
   async function attempt(u) {
-    if (await start(viaWorker(u), RB.isHls(u))) return true;
+    if (await start(viaWorker(u), RB.isHls(u) || P.graphOff)) return true;
     return WORKER && !RB.isHls(u) && /^https:/i.test(u) && Now.error !== 'TOUCH' && await start(u, true);
   }
   async function playStation(st) {
@@ -368,7 +395,7 @@
       if (codec) Now.quality = codec === 'FLAC' ? 'FLAC' : codec + (o.br ? ' ' + o.br : '');
       const st = current(); if (st && Now.quality) { K.heard[stKey(st)] = Now.quality; save(); }
       media();
-    } catch (_) {}
+    } catch (e) { log('icy', e.name, e.message); }
   }
 
   // ── SCAN: 8 s of each memory ──
@@ -1088,5 +1115,59 @@
   };
   Jf.loadCache();
   // for the tests (web/test): the inside, to look at
-  window.__deck90web = { K, P, Now, RB, Jf, Lfm, Lbz, md5, keyDo, levels, spectrum, state };
+  // ═══ MENÚ → DIAGNÓSTICO: how the sound goes, live, and what happened (to send as a screenshot) ═══
+  function diag() {
+    const a = P.use, c = P.ctx, n = P.nodes;
+    const lines = [
+      'Deck 90 web ' + VERSION + ' · ' + (navigator.standalone ? 'app de inicio' : 'Safari') + ' · ' + navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90),
+      'audioSession: ' + (navigator.audioSession ? navigator.audioSession.type : 'no existe') + ' · AudioContext: ' + (c ? c.state + ' ' + c.sampleRate + ' Hz' : 'no creado'),
+      'suena por: ' + (a === P.g ? 'WEB AUDIO (con VU)' : a === P.plain ? 'DIRECTO (sin VU)' : 'nada') + (P.graphOff ? ' · Web Audio apagado en esta sesión' : ''),
+      a ? 'elemento: ' + short(a.src) + ' · t=' + a.currentTime.toFixed(1) + ' · rs=' + a.readyState + ' · ns=' + a.networkState + ' · ' + (a.paused ? 'pausa' : 'play') + (a.error ? ' · error ' + a.error.code : '') : '',
+      'niveles: ' + levels() + (n ? ' · vol ' + n.vol.gain.value.toFixed(2) + ' parejo ' + n.even.gain.value.toFixed(2) + ' fade ' + n.fade.gain.value.toFixed(2) : ''),
+      'puede: mp3 ' + (P.g.canPlayType('audio/mpeg') || 'no') + ' · aac ' + (P.g.canPlayType('audio/aac') || 'no') + ' · flac ' + (P.g.canPlayType('audio/flac') || 'no') + ' · ogg ' + (P.g.canPlayType('audio/ogg') || 'no'),
+      'radio: ' + (radioUrl ? short(radioUrl) : '—') + ' · error: ' + (Now.error || '—'),
+      'prueba: ' + (probe.text || '—'),
+      '── lo que pasó ──',
+    ].concat(LOG.slice(-30));
+    return lines.filter(Boolean).join('\n');
+  }
+  // what the page's own server answers for the station playing: its status, its kind, the first bytes (Cloudflare Access
+  // answering instead of the stream, a station that doesn't answer the server…)
+  const probe = { text: '', busy: false };
+  async function probeRun() {
+    if (probe.busy) return; probe.busy = true; probe.text = 'probando…';
+    const u = radioUrl || 'https://streams.fluxfm.de/live/mp3-320/audio/', ac = new AbortController(), t0 = now();
+    try {
+      const r = await fetch('/api/stream?u=' + enc(u), { signal: ac.signal, cache: 'no-store' });
+      let n = 0; const rd = r.body.getReader();
+      while (n < 32768 && now() - t0 < 6000) { const x = await rd.read(); if (x.done) break; n += x.value.length; }
+      ac.abort();
+      const i = await (await fetch('/api/icy?u=' + enc(u), { cache: 'no-store' })).text();
+      probe.text = 'stream ' + r.status + ' ' + (r.headers.get('content-type') || '?') + (r.redirected ? ' REDIRIGIDO' : '') + ' · ' + n + ' bytes en ' + (now() - t0) + ' ms · icy ' + i.slice(0, 80);
+    } catch (e) { probe.text = 'falló: ' + e.name + ' ' + e.message; }
+    probe.busy = false;
+  }
+  function diagBuild() {
+    const card = document.querySelector('#menuBox .menu-card'), even = document.getElementById('menuEven');
+    if (!card || !even || document.getElementById('menuDiag')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'menu-go'; b.id = 'menuDiag';
+    b.innerHTML = 'DIAGNÓSTICO <small>CÓMO SUENA EN ESTE iPHONE</small>';
+    even.after(b);
+    const box = document.createElement('div'); box.id = 'diagBox'; box.className = 'sheet'; box.setAttribute('role', 'dialog');
+    box.innerHTML = '<div class="rf-card diag-card"><div class="rf-head"><span>DIAGNÓSTICO</span><button type="button" id="diagClose" aria-label="Cerrar">✕</button></div>' +
+      '<pre id="diagText"></pre><div class="lfm-go"><button type="button" id="diagCopy">COPIAR</button><button type="button" id="diagWeb">PROBAR CON VU OTRA VEZ</button></div>' +
+      '<div class="rf-help">Sacale una captura y mandásela a Claude. COPIAR lo deja listo para pegar. PROBAR CON VU vuelve a pasar la radio por Web Audio.</div></div>';
+    document.body.append(box);
+    let t = 0;
+    const paint = () => { document.getElementById('diagText').textContent = diag(); };
+    b.addEventListener('click', () => { document.getElementById('menuBox').classList.remove('show'); box.classList.add('show'); probeRun(); paint(); clearInterval(t); t = setInterval(paint, 1000); });
+    const close = () => { box.classList.remove('show'); clearInterval(t); };
+    box.addEventListener('click', e => { if (e.target === box) close(); });
+    document.getElementById('diagClose').addEventListener('click', close);
+    document.getElementById('diagCopy').addEventListener('click', () => { const txt = diag(); (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('DIAGNÓSTICO · copiado'), () => toast('DIAGNÓSTICO · sacale una captura')); });
+    document.getElementById('diagWeb').addEventListener('click', () => { P.graphOff = false; unlock(); const st = current(); if (K.mode === 'radio' && st) playStation(st); toast('Probando la radio por Web Audio, con VU'); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', diagBuild); else diagBuild();
+
+  window.__deck90web = { K, P, Now, RB, Jf, Lfm, Lbz, md5, keyDo, levels, spectrum, state, diag, LOG };
 })();

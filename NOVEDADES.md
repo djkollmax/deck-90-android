@@ -1,5 +1,12 @@
 # Novedades
 
+## 0.1.63 — 2026-12-10
+
+### Corregido
+- **iPhone:** si el iPhone no deja pasar el sonido de la radio por la parte que mide el VU, la radio sigue sonando
+  igual (sin VU) en vez de quedarse muda. En MENÚ hay un **DIAGNÓSTICO** que muestra cómo está sonando, para mandárselo
+  a Claude y corregirlo.
+
 ## 0.1.62 — 2026-12-10
 
 ### Nuevo

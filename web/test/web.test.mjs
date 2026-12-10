@@ -157,6 +157,24 @@ test('MODE back to the radio; the sources are the iPhone\'s two', async () => {
   assert.match(await page.textContent('#toast'), /AUX/);
 });
 
+// 0.1.63: Web Audio that gives nothing (an iPhone's AudioContext kept stopped): the radio goes on straight, without VU,
+// and MENÚ → DIAGNÓSTICO says so, with the page's server answering the stream
+test('Web Audio silent: the radio goes on straight; DIAGNÓSTICO tells how it sounds', async () => {
+  await until(async () => (await state()).playing && await page.evaluate(() => window.__deck90web.P.use === window.__deck90web.P.g), 15000, 'playing through Web Audio');
+  await page.evaluate(() => { const P = window.__deck90web.P; P.ctx.suspend(); P.ctx.resume = () => Promise.resolve(); });
+  await until(async () => page.evaluate(() => window.__deck90web.P.graphOff && window.__deck90web.P.use === window.__deck90web.P.plain), 20000, 'the watchdog to go straight');
+  await until(async () => (await state()).playing, 10000, 'playing straight');
+  assert.match(await page.textContent('#toast'), /no deja medir/);
+  assert.match((await state()).path, /SAFARI/);
+  await page.evaluate(() => menuOpen());                         // DISP held
+  await page.click('#menuDiag');
+  await page.waitForSelector('#diagBox.show');
+  await until(async () => /stream 200 audio\/mpeg · \d+ bytes/.test(await page.textContent('#diagText')), 10000, 'the probe');
+  const t = await page.textContent('#diagText');
+  assert.match(t, /suena por: DIRECTO \(sin VU\)/); assert.match(t, /watchdog: Web Audio silent/);
+  await page.click('#diagClose');
+});
+
 test('kept on the phone: a reload comes back where it was (the memory kept, the server signed in)', async () => {
   await page.waitForTimeout(600);
   await page.reload();
