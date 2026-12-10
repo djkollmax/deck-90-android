@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.64
+
+- iPhone (web): the meters, really. Damián's DIAGNÓSTICO (iOS 18.7, AudioContext running, Web Audio silent 8 s) is
+  WebKit bug 180696: Safari never routes a stream's sound into Web Audio (analysers read zeros, the sound goes mute).
+  On the iPhone (and iPad) everything now plays on the plain element from the start, and the meters come from the Tap:
+  while the face is in sight a second copy of the stream (a server song: Jellyfin's MP3 of it) is read, its MP3 or
+  ADTS AAC frames decoded in half-second pieces with decodeAudioData (never played) and measured as Levels.kt does
+  (peaks, RMS over 8 blocks, 28 bands from a 4096-point Hann FFT), each measure kept at its time in the stream; a live
+  stream is lined up by the player's download end less the server's first burst. Radio Paradise's Ogg FLAC is measured
+  from its AAC 320. MENÚ → DIAGNÓSTICO turns it off (it costs the radio's data twice while the screen is on). The
+  equalizer, EVEN LEVEL and the page's volume say why they can't on the iPhone.
+- The site's files carry the version in their address (`?v=`), and the service worker keeps them by it: a new
+  version is never served from the phone's old copy.
+
 ## 0.1.63
 
 - iPhone (web): a watchdog for Web Audio that gives nothing (an AudioContext kept stopped, or meters at zero or frozen

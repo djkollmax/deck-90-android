@@ -39,8 +39,8 @@ after(async () => { await browser?.close(); web?.close(); st?.close(); jf?.close
 test('the face opens with the web bridge, nothing broken, the iPhone head', async () => {
   const s = await state();
   assert.equal(s.mode, 'radio'); assert.equal(s.band, 'FM1'); assert.equal(s.memories[0], 'Aspen');
-  assert.equal(await page.getAttribute('link[rel=manifest]', 'href'), 'manifest.webmanifest');
-  assert.equal(await page.getAttribute('link[rel=apple-touch-icon]', 'href'), 'icons/apple-touch-icon.png');
+  assert.match(await page.getAttribute('link[rel=manifest]', 'href'), /^manifest\.webmanifest\?v=/);
+  assert.match(await page.getAttribute('link[rel=apple-touch-icon]', 'href'), /^icons\/apple-touch-icon\.png\?v=/);
   assert.equal(await page.evaluate(() => typeof window.__deck90web.md5), 'function');
   assert.equal(await page.evaluate(() => window.__deck90web.md5('The quick brown fox jumps over the lazy dog')), '9e107d9d372bb6826bd81d3542a419d6');
   assert.deepEqual(errors, []);
@@ -164,14 +164,14 @@ test('Web Audio silent: the radio goes on straight; DIAGNÓSTICO tells how it so
   await page.evaluate(() => { const P = window.__deck90web.P; P.ctx.suspend(); P.ctx.resume = () => Promise.resolve(); });
   await until(async () => page.evaluate(() => window.__deck90web.P.graphOff && window.__deck90web.P.use === window.__deck90web.P.plain), 20000, 'the watchdog to go straight');
   await until(async () => (await state()).playing, 10000, 'playing straight');
-  assert.match(await page.textContent('#toast'), /no deja medir/);
+  assert.match(await page.textContent('#toast'), /no deja medir/);   // and the VU from the copy of the stream
   assert.match((await state()).path, /SAFARI/);
   await page.evaluate(() => menuOpen());                         // DISP held
   await page.click('#menuDiag');
   await page.waitForSelector('#diagBox.show');
   await until(async () => /stream 200 audio\/mpeg · \d+ bytes/.test(await page.textContent('#diagText')), 10000, 'the probe');
   const t = await page.textContent('#diagText');
-  assert.match(t, /suena por: DIRECTO \(sin VU\)/); assert.match(t, /watchdog: Web Audio silent/);
+  assert.match(t, /suena por: DIRECTO · modo iPhone · VU: /); assert.match(t, /watchdog: Web Audio silent/);
   await page.click('#diagClose');
 });
 
@@ -183,4 +183,32 @@ test('kept on the phone: a reload comes back where it was (the memory kept, the 
   assert.equal(s.memories[2], 'Aspen'); assert.equal(s.mode, 'radio');
   assert.equal(JSON.parse(await page.evaluate(() => Deck90Android.jfServer())).signedIn, true);
   assert.deepEqual(errors, []);
+});
+
+// 0.1.64: the iPhone (?ios=1 makes Chromium take the iPhone's way): everything on the plain element, and the VU and the
+// spectrum from a copy of the stream decoded apart (the Tap), for the radio and for a server song
+test('the iPhone\'s way: the radio plays straight and the VU moves from the copy of the stream', async () => {
+  const p2 = await page.context().newPage();
+  p2.on('pageerror', e => errors.push(e.message));
+  await p2.goto(web.url + '/?ios=1');
+  await p2.waitForFunction(() => window.Deck90Android && window.faceToast);
+  await p2.evaluate(() => { Deck90Android.key('mode:radio', false); Deck90Android.key('mem1', false); });
+  await until(async () => p2.evaluate(() => { const w = window.__deck90web; return JSON.parse(Deck90Android.state()).playing && w.P.use === w.P.plain; }), 20000, 'playing straight');
+  assert.equal(await p2.evaluate(() => !!window.__deck90web.P.ctx), false, 'no AudioContext for the sound');
+  const l = await until(async () => { const v = (await p2.evaluate(() => Deck90Android.levels())).split(',').map(Number); return v[0] > 0.01 ? v : null; }, 20000, 'the VU from the copy');
+  assert.ok(l[2] > 0.001 && l[2] <= 1, String(l));
+  const sp = (await p2.evaluate(() => Deck90Android.spectrum())).split(',').map(Number);
+  assert.equal(sp.length, 28); assert.ok(Math.max(...sp) > -40, String(sp));
+  assert.match((await p2.evaluate(() => JSON.parse(Deck90Android.state()))).path, /SAFARI → iPHONE · VU/);
+  // what the iPhone can't: said, not done
+  await p2.evaluate(() => Deck90Android.eqOn(true));
+  assert.equal(JSON.parse(await p2.evaluate(() => Deck90Android.eq())).on, false);
+  assert.match(await p2.textContent('#toast'), /EQ · en el iPhone/);
+  // a server song: the copy is Jellyfin's MP3 of it, in the song's own time
+  await p2.evaluate(() => Deck90Android.jfPlay('album', 'a1', 0));
+  await until(async () => p2.evaluate(() => { const s = JSON.parse(Deck90Android.state()); return s.mode === 'server' && s.playing; }), 15000, 'the song straight');
+  await until(async () => Number((await p2.evaluate(() => Deck90Android.levels())).split(',')[0]) > 0.01, 20000, 'the song\'s VU');
+  assert.match(await p2.evaluate(() => window.__deck90web.Tap.say()), /tema/);
+  await p2.evaluate(() => Deck90Android.key('pwr', false));
+  await p2.close();
 });

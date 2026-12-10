@@ -174,13 +174,18 @@
   const log = (...a) => { const t = new Date(); LOG.push(t.toTimeString().slice(0, 8) + '.' + String(t.getMilliseconds()).padStart(3, '0') + ' ' + a.join(' ')); if (LOG.length > 80) LOG.shift(); };
   const short = u => String(u || '').replace(/^https?:\/\/[^/]+\/api\/stream\?u=/, 'W:').replace(/^data:.*/, 'SILENT').slice(0, 70);
   const P = { ctx: null, g: new Audio(), plain: new Audio(), use: null, want: 0, playing: false, buffering: false, startedAt: 0, nodes: null };
+  // 0.1.64: on the iPhone (and iPad) Safari never lets a stream's sound into Web Audio (WebKit bug 180696, open since 2017:
+  // the analysers read zeros and the sound goes mute): everything plays on the plain element there, and the meters come
+  // from a copy of the stream decoded apart (Tap, below)
+  const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1 || /[?&]ios=1\b/.test(location.search);
+  P.graphOff = IOS;
   P.g.crossOrigin = 'anonymous'; P.g.preload = 'none'; P.plain.preload = 'none';
   for (const a of [P.g, P.plain]) { a.setAttribute('playsinline', ''); a.setAttribute('webkit-playsinline', ''); }
   const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
   let unlocked = false;
   function unlock() {
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}   // iOS 17: sound with the screen locked and the switch on silent
-    graph();
+    if (!P.graphOff) graph();
     if (P.ctx && P.ctx.state !== 'running') P.ctx.resume().catch(() => {});
     if (unlocked) return;
     unlocked = true; log('unlock', 'ctx', P.ctx ? P.ctx.state + ' ' + P.ctx.sampleRate : 'none', 'session', navigator.audioSession ? navigator.audioSession.type : 'n/a');
@@ -215,11 +220,13 @@
   function stopAll() { for (const a of [P.g, P.plain]) { if (!a.paused) a.pause(); if (a.src && a.src !== SILENT) { a.removeAttribute('src'); a.load(); } } P.use = null; P.playing = false; P.buffering = false; }
   // a source on one of the two, played; a promise that says whether it really sounds (12 s at most)
   function start(url, plain) {
+    if (P.graphOff) plain = true;
     const a = plain ? P.plain : P.g, other = plain ? P.g : P.plain;
     if (!other.paused) other.pause();
     if (other.src && other.src !== SILENT) { other.removeAttribute('src'); other.load(); }
     P.use = a; P.buffering = true; P.playing = false; P.startedAt = 0;
     if (!plain) graph();
+    Tap.stop();
     if (P.ctx && P.ctx.state !== 'running') P.ctx.resume().catch(() => {});
     a.src = url;
     const my = ++P.want;
@@ -260,7 +267,7 @@
       log('watchdog: Web Audio silent 8 s, ctx', P.ctx.state, '→ plain'); dog.quiet = 0;
       P.graphOff = true; const u = radioUrl, st = current();
       start(viaWorker(u), true).then(ok => { if (ok && st) played(st, u); });
-      toast('VU · este iPhone no deja medir el sonido de la radio: sigue sonando, sin VU ni ecualizador. Mandame la pantalla de MENÚ → DIAGNÓSTICO', 5000);
+      toast('VU · este equipo no deja medir el sonido de la radio por Web Audio: sigue sonando, y el VU sale de una copia del stream', 5000);
     }
   }, 1000);
   function pause() { if (P.use) P.use.pause(); P.playing = false; }
@@ -499,6 +506,7 @@
 
   // ═══ THE VOLUME: the page's own (the iPhone's buttons are the phone's); on the graph only ═══
   function volume(d) {
+    if (P.graphOff) { toast('VOLUMEN · en el iPhone, con sus botones (Safari no deja que una página cambie el volumen)'); return; }
     if (d === 'att') K.muted = !K.muted; else { K.muted = false; K.vol = Math.min(1, Math.max(0, Math.round((K.vol + d) * 100) / 100)); }
     save(); if (P.nodes) ramp(P.nodes.vol.gain, K.muted ? 0 : K.vol);
     flashSet(K.muted ? 'ATT' : 'VOL ' + Math.round(K.vol * 100));
@@ -644,6 +652,11 @@
       return K.jf.server + '/Audio/' + id + '/universal?UserId=' + K.jf.user + '&DeviceId=' + K.device + '&MaxStreamingBitrate=140000000' +
         '&Container=' + enc('flac,mp3,aac,m4a|aac,m4b|aac,m4a|alac,wav') + '&TranscodingContainer=' + (can.flac() ? 'flac' : 'aac') + '&TranscodingProtocol=http&AudioCodec=' + (can.flac() ? 'flac' : 'aac') + '&ApiKey=' + K.jf.token;
     },
+    // the meters' copy of a song on the iPhone (the Tap): MP3, made by Jellyfin, from its start
+    tapUrl(id) {
+      return K.jf.server + '/Audio/' + id + '/universal?UserId=' + K.jf.user + '&DeviceId=' + K.device + '-vu&MaxStreamingBitrate=192000&Container=mp3' +
+        '&TranscodingContainer=mp3&TranscodingProtocol=http&AudioCodec=mp3&ApiKey=' + K.jf.token;
+    },
     image: id => K.jf.server && id ? K.jf.server + '/Items/' + id + '/Images/Primary?maxHeight=512&quality=85' : '',
     quality(s) {
       if (!s) return '';
@@ -665,7 +678,7 @@
     K.jfIndex = i; K.jfPos = pos; save(); jfStartedAt = now(); media();
     const ok = await start(Jf.stream(s.id), false);
     if (!ok) { jfDropped(); return; }
-    if (pos > 0) try { P.g.currentTime = pos / 1000; } catch (_) {}
+    if (pos > 0) try { P.use.currentTime = pos / 1000; } catch (_) {}
     media();
   }
   function jfNext(user) {
@@ -700,15 +713,15 @@
     try { const songs = await Jf.songsOf(next.id); if (songs.length) { playServer(songs, 0); toast('ALBUM · ' + next.name + (next.artist ? ' · ' + next.artist : '')); } } catch (_) {}
   }
   function jfState() {
-    const q = K.jfQueue, i = K.jfIndex, s = q[i], here = K.mode === 'server' && P.use === P.g && !!P.g.src && P.g.src !== SILENT;
-    const len = here && isFinite(P.g.duration) && P.g.duration > 0 ? P.g.duration : (s ? s.len : 0);
+    const a = P.use, q = K.jfQueue, i = K.jfIndex, s = q[i], here = K.mode === 'server' && !!a && !!a.src && a.src !== SILENT;
+    const len = here && isFinite(a.duration) && a.duration > 0 ? a.duration : (s ? s.len : 0);
     return { signedIn: Jf.signedIn, server: K.jf.server || '', name: K.jf.name || '', reading: Jf.reading, albums: Jf.lib.albums.length, artists: Jf.lib.artists.length, error: Jf.error,
       source: 'SRV', tel: false, n: s ? i + 1 : 0, total: q.length, track: s ? s.n : 0, title: s ? s.name : '', artist: s ? s.artist : '', album: s ? s.album : '', albumId: s ? s.albumId : '',
-      len, pos: here ? P.g.currentTime : K.jfPos / 1000, rand: K.rand, rep: K.rep };
+      len, pos: here ? a.currentTime : K.jfPos / 1000, rand: K.rand, rep: K.rep };
   }
   // where a list is goes back to Jellyfin every 15 s while it plays (the PC's DM-90 goes on from there, and back)
-  setInterval(() => { if (K.mode === 'server' && K.jfList && isPlaying()) { const s = jfNowSong(); if (s) Jf.placeSet(K.jfList, s.id, K.jfIndex, Math.round(P.g.currentTime)); } }, 15000);
-  setInterval(() => { if (K.mode === 'server' && P.use === P.g && isPlaying()) { K.jfPos = Math.round(P.g.currentTime * 1000); save(); } }, 5000);
+  setInterval(() => { if (K.mode === 'server' && K.jfList && isPlaying()) { const s = jfNowSong(); if (s) Jf.placeSet(K.jfList, s.id, K.jfIndex, Math.round(P.use.currentTime)); } }, 15000);
+  setInterval(() => { if (K.mode === 'server' && P.use && isPlaying()) { K.jfPos = Math.round(P.use.currentTime * 1000); save(); } }, 5000);
 
   async function jfList(req, kind, id, text) {
     const o = { kind, id };
@@ -946,6 +959,7 @@
       if (src === 'server') { if (K.mode === 'server' && !off) { call('faceJf', 'browse'); return; } toServer(); return; }
       toast(NOT_HERE[src === 'cd' ? 'slot' : src === 'usb' ? 'usbpick' : 'aux'] || 'No está en el iPhone'); return;
     }
+    if (k === 'even' && P.graphOff) { toast('VOLUMEN PAREJO · en el iPhone Safari no deja que una página cambie el volumen de una radio', 3500); return; }
     if (k === 'even') { K.even = !K.even; save(); toast('VOLUMEN PAREJO · ' + (K.even ? 'las radios suenan parejas' : 'cada radio con su volumen')); return; }
     if (k === 'mode:radio') { toRadio(); return; }
     if (k === 'weather') { wantWeather(); return; }
@@ -983,10 +997,10 @@
     if (k === 'loc') { loc(hold); return; }
   }
   function serverKey(k, hold) {
-    const q = K.jfQueue, here = P.use === P.g && !!P.g.src && P.g.src !== SILENT;
+    const q = K.jfQueue, here = !!P.use && !!P.use.src && P.use.src !== SILENT;
     if (!Jf.signedIn && ['sel', 'next', 'prev', 'band', 'eject', 'slot'].includes(k)) { toast('SERVER · tu música de Jellyfin: poné el servidor, el usuario y la contraseña'); call('faceJf', 'login'); return true; }
     if (k === 'eject' || k === 'slot' || k === 'jfbrowse') { call('faceJf', 'browse'); return true; }
-    if (k === 'sel') { if (isPlaying()) pause(); else if (here) { P.g.play().catch(() => {}); powerOn(); } else if (q.length) playServer(q, K.jfIndex, K.jfPos, K.jfList); else call('faceJf', 'browse'); return true; }
+    if (k === 'sel') { if (isPlaying()) pause(); else if (here) { P.use.play().catch(() => {}); powerOn(); } else if (q.length) playServer(q, K.jfIndex, K.jfPos, K.jfList); else call('faceJf', 'browse'); return true; }
     if (k === 'next') { if (q.length) jfNext(true); return true; }
     if (k === 'prev') { if (q.length) jfPrev(); return true; }
     let m;
@@ -1003,8 +1017,173 @@
     return false;
   }
 
+  // ═══ THE TAP (0.1.64): the meters on the iPhone. Safari won't hand a stream's sound to Web Audio, so while the face is
+  //  in sight a second copy of what plays is read (the radio's stream through the site's worker; a server song as MP3
+  //  from Jellyfin), its MP3 or AAC frames decoded in half-second pieces (decodeAudioData: nothing of it is played), and
+  //  measured as Levels.kt does: each block's peaks and RMS, and the spectrum in 28 bands (a 4096-point FFT, Hann). Each
+  //  measure is kept with its time in the stream; the meters show the one for the time the player is at (a live stream:
+  //  the copy starts where the player's download is, less the server's first burst). Out of sight, or with VU EN EL
+  //  iPHONE off in MENÚ, nothing is read: the copy costs data (the radio twice) only while it's looked at ═══
+  const Tap = (() => {
+    const BLOCK = 1024, N = 4096, BANDS = 28;
+    let run = null;                                           // { key, ac, live, at0, entries[], rate, ... }
+    let dec = null;
+    const decoder = () => dec || (dec = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, 1, 48000));
+    // the FFT's tables
+    const win = new Float64Array(N), re = new Float64Array(N), im = new Float64Array(N);
+    for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1));
+    function fft() {
+      for (let i = 1, j = 0; i < N; i++) { let bit = N >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+      for (let len = 2; len <= N; len <<= 1) {
+        const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
+        for (let i = 0; i < N; i += len) {
+          let cr = 1, ci = 0;
+          for (let k = 0; k < len / 2; k++) {
+            const a = i + k, b = a + len / 2, tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
+            re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+            const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr;
+          }
+        }
+      }
+    }
+    // MP3 and ADTS AAC frames: where each starts and how long it is (0: not a frame here)
+    const MP3_BR = { 1: [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], 2: [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160] };
+    const MP3_SR = { 3: [44100, 48000, 32000], 2: [22050, 24000, 16000], 0: [11025, 12000, 8000] };
+    const AAC_SR = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
+    function frame(b, i, kind) {
+      if (i + 7 > b.length || b[i] !== 0xff) return null;
+      if (kind === 'aac') {
+        if ((b[i + 1] & 0xf6) !== 0xf0) return null;
+        const len = ((b[i + 3] & 3) << 11) | (b[i + 4] << 3) | (b[i + 5] >> 5), sr = AAC_SR[(b[i + 2] >> 2) & 15];
+        return len > 7 && sr ? { len, samples: 1024, sr } : null;
+      }
+      if ((b[i + 1] & 0xe0) !== 0xe0) return null;
+      const ver = (b[i + 1] >> 3) & 3, layer = (b[i + 1] >> 1) & 3, bri = b[i + 2] >> 4, sri = (b[i + 2] >> 2) & 3, pad = (b[i + 2] >> 1) & 1;
+      if (ver === 1 || layer !== 1 || bri === 0 || bri === 15 || sri === 3) return null;   // MPEG audio layer III only
+      const br = MP3_BR[ver === 3 ? 1 : 2][bri] * 1000, sr = MP3_SR[ver][sri], samples = ver === 3 ? 1152 : 576;
+      return { len: Math.floor(samples / 8 * br / sr) + pad, samples, sr, br };
+    }
+    function stop() { if (run) { try { run.ac.abort(); } catch (_) {} run = null; } }
+    // the measures of a decoded piece, appended at its time in the stream
+    function measure(r, buf, t0) {
+      const L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L, rate = buf.sampleRate;
+      for (let o = 0; o + BLOCK <= L.length; o += BLOCK) {
+        let pl = 0, pr = 0, sl = 0, sr = 0;
+        for (let i = o; i < o + BLOCK; i++) {
+          const l = L[i], rr = R[i]; sl += l * l; sr += rr * rr;
+          const al = l < 0 ? -l : l, ar = rr < 0 ? -rr : rr; if (al > pl) pl = al; if (ar > pr) pr = ar;
+          r.ring[r.ringAt] = (l + rr) / 2; r.ringAt = (r.ringAt + 1) % N;
+        }
+        let spec = r.lastSpec;
+        if (++r.since >= 2) {
+          r.since = 0; spec = new Float32Array(BANDS);
+          for (let i = 0; i < N; i++) { re[i] = r.ring[(r.ringAt + i) % N] * win[i]; im[i] = 0; }
+          fft();
+          const bw = rate / N, lo = 40, hi = Math.min(16000, rate / 2);
+          for (let k = 0; k < BANDS; k++) {
+            const f0 = lo * Math.pow(hi / lo, k / BANDS), f1 = lo * Math.pow(hi / lo, (k + 1) / BANDS);
+            let i0 = Math.ceil(f0 / bw), i1 = Math.floor(f1 / bw);
+            if (i1 < i0) { i0 = Math.round(Math.sqrt(f0 * f1) / bw); i1 = i0; }
+            i0 = Math.max(1, Math.min(N / 2 - 1, i0)); i1 = Math.max(i0, Math.min(N / 2 - 1, i1));
+            let e = 0; for (let i = i0; i <= i1; i++) { const v = re[i] * re[i] + im[i] * im[i]; if (v > e) e = v; }
+            spec[k] = 10 * Math.log10(e / (N * N / 16) + 1e-12);
+          }
+          r.lastSpec = spec;
+        }
+        r.entries.push({ t: t0 + (o + BLOCK) / rate, pl: Math.min(1, pl), pr: Math.min(1, pr), sl: sl / BLOCK, sr: sr / BLOCK, spec });
+      }
+      const keep = r.live ? 90 : 1e9; while (r.entries.length && r.entries[r.entries.length - 1].t - r.entries[0].t > keep) r.entries.shift();
+    }
+    async function read(r, url, kind) {
+      const res = await fetch(url, { signal: r.ac.signal, cache: 'no-store' });
+      if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
+      const type = res.headers.get('content-type') || '';
+      kind = kind || (/aac|mp4a|aacp/i.test(type) ? 'aac' : /mpeg|mp3/i.test(type) ? 'mp3' : '');
+      if (!kind) { r.why = 'el stream es ' + (type || '?') + ': sin VU'; log('tap', r.why); return; }
+      const rd = res.body.getReader(); let pend = new Uint8Array(0), frames = [], prev = null, dur = 0, firstAt = 0, got = 0;
+      while (run === r) {
+        const { done, value } = await rd.read(); if (done) break;
+        if (!firstAt) { firstAt = now(); } got += value.length;
+        if (!r.burst && now() - firstAt > 300) r.burst = Math.max(0, got / Math.max(1, r.byteRate || 16000) - 0.3);   // what came at once: the server's buffer
+        const b = new Uint8Array(pend.length + value.length); b.set(pend); b.set(value, pend.length);
+        let i = 0;
+        while (i + 7 <= b.length) {
+          const f = frame(b, i, kind);
+          if (!f) { i++; continue; }
+          if (i + f.len > b.length) break;
+          const g = frame(b, i + f.len, kind);
+          if (i + f.len + 7 <= b.length && !g) { i++; continue; }       // a false sync: the next one has to be a frame too
+          if (f.br) r.byteRate = f.br / 8; else if (!r.byteRate) r.byteRate = 16000;
+          frames.push(b.subarray(i, i + f.len)); dur += f.samples / f.sr; r.frameDur = f.samples / f.sr; i += f.len;
+          if (dur >= (r.pieces ? 0.5 : 0.25)) {
+            const chunk = (prev ? [prev] : []).concat(frames), size = chunk.reduce((a, c) => a + c.length, 0), ab = new Uint8Array(size);
+            let o = 0; for (const c of chunk) { ab.set(c, o); o += c.length; }
+            const t0 = r.pos, skip = prev ? r.frameDur : 0;
+            prev = frames[frames.length - 1].slice(); r.pos += dur; frames = []; dur = 0; r.pieces++;
+            try {
+              const buf = await decoder().decodeAudioData(ab.buffer);
+              if (run !== r) return;
+              const cut = Math.round(skip * buf.sampleRate);
+              if (cut > 0 && cut < buf.length) {                     // the frame before, given for the decoder's sake, taken off
+                const out = new AudioBuffer({ length: buf.length - cut, numberOfChannels: buf.numberOfChannels, sampleRate: buf.sampleRate });
+                for (let c = 0; c < buf.numberOfChannels; c++) out.copyToChannel(buf.getChannelData(c).subarray(cut), c);
+                measure(r, out, t0);
+              } else measure(r, buf, t0);
+            } catch (e) { r.fails++; if (r.fails === 3) log('tap decode', e.name, e.message); }
+          }
+        }
+        pend = b.slice(i);
+        if (pend.length > 65536) pend = pend.slice(-8192);
+      }
+    }
+    function begin(key, url, live, kind) {
+      stop();
+      const a = P.use, r = run = { key, ac: new AbortController(), live, entries: [], ring: new Float32Array(N), ringAt: 0, since: 0, lastSpec: null, pos: 0, pieces: 0, fails: 0, burst: 0, byteRate: 0, why: '' };
+      // a live stream: where the copy starts in the player's time (its download's end, less the burst, set when known)
+      let end = 0; try { end = a.buffered.length ? a.buffered.end(a.buffered.length - 1) : 0; } catch (_) {}
+      r.at0 = live ? Math.max(a.currentTime, end || a.currentTime + 2) : 0;
+      log('tap', live ? 'live' : 'file', short(url), 'at', r.at0.toFixed(1));
+      read(r, url, kind).catch(e => { if (run === r && e.name !== 'AbortError') { r.why = e.message; log('tap', e.name, e.message); setTimeout(() => { if (run === r) run = null; }, 5000); } });
+    }
+    // which measure goes with the player's time
+    function at() {
+      const r = run, a = P.use; if (!r || !a || !r.entries.length || !isPlaying()) return null;
+      const t = r.live ? a.currentTime - r.at0 + r.burst : a.currentTime;
+      const e = r.entries; if (t < e[0].t - 0.05 || t > e[e.length - 1].t + 0.5) return null;
+      let lo = 0, hi = e.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (e[m].t < t) lo = m + 1; else hi = m; }
+      return lo;
+    }
+    // every second: running when it's wanted, for what plays now
+    setInterval(() => {
+      const want = P.use === P.plain && isPlaying() && document.visibilityState === 'visible' && K.tap !== false && Now.power;
+      let key = '', url = '', live = false, kind = '';
+      if (want && K.mode === 'radio' && radioUrl && !RB.isHls(radioUrl)) {
+        // Radio Paradise's FLAC (Ogg) can't be cut in pieces here: its AAC 320, the same mix, for the meters
+        const u = RB.rpChannel(radioUrl) >= 0 && /flac/i.test(radioUrl) ? radioUrl.replace(/^http:/i, 'https:').replace(/(\/(?:(?:mellow|rock|global|world)-)?)flac\b/i, '$1aac-320') : radioUrl;
+        key = 'r|' + u; url = WORKER ? '/api/stream?u=' + enc(u) : u; live = true;
+      } else if (want && K.mode === 'server' && Jf.signedIn) {
+        const s = jfNowSong(); if (s) { key = 's|' + s.id + '|' + K.jfIndex; url = Jf.tapUrl(s.id); kind = 'mp3'; }
+      }
+      if (!key) { if (run) stop(); return; }
+      if (!run || run.key !== key) begin(key, url, live, kind);
+    }, 1000);
+    on(document, 'visibilitychange', () => { if (document.visibilityState !== 'visible') stop(); });
+    return {
+      stop, on: () => !!run && run.entries.length > 0,
+      say: () => !run ? (P.use === P.plain ? (K.tap === false ? 'apagado en MENÚ' : 'en espera') : 'Web Audio') : run.why ? run.why : run.entries.length + ' medidas · ' + (run.live ? 'en vivo, desfasaje ' + (run.burst || 0).toFixed(1) + ' s' : 'tema') + (at() == null ? ' · fuera de tiempo' : ''),
+      levels() {
+        const i = at(); if (i == null) return '0,0,0,0';
+        const e = run.entries[i]; let l = 0, r = 0, n = 0;
+        for (let k = i; k >= 0 && k > i - 8; k--) { l += run.entries[k].sl; r += run.entries[k].sr; n++; }   // RMS over 8 blocks, as the app's
+        return e.pl.toFixed(4) + ',' + e.pr.toFixed(4) + ',' + Math.sqrt(l / n).toFixed(4) + ',' + Math.sqrt(r / n).toFixed(4);
+      },
+      spectrum() { const i = at(); if (i == null) return ''; let k = i; while (k > 0 && !run.entries[k].spec) k--; const s = run.entries[k].spec; return s ? Array.from(s, v => v.toFixed(1)).join(',') : ''; },
+    };
+  })();
+
   // ═══ THE METERS (Levels.kt): peaks and RMS of each side, and the spectrum in 28 bands (dBFS of a sine, as the app's) ═══
   function levels() {
+    if (P.use === P.plain) return Tap.levels();
     const n = P.nodes; if (!n || !isPlaying() || P.use !== P.g) return '0,0,0,0';
     n.aL.getFloatTimeDomainData(n.bufL); n.aR.getFloatTimeDomainData(n.bufR);
     const side = b => { let p = 0, s = 0; for (let i = 0; i < b.length; i++) { const v = b[i]; s += v * v; if (i >= b.length - 1024) { const a = Math.abs(v); if (a > p) p = a; } } return [Math.min(1, p), Math.min(1, Math.sqrt(s / b.length))]; };
@@ -1014,6 +1193,7 @@
   // the analyser's dB are of |X|/N with a Blackman window (a full sine reads about −13.6 dB); the app's read 0
   const SPEC_CAL = 13.6;
   function spectrum() {
+    if (P.use === P.plain) return Tap.spectrum();
     const n = P.nodes; if (!n || !isPlaying() || P.use !== P.g) return '';
     n.aMix.getFloatFrequencyData(n.spec);
     const rate = P.ctx.sampleRate, N = n.aMix.fftSize, bw = rate / N, lo = 40, hi = Math.min(16000, rate / 2), out = [];
@@ -1043,7 +1223,7 @@
   function path() {
     if (!isPlaying()) return '';
     const q = quality(), rate = P.ctx ? Math.round(P.ctx.sampleRate / 100) / 10 : 0;
-    return P.use === P.plain ? [q || 'HLS', 'SAFARI', 'iPHONE'].join(' → ') : [q || 'STREAM', 'WEB AUDIO ' + (rate ? rate + ' kHz' : ''), E.on ? 'EQ' : '', 'iPHONE'].filter(Boolean).join(' → ');
+    return P.use === P.plain ? [q || 'HLS', 'SAFARI', 'iPHONE'].join(' → ') + (Tap.on() ? ' · VU' : '') : [q || 'STREAM', 'WEB AUDIO ' + (rate ? rate + ' kHz' : ''), E.on ? 'EQ' : '', 'iPHONE'].filter(Boolean).join(' → ');
   }
   function state() {
     const t = now();
@@ -1058,7 +1238,7 @@
       band: label(band), slot: tuned ? 0 : K.slot, freq: st ? st.freq : '', tuned, station: st ? st.name : '', song: Now.song, cc: st ? st.cc : '',
       playing, buffering: P.buffering && !playing, error: playing ? '' : Now.error === 'TOUCH' ? '' : Now.error,
       mono: band === 'AM' && !tuned, quality: quality(), memo: t < memoUntil, scan: scanning, power: Now.power, greet: Now.greet, flash, sleep: sleepLeft(),
-      lfm: Lfm.signedIn || Lbz.signedIn, lfmAt: Math.max(Lfm.sentAt, Lbz.sentAt), lfmName: lfmName(), loud: E.on && E.gains.some(g => g !== 0), even: K.even, path: path(),
+      lfm: Lfm.signedIn || Lbz.signedIn, lfmAt: Math.max(Lfm.sentAt, Lbz.sentAt), lfmName: lfmName(), loud: !P.graphOff && E.on && E.gains.some(g => g !== 0), even: K.even && !P.graphOff, path: path(),
       memories: mems, keepBand: label(keepBand()), coverKey: '', ends, town: band === LOCAL && K.localAt ? K.localAt.town || '' : '', wx,
     });
   }
@@ -1073,7 +1253,7 @@
     state, levels, spectrum, version: () => VERSION,
     key: (k, hold) => { try { keyDo(String(k), !!hold); } catch (e) { console.error(e); } },
     eq: () => JSON.stringify({ on: E.on, preset: E.preset, gains: E.gains, users: E.users, presets: Object.keys(PRESETS), bands: BANDS10 }),
-    eqOn: v => { E.on = !!v; eqSave(); },
+    eqOn: v => { if (v && P.graphOff) { toast('EQ · en el iPhone Safari no deja que una página toque el sonido de una radio o un tema: el ecualizador anda en la app de Android y en la PC', 4000); E.on = false; eqSave(); return; } E.on = !!v; eqSave(); },
     eqUse: name => { const g = PRESETS[name] || E.users[userIndex(name)]; if (!g) return false; E.gains = g.slice(); E.preset = name; eqSave(); return true; },
     eqBand: (i, db) => { if (i < 0 || i > 9) return; E.gains = E.gains.slice(); E.gains[i] = clamp(+db); E.preset = 'USER'; eqSave(); },
     eqKeep: slot => { if (slot < 1 || slot > 3) return false; E.users[slot - 1] = E.gains.slice(); E.preset = 'USER ' + slot; eqSave(); return true; },
@@ -1121,7 +1301,7 @@
     const lines = [
       'Deck 90 web ' + VERSION + ' · ' + (navigator.standalone ? 'app de inicio' : 'Safari') + ' · ' + navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90),
       'audioSession: ' + (navigator.audioSession ? navigator.audioSession.type : 'no existe') + ' · AudioContext: ' + (c ? c.state + ' ' + c.sampleRate + ' Hz' : 'no creado'),
-      'suena por: ' + (a === P.g ? 'WEB AUDIO (con VU)' : a === P.plain ? 'DIRECTO (sin VU)' : 'nada') + (P.graphOff ? ' · Web Audio apagado en esta sesión' : ''),
+      'suena por: ' + (a === P.g ? 'WEB AUDIO (con VU)' : a === P.plain ? 'DIRECTO' : 'nada') + (P.graphOff ? ' · modo iPhone' : '') + ' · VU: ' + Tap.say(),
       a ? 'elemento: ' + short(a.src) + ' · t=' + a.currentTime.toFixed(1) + ' · rs=' + a.readyState + ' · ns=' + a.networkState + ' · ' + (a.paused ? 'pausa' : 'play') + (a.error ? ' · error ' + a.error.code : '') : '',
       'niveles: ' + levels() + (n ? ' · vol ' + n.vol.gain.value.toFixed(2) + ' parejo ' + n.even.gain.value.toFixed(2) + ' fade ' + n.fade.gain.value.toFixed(2) : ''),
       'puede: mp3 ' + (P.g.canPlayType('audio/mpeg') || 'no') + ' · aac ' + (P.g.canPlayType('audio/aac') || 'no') + ' · flac ' + (P.g.canPlayType('audio/flac') || 'no') + ' · ogg ' + (P.g.canPlayType('audio/ogg') || 'no'),
@@ -1151,12 +1331,12 @@
     const card = document.querySelector('#menuBox .menu-card'), even = document.getElementById('menuEven');
     if (!card || !even || document.getElementById('menuDiag')) return;
     const b = document.createElement('button'); b.type = 'button'; b.className = 'menu-go'; b.id = 'menuDiag';
-    b.innerHTML = 'DIAGNÓSTICO <small>CÓMO SUENA EN ESTE iPHONE</small>';
+    b.innerHTML = 'DIAGNÓSTICO <small>CÓMO SUENA · VU EN EL iPHONE</small>';
     even.after(b);
     const box = document.createElement('div'); box.id = 'diagBox'; box.className = 'sheet'; box.setAttribute('role', 'dialog');
     box.innerHTML = '<div class="rf-card diag-card"><div class="rf-head"><span>DIAGNÓSTICO</span><button type="button" id="diagClose" aria-label="Cerrar">✕</button></div>' +
-      '<pre id="diagText"></pre><div class="lfm-go"><button type="button" id="diagCopy">COPIAR</button><button type="button" id="diagWeb">PROBAR CON VU OTRA VEZ</button></div>' +
-      '<div class="rf-help">Sacale una captura y mandásela a Claude. COPIAR lo deja listo para pegar. PROBAR CON VU vuelve a pasar la radio por Web Audio.</div></div>';
+      '<pre id="diagText"></pre><div class="lfm-go"><button type="button" id="diagCopy">COPIAR</button><button type="button" id="diagTap">VU</button></div>' +
+      '<div class="rf-help">Sacale una captura y mandásela a Claude, o COPIAR y pegalo. VU prende o apaga la copia del stream que mueve el VU y el espectro en el iPhone: con la pantalla prendida usa el doble de datos.</div></div>';
     document.body.append(box);
     let t = 0;
     const paint = () => { document.getElementById('diagText').textContent = diag(); };
@@ -1165,9 +1345,11 @@
     box.addEventListener('click', e => { if (e.target === box) close(); });
     document.getElementById('diagClose').addEventListener('click', close);
     document.getElementById('diagCopy').addEventListener('click', () => { const txt = diag(); (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('DIAGNÓSTICO · copiado'), () => toast('DIAGNÓSTICO · sacale una captura')); });
-    document.getElementById('diagWeb').addEventListener('click', () => { P.graphOff = false; unlock(); const st = current(); if (K.mode === 'radio' && st) playStation(st); toast('Probando la radio por Web Audio, con VU'); });
+    const tapPaint = () => { document.getElementById('diagTap').textContent = 'VU EN EL iPHONE: ' + (K.tap === false ? 'APAGADO' : 'PRENDIDO'); };
+    tapPaint();
+    document.getElementById('diagTap').addEventListener('click', () => { K.tap = K.tap === false; save(); tapPaint(); if (K.tap === false) Tap.stop(); toast(K.tap === false ? 'VU · apagado: no se lee la copia del stream' : 'VU · prendido: el VU y el espectro siguen la radio con la pantalla prendida'); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', diagBuild); else diagBuild();
 
-  window.__deck90web = { K, P, Now, RB, Jf, Lfm, Lbz, md5, keyDo, levels, spectrum, state, diag, LOG };
+  window.__deck90web = { K, P, Now, RB, Jf, Lfm, Lbz, md5, keyDo, levels, spectrum, state, diag, LOG, Tap };
 })();

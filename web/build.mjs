@@ -40,13 +40,17 @@ html = swap(html, `Fuera de casa, con Tailscale prendido en el celular, poné la
   `En el iPhone el servidor tiene que ser https: prendé el HTTPS de Tailscale en la PC (tailscale serve) y poné su dirección
       (https://max-3090.tu-red.ts.net), con Tailscale prendido en el iPhone.`);
 html = swap(html, 'Vale para la radio, USB, CD, SERVER, TEL y el auto.', 'Vale para la radio y SERVER (una radio HLS suena directo, sin ecualizador).');
+// 0.1.64: the page's own files with the version in their address: a new version is never served from what the phone kept
+html = html.replace(/(<(?:script|link)\b[^>]*?\b(?:src|href)=")((?!https?:|data:|#)[^"?]+\.(?:js|css|webmanifest|png))(")/g, (m, a, f, b) => a + f + '?v=' + version + b);
 fs.writeFileSync(path.join(dist, 'index.html'), html);
 
 // the service worker, with every file of the site to keep
 const files = [];
 (function walk(d, rel) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const r = rel + e.name; if (e.isDirectory()) walk(path.join(d, e.name), r + '/'); else if (!/^(_worker\.js|_headers|sw\.js)$/.test(r)) files.push('./' + r); } })(dist, '');
 files.sort();
-fs.writeFileSync(path.join(dist, 'sw.js'), fs.readFileSync(path.join(src, 'sw.js'), 'utf8').replaceAll('__VERSION__', version).replace('__FILES__', JSON.stringify(['./'].concat(files.filter(f => f !== './index.html')))));
+const versioned = new Set([...html.matchAll(/(?:src|href)="([^"]+\?v=[^"]+)"/g)].map(m => './' + m[1]));
+const kept = files.filter(f => f !== './index.html').map(f => [...versioned].find(v => v.startsWith(f + '?v=')) || f);
+fs.writeFileSync(path.join(dist, 'sw.js'), fs.readFileSync(path.join(src, 'sw.js'), 'utf8').replaceAll('__VERSION__', version).replace('__FILES__', JSON.stringify(['./'].concat(kept))));
 
 const zip = path.join(here, 'deck-90-web.zip');
 fs.rmSync(zip, { force: true });

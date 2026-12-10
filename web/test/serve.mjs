@@ -78,7 +78,7 @@ export async function jellyfin() {
     if (u.pathname === '/Playlists/p1/Items') return send({ Items: [songs.a2[0], songs.a1[0]] });
     if (u.pathname === '/DisplayPreferences/deck90') { if (req.method === 'POST') { Object.assign(prefs, JSON.parse(body)); return send({}); } return send(prefs); }
     if (/^\/Audio\/s\d\/universal$/.test(u.pathname)) {
-      const flac = u.pathname.includes('s1') || u.pathname.includes('s2');
+      const flac = (u.pathname.includes('s1') || u.pathname.includes('s2')) && u.searchParams.get('Container') !== 'mp3';   // the iPhone's VU copy asks for MP3
       res.writeHead(200, Object.assign({ 'Content-Type': flac ? 'audio/flac' : 'audio/mpeg' }, cors)); res.end(flac ? FLAC : TONE); return;
     }
     res.writeHead(404, cors); res.end();

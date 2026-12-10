@@ -8,17 +8,17 @@ self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Pr
 function ok(r, f) {
   if (!r || !r.ok || r.redirected || r.type !== 'basic') return false;
   const html = /text\/html/.test(r.headers.get('content-type') || '');
-  return html === /(^|\/)(index\.html)?$/.test(f.replace(/^\.\//, ''));       // an HTML answer only where a page is
+  return html === /(^|\/)(index\.html)?$/.test(f.replace(/^\.\//, '').replace(/\?.*$/, ''));       // an HTML answer only where a page is
 }
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
-  const path = e.request.mode === 'navigate' ? './' : '.' + u.pathname;
   // the page: the network first (a new version comes at once), the one kept when there's no signal
   if (e.request.mode === 'navigate') {
     e.respondWith(fetch(e.request).then(r => { if (ok(r, './')) caches.open(CACHE).then(c => c.put('./', r.clone())); return r; })
       .catch(() => caches.match('./').then(r => r || Response.error())));
     return;
   }
-  e.respondWith(caches.match(path).then(r => r || fetch(e.request)));
+  // the rest: what was kept, by its whole address (the version is in it)
+  e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));
 });

@@ -1,5 +1,13 @@
 # Novedades
 
+## 0.1.64 — 2026-12-10
+
+### Corregido
+- **iPhone: el VU y el espectro andan.** Safari no deja que una página mida el sonido de una radio (y si lo intenta, la
+  deja muda), así que ahora la radio suena directo y el VU sale de una copia del stream que se lee aparte mientras la
+  pantalla está prendida. Lo mismo con los temas del SERVER. Se puede apagar en MENÚ → DIAGNÓSTICO (usa el doble de
+  datos con la pantalla prendida). En el iPhone no hay ecualizador ni volumen parejo: Safari no deja tocar el sonido.
+
 ## 0.1.63 — 2026-12-10
 
 ### Corregido
