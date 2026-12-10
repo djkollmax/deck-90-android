@@ -8,3 +8,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .diag-card { width: min(640px, 100%); max-height: 90vh; display: grid; gap: 8px; }
 #diagText { margin: 0; padding: 8px; max-height: 60vh; overflow: auto; white-space: pre-wrap; word-break: break-all; font: 11px/1.35 ui-monospace, Menlo, monospace;
   color: #c4d3b4; background: #06090a; border: 1px solid #2a2e30; border-radius: 5px; -webkit-user-select: text; user-select: text; }
+/* 0.1.65: the iPhone's home-screen app sometimes keeps an old, shorter 100dvh (after the app comes back, or turning
+   it): the height is the window's own, measured by web.js (--app-h) */
+html, body { height: var(--app-h, 100%); }
+.stereo { height: var(--app-h, 100dvh) !important; }

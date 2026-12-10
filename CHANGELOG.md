@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.65
+
+- iPhone (web): Aspen's VU (FM1 102.3) was still: StreamTheWorld sends a 10 s burst, and lining the copy up by the
+  burst put the player's time past everything decoded. The copy is lined up by the wall clock now (when the player
+  asked for the stream and when the copy did: both get the same burst), and when the player's time still falls out of
+  what's measured (it stalled a while) the copy's time moves to the nearest end and follows from there. The copy starts
+  again when the player reconnects.
+- iPhone: the page as tall as the window (--app-h from innerHeight, measured again on turning, coming back from another
+  app or closing the keyboard): the home-screen app sometimes kept a shorter 100dvh and the face came out smaller,
+  with black under it.
+
 ## 0.1.64
 
 - iPhone (web): the meters, really. Damián's DIAGNÓSTICO (iOS 18.7, AudioContext running, Web Audio silent 8 s) is

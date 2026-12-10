@@ -228,7 +228,7 @@
     if (!plain) graph();
     Tap.stop();
     if (P.ctx && P.ctx.state !== 'running') P.ctx.resume().catch(() => {});
-    a.src = url;
+    a.src = url; P.srcAt = now();
     const my = ++P.want;
     return new Promise(res => {
       let done = false;
@@ -1138,18 +1138,25 @@
     }
     function begin(key, url, live, kind) {
       stop();
-      const a = P.use, r = run = { key, ac: new AbortController(), live, entries: [], ring: new Float32Array(N), ringAt: 0, since: 0, lastSpec: null, pos: 0, pieces: 0, fails: 0, burst: 0, byteRate: 0, why: '' };
-      // a live stream: where the copy starts in the player's time (its download's end, less the burst, set when known)
-      let end = 0; try { end = a.buffered.length ? a.buffered.end(a.buffered.length - 1) : 0; } catch (_) {}
-      r.at0 = live ? Math.max(a.currentTime, end || a.currentTime + 2) : 0;
+      const a = P.use, r = run = { key, ac: new AbortController(), live, entries: [], ring: new Float32Array(N), ringAt: 0, since: 0, lastSpec: null, pos: 0, pieces: 0, fails: 0, burst: 0, byteRate: 0, why: '', shift: 0, moved: 0 };
+      // a live stream: both connections start a burst behind the live edge, so the copy's start is the player's time at
+      // the moment the copy was asked for, counted from the player's own request (0.1.65: the burst itself left out:
+      // StreamTheWorld's, 10 s, put Aspen's measures ahead of anything decoded)
+      r.at0 = live ? Math.max(0, (now() - (P.srcAt || now())) / 1000) : 0;
       log('tap', live ? 'live' : 'file', short(url), 'at', r.at0.toFixed(1));
       read(r, url, kind).catch(e => { if (run === r && e.name !== 'AbortError') { r.why = e.message; log('tap', e.name, e.message); setTimeout(() => { if (run === r) run = null; }, 5000); } });
     }
     // which measure goes with the player's time
     function at() {
       const r = run, a = P.use; if (!r || !a || !r.entries.length || !isPlaying()) return null;
-      const t = r.live ? a.currentTime - r.at0 + r.burst : a.currentTime;
-      const e = r.entries; if (t < e[0].t - 0.05 || t > e[e.length - 1].t + 0.5) return null;
+      let t = r.live ? a.currentTime - r.at0 + r.shift : a.currentTime;
+      const e = r.entries;
+      // out of what's measured (the player stalled a while, a burst unlike the copy's): the nearest end, and the copy's
+      // time moved there so it follows from then on
+      if (r.live && (t > e[e.length - 1].t + 0.5 || t < e[0].t - 0.5) && e[e.length - 1].t - e[0].t > 2) {
+        const to = t > e[e.length - 1].t ? e[e.length - 1].t - 0.3 : e[0].t + 0.3; r.shift += to - t; t = to; r.moved++;
+      }
+      if (t < e[0].t - 0.05 || t > e[e.length - 1].t + 0.5) return null;
       let lo = 0, hi = e.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (e[m].t < t) lo = m + 1; else hi = m; }
       return lo;
     }
@@ -1160,7 +1167,7 @@
       if (want && K.mode === 'radio' && radioUrl && !RB.isHls(radioUrl)) {
         // Radio Paradise's FLAC (Ogg) can't be cut in pieces here: its AAC 320, the same mix, for the meters
         const u = RB.rpChannel(radioUrl) >= 0 && /flac/i.test(radioUrl) ? radioUrl.replace(/^http:/i, 'https:').replace(/(\/(?:(?:mellow|rock|global|world)-)?)flac\b/i, '$1aac-320') : radioUrl;
-        key = 'r|' + u; url = WORKER ? '/api/stream?u=' + enc(u) : u; live = true;
+        key = 'r|' + u + '|' + P.srcAt; url = WORKER ? '/api/stream?u=' + enc(u) : u; live = true;
       } else if (want && K.mode === 'server' && Jf.signedIn) {
         const s = jfNowSong(); if (s) { key = 's|' + s.id + '|' + K.jfIndex; url = Jf.tapUrl(s.id); kind = 'mp3'; }
       }
@@ -1170,7 +1177,7 @@
     on(document, 'visibilitychange', () => { if (document.visibilityState !== 'visible') stop(); });
     return {
       stop, on: () => !!run && run.entries.length > 0,
-      say: () => !run ? (P.use === P.plain ? (K.tap === false ? 'apagado en MENÚ' : 'en espera') : 'Web Audio') : run.why ? run.why : run.entries.length + ' medidas · ' + (run.live ? 'en vivo, desfasaje ' + (run.burst || 0).toFixed(1) + ' s' : 'tema') + (at() == null ? ' · fuera de tiempo' : ''),
+      say: () => !run ? (P.use === P.plain ? (K.tap === false ? 'apagado en MENÚ' : 'en espera') : 'Web Audio') : run.why ? run.why : run.entries.length + ' medidas · ' + (run.live ? 'en vivo, copia desde ' + run.at0.toFixed(1) + ' s' + (run.moved ? ', corrida ' + run.shift.toFixed(1) + ' s' : '') : 'tema') + (at() == null ? ' · fuera de tiempo' : ''),
       levels() {
         const i = at(); if (i == null) return '0,0,0,0';
         const e = run.entries[i]; let l = 0, r = 0, n = 0;
@@ -1350,6 +1357,14 @@
     document.getElementById('diagTap').addEventListener('click', () => { K.tap = K.tap === false; save(); tapPaint(); if (K.tap === false) Tap.stop(); toast(K.tap === false ? 'VU · apagado: no se lee la copia del stream' : 'VU · prendido: el VU y el espectro siguen la radio con la pantalla prendida'); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', diagBuild); else diagBuild();
+  // 0.1.65: the page as tall as the window really is (web.css --app-h): measured now, and again whenever the window
+  // might have changed under it (turned, back from another app, the keyboard gone), a few times while iOS settles
+  function fitHeight() { const h = Math.round(window.visualViewport && document.activeElement?.tagName !== 'INPUT' ? Math.max(innerHeight, visualViewport.height) : innerHeight); document.documentElement.style.setProperty('--app-h', h + 'px'); }
+  const refit = () => { fitHeight(); for (const ms of [100, 350, 800]) setTimeout(fitHeight, ms); };
+  for (const ev of ['resize', 'orientationchange', 'pageshow', 'focus']) on(window, ev, refit);
+  on(document, 'visibilitychange', () => { if (document.visibilityState === 'visible') refit(); });
+  on(document, 'focusout', refit);
+  refit();
 
   window.__deck90web = { K, P, Now, RB, Jf, Lfm, Lbz, md5, keyDo, levels, spectrum, state, diag, LOG, Tap };
 })();

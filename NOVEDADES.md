@@ -1,5 +1,13 @@
 # Novedades
 
+## 0.1.65 — 2026-12-10
+
+### Corregido
+- **iPhone:** el VU de Aspen (FM1 102.3) no se movía: esa radio manda de golpe los primeros 10 segundos y la copia
+  quedaba fuera de tiempo. Ahora se acomoda sola, también si la radio se traba un rato.
+- **iPhone:** a veces la pantalla quedaba más chica, con negro abajo. Ahora ocupa siempre todo el alto, también al
+  girar el iPhone o al volver de otra app.
+
 ## 0.1.64 — 2026-12-10
 
 ### Corregido
