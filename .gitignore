@@ -7,3 +7,5 @@ local.properties
 .idea/
 *.iml
 .kotlin/
+web/dist/
+web/deck-90-web*.zip

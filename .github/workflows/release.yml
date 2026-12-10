@@ -55,8 +55,32 @@ jobs:
           name: apk
           path: out/*.apk
 
+  # 0.1.62: Deck 90 for iPhone, the web version (web/): built from the same face, tested in Chromium at an iPhone's size,
+  # and its zip (what's uploaded to Cloudflare Pages) attached to the release
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Build
+        run: |
+          node web/build.mjs
+          mv web/deck-90-web.zip "web/deck-90-web-$(tr -d '[:space:]' < version.txt).zip"
+      - name: Tests
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i --no-save playwright >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          cd "$GITHUB_WORKSPACE" && PW_DIR="$RUNNER_TEMP/pw" node --test web/test/web.test.mjs
+      - uses: actions/upload-artifact@v6
+        with:
+          name: web
+          path: web/deck-90-web-*.zip
+
   release:
-    needs: build
+    needs: [build, web]
     if: needs.build.outputs.new == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -68,6 +92,9 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           name: apk
+      - uses: actions/download-artifact@v7
+        with:
+          name: web
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -76,7 +103,7 @@ jobs:
           sh scripts/notes.sh "$V" > notes.md                # NOVEDADES.md's section, CHANGELOG.md's under it
           cat notes.md
           gh release create "v$V" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Deck 90 para Android $V" \
-            --notes-file notes.md "deck-90-android-$V.apk"
+            --notes-file notes.md "deck-90-android-$V.apk" "deck-90-web-$V.zip"
           # the versions already out get their notes from NOVEDADES.md too (the first ones were published without)
           for t in $(grep -oE '^## [0-9]+\.[0-9]+\.[0-9]+' NOVEDADES.md | cut -c4-); do
             [ "$t" = "$V" ] && continue

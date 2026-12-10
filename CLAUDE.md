@@ -22,9 +22,14 @@ README.md) is in that Spanish (README.en.md is its English twin: change both); c
   this app's (the hotspots as in deck-90's src/remote/stereo.js; the portrait keys; the VU and ESPECTRO views drawn
   on a canvas).
 
+- `web/`: Deck 90 for iPhone, the same face as a web app (deck-90.pages.dev, behind Cloudflare Access). `src/web.js` is the
+  Kotlin side in the page (window.Deck90Android), `src/_worker.js` the site's worker (streams, ICY titles), `build.mjs`
+  builds `web/dist` and the zip uploaded to Cloudflare Pages (dashboard upload, from Damián's Chrome).
+
 ## Checks
 
-`./gradlew testDebugUnitTest assembleDebug` (needs an Android SDK: `local.properties` with `sdk.dir`). The face can
+`./gradlew testDebugUnitTest assembleDebug` (needs an Android SDK: `local.properties` with `sdk.dir`). The web version:
+`node web/build.mjs && node --test web/test/web.test.mjs` (Playwright; PW_DIR at a folder with node_modules/playwright). The face can
 be looked at in a browser (face.js stands in for the app when `Deck90Android` isn't there).
 
 ## Releases

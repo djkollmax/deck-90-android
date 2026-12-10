@@ -1,0 +1,168 @@
+// Deck 90 for iPhone, as a person uses it: the site built (node web/build.mjs) and served with its worker, a pretend
+// station and a pretend Jellyfin (serve.mjs), Chromium at an iPhone's size. Radio Browser answers with the station.
+//   node web/build.mjs && node --test web/test/        (Playwright: PW_DIR=<a folder with node_modules/playwright>)
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { site, station, jellyfin, SONGS } from './serve.mjs';
+
+const pwRoot = process.env.PW_DIR ? path.join(process.env.PW_DIR, 'node_modules') : execFileSync('npm', ['root', '-g']).toString().trim();
+const { chromium } = createRequire(path.join(pwRoot, 'x'))('playwright');
+let web, st, jf, browser, page;
+const errors = [];
+const until = async (f, ms = 15000, what = '') => { const t0 = Date.now(); let v; while (Date.now() - t0 < ms) { v = await f(); if (v) return v; await new Promise(r => setTimeout(r, 200)); } assert.fail('waited ' + ms + ' ms for ' + what + ' (last: ' + JSON.stringify(v) + ')'); };
+const state = () => page.evaluate(() => JSON.parse(Deck90Android.state()));
+const pad = sel => page.click('#pad ' + sel);
+
+before(async () => {
+  [web, st, jf] = await Promise.all([site(), station(), jellyfin()]);
+  browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  const ctx = await browser.newContext({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 1, hasTouch: true });
+  // Radio Browser: the pretend station for any name asked
+  await ctx.route(/^https:\/\/[a-z0-9-]+\.api\.radio-browser\.info\//, r => {
+    const u = new URL(r.request().url());
+    if (u.pathname === '/json/servers') return r.fulfill({ json: [{ name: 'de1.api.radio-browser.info' }] });
+    const name = u.searchParams.get('name') || u.searchParams.get('state') || 'Radio';
+    r.fulfill({ json: [{ name, url_resolved: st.url + '/s', codec: 'MP3', bitrate: 128, countrycode: 'AR', state: 'Buenos Aires', clickcount: 9 },
+      { name: name + ' backup', url_resolved: st.url + '/gone', codec: 'MP3', bitrate: 64, countrycode: 'AR', clickcount: 1 }] });
+  });
+  await ctx.route(/^https:\/\/(icecast\.radiofrance\.fr|kexp|streams\.fluxfm|live-ar1|api\.open-meteo|api\.bigdatacloud)/, r => r.abort());
+  page = await ctx.newPage();
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto(web.url + '/');
+  await page.waitForFunction(() => window.Deck90Android && window.faceToast);
+});
+after(async () => { await browser?.close(); web?.close(); st?.close(); jf?.close(); });
+
+test('the face opens with the web bridge, nothing broken, the iPhone head', async () => {
+  const s = await state();
+  assert.equal(s.mode, 'radio'); assert.equal(s.band, 'FM1'); assert.equal(s.memories[0], 'Aspen');
+  assert.equal(await page.getAttribute('link[rel=manifest]', 'href'), 'manifest.webmanifest');
+  assert.equal(await page.getAttribute('link[rel=apple-touch-icon]', 'href'), 'icons/apple-touch-icon.png');
+  assert.equal(await page.evaluate(() => typeof window.__deck90web.md5), 'function');
+  assert.equal(await page.evaluate(() => window.__deck90web.md5('The quick brown fox jumps over the lazy dog')), '9e107d9d372bb6826bd81d3542a419d6');
+  assert.deepEqual(errors, []);
+});
+
+test('a memory plays through the site\'s worker, with the song\'s name and the quality', async () => {
+  await pad('#padMems [data-m="1"]');
+  const s = await until(async () => { const s = await state(); return s.playing && s.song ? s : null; }, 20000, 'the station playing with a song');
+  assert.equal(s.station, 'Aspen');
+  assert.ok(SONGS.includes(s.song), s.song);
+  assert.equal(s.quality, 'MP3 128');
+  assert.match(await page.evaluate(() => window.__deck90web.P.use.src), /\/api\/stream\?u=http%3A%2F%2F127\.0\.0\.1%3A\d+%2Fs$/);
+  assert.match(await page.textContent('#nowName'), /Aspen/);
+  // the address that played is kept for the next time
+  assert.match(await page.evaluate(() => window.__deck90web.K.url['aspen|AR']), /\/s$/);
+});
+
+test('the meters move: the VU\'s peaks and RMS, the spectrum\'s 28 bands', async () => {
+  const l = await until(async () => { const v = (await page.evaluate(() => Deck90Android.levels())).split(',').map(Number); return v[0] > 0.01 ? v : null; }, 8000, 'levels');
+  assert.equal(l.length, 4); assert.ok(l[2] > 0.001 && l[2] <= 1);
+  const sp = (await page.evaluate(() => Deck90Android.spectrum())).split(',').map(Number);
+  assert.equal(sp.length, 28); assert.ok(Math.max(...sp) > -40, String(sp));
+});
+
+test('A.MEM: BAND held, then 3 keeps the station there; the next memory and back', async () => {
+  await page.evaluate(() => Deck90Android.key('band', true));
+  assert.equal((await state()).memo, true);
+  await page.evaluate(() => Deck90Android.key('m3', false));
+  await until(async () => (await state()).slot === 3, 5000, 'slot 3');
+  assert.equal((await state()).memories[2], 'Aspen');
+  await pad('[data-k=next]');
+  await until(async () => (await state()).slot === 4, 5000, 'slot 4');
+  await until(async () => (await state()).playing, 15000, 'playing again');
+});
+
+test('the equalizer: ROCK on lights LOUD; the curve is kept', async () => {
+  await page.evaluate(() => { Deck90Android.eqOn(true); Deck90Android.eqUse('ROCK'); });
+  assert.equal((await state()).loud, true);
+  const g = await page.evaluate(() => window.__deck90web.P.nodes.eq.map(b => b.gain.value));
+  await until(async () => (await page.evaluate(() => window.__deck90web.P.nodes.eq[0].gain.value)) > 4, 3000, 'the 31 Hz band at +5');
+  assert.equal(g.length, 10);
+  await page.waitForTimeout(500);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('deck90-web')).eq.preset), 'ROCK');
+  await page.evaluate(() => Deck90Android.eqOn(false));
+  assert.equal((await state()).loud, false);
+});
+
+test('SLEEP: PWR held 15, again 30; PWR off says GOOD BYE and stops', async () => {
+  await page.evaluate(() => Deck90Android.key('pwr', true));
+  assert.equal((await state()).sleep, 15);
+  await page.evaluate(() => Deck90Android.key('pwr', true));
+  assert.equal((await state()).sleep, 30);
+  await page.evaluate(() => Deck90Android.key('pwr', false));
+  const s = await state();
+  assert.equal(s.power, false); assert.equal(s.greet, 'GOOD BYE'); assert.equal(s.sleep, 0);
+  await until(async () => !(await state()).playing, 3000, 'stopped');
+  await page.evaluate(() => Deck90Android.key('pwr', false));
+  await until(async () => (await state()).playing, 15000, 'on again, playing');
+});
+
+test('the world search: a station found and tuned', async () => {
+  const found = await page.evaluate(() => new Promise(r => { window.faceFound = r; Deck90Android.search('Rock', 'AR'); }));
+  assert.ok(found.length >= 1); assert.equal(found[0].name, 'Rock');
+  await page.evaluate(f => Deck90Android.tune(JSON.stringify(f)), found[0]);
+  const s = await until(async () => { const s = await state(); return s.tuned && s.playing ? s : null; }, 15000, 'tuned');
+  assert.equal(s.station, 'Rock');
+});
+
+test('a station that stops comes back by itself', async () => {
+  st.drop();
+  await until(async () => { const s = await state(); return s.playing ? s : null; }, 25000, 'playing again after the drop');
+});
+
+test('SERVER: sign in, the albums, an album plays with its quality; RAND and REP', async () => {
+  await page.evaluate(() => Deck90Android.key('mode', false));
+  await page.waitForSelector('#jfLogin.show');
+  await page.fill('#jfAddr', jf.url); await page.fill('#jfUser', 'damian'); await page.fill('#jfPw', 'nope');
+  await page.click('#jfGo');
+  await until(async () => /incorrectos/.test(await page.textContent('#jfLoginMsg')), 8000, 'wrong password said');
+  await page.fill('#jfPw', 'clave'); await page.click('#jfGo');
+  await page.waitForSelector('#jfBox.show');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('deck90-web') || '{}').jf?.token || window.__deck90web.K.jf.token), 'tok');
+  assert.equal(await page.evaluate(() => window.__deck90web.K.jf.pw), undefined, 'the password is never kept');
+  await until(async () => (await page.evaluate(() => JSON.parse(Deck90Android.jfServer()).albums)) === 2, 8000, 'two albums read');
+  await page.click('#jfList .rf-item[data-k=albums]');
+  await page.waitForSelector('#jfList .rf-item[data-t=album]');
+  await page.click('#jfList .rf-item[data-id=a1]');
+  await page.waitForSelector('#jfList .rf-item[data-t=song]');
+  await page.click('#jfList .rf-item[data-id=s1]');
+  const s = await until(async () => { const s = await state(); return s.mode === 'server' && s.playing ? s : null; }, 15000, 'the album playing');
+  assert.equal(s.jf.title, 'Persiana americana'); assert.equal(s.jf.total, 2); assert.equal(s.quality, 'FLAC 16/44.1');
+  assert.deepEqual(s.memories, ['Persiana americana', 'Signos']);
+  assert.match(await page.evaluate(() => window.__deck90web.P.use.src), /\/Audio\/s1\/universal\?.*ApiKey=tok/);
+  await pad('[data-k=next]');
+  await until(async () => (await state()).jf.n === 2, 8000, 'the second song');
+  await page.evaluate(() => Deck90Android.key('scan', false));
+  assert.equal((await state()).jf.rand, true);
+  await page.evaluate(() => Deck90Android.key('loc', false));
+  assert.equal((await state()).jf.rep, 1);
+  // a list: where it is goes back to Jellyfin
+  await page.evaluate(() => Deck90Android.jfPlay('plist', 'p1', 1));
+  await until(async () => (await state()).jf.title === 'Persiana americana', 8000, 'the list from its second song');
+  assert.equal(await page.evaluate(() => window.__deck90web.K.jfList), 'p1');
+});
+
+test('MODE back to the radio; the sources are the iPhone\'s two', async () => {
+  const src = JSON.parse(await page.evaluate(() => Deck90Android.sources()));
+  assert.deepEqual(src.map(s => s.id), ['radio', 'server']);
+  assert.equal(src[1].ok, true);
+  await page.evaluate(() => Deck90Android.key('mode', false));
+  await until(async () => { const s = await state(); return s.mode === 'radio' && s.playing ? s : null; }, 15000, 'the radio again');
+  // what the iPhone can't: said, nothing breaks
+  await page.evaluate(() => Deck90Android.key('aux', false));
+  assert.match(await page.textContent('#toast'), /AUX/);
+});
+
+test('kept on the phone: a reload comes back where it was (the memory kept, the server signed in)', async () => {
+  await page.waitForTimeout(600);
+  await page.reload();
+  await page.waitForFunction(() => window.Deck90Android && window.faceToast);
+  const s = await state();
+  assert.equal(s.memories[2], 'Aspen'); assert.equal(s.mode, 'radio');
+  assert.equal(JSON.parse(await page.evaluate(() => Deck90Android.jfServer())).signedIn, true);
+  assert.deepEqual(errors, []);
+});

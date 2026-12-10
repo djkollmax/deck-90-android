@@ -251,6 +251,26 @@ Android Auto muestra solo las apps de Play Store, salvo que lo habilites una vez
 2. Menú ⋮ arriba a la derecha → **Ajustes de desarrollador** → activá **Fuentes desconocidas**.
 3. Desconectá y volvé a conectar el auto: Deck 90 aparece entre las apps de música.
 
+## En el iPhone (versión web)
+
+El mismo frente, en el iPhone o el iPad, como una página que se agrega a la pantalla de inicio y queda con su ícono:
+**https://deck-90.pages.dev**. Está protegida: entra solo el mail habilitado, con un código que manda Cloudflare (dura
+un mes por equipo).
+
+1. Abrila en **Safari**, poné tu mail, tocá *Send login code* y escribí el código que te llega.
+2. **Compartir → Agregar a inicio**. Abrila siempre desde ese ícono (puede pedirte el código una vez más).
+3. La primera vez, tocá cualquier tecla: el iPhone deja sonar una página recién después de un toque.
+
+Tiene la radio (memorias, bandas, SCAN, la búsqueda del mundo, LOC), SERVER, el VU y el espectro, el ecualizador,
+VOLUMEN PAREJO, SLEEP, el clima, Last.fm y ListenBrainz, y los frentes y looks del display. Las radios pasan por el
+servidor de la página, así suenan también las que no tienen https y se ven en el VU; las HLS suenan directo, sin VU ni
+ecualizador. **SERVER** necesita que tu Jellyfin tenga https: en la PC, `tailscale serve --bg 8096` (una vez) y en el
+iPhone la dirección `https://max-3090.<tu red>.ts.net`, con Tailscale prendido.
+
+Lo que el iPhone no deja: USB, el CD, TEL (la app Música), AUX, CarPlay y Siri. Todo lo que guarda (memorias, el
+permiso del servidor, Last.fm y ListenBrainz) queda solo en ese iPhone. El código está en `web/`: `node web/build.mjs`
+arma el sitio desde el mismo frente de la app y `node --test web/test/web.test.mjs` lo prueba.
+
 ## Lo que viene
 
 - Pasar las memorias de radio de la PC al celular.

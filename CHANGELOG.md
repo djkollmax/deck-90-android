@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.62
+
+- Deck 90 for iPhone: the same face as a web app (web/), at deck-90.pages.dev behind Cloudflare Access (an email code).
+  `web/src/web.js` is the Kotlin side in the page (window.Deck90Android before face.js): the radio and its memories,
+  Radio Browser, SCAN, LOC, A.MEM, SERVER (Jellyfin, https), the meters (Web Audio analysers: peaks, RMS, 28 bands),
+  the equalizer (biquads), EVEN LEVEL (K-weighted loudness), SLEEP, the weather, Last.fm (md5 in the page) and
+  ListenBrainz, the lock screen (Media Session). `_worker.js` (Pages advanced mode) passes streams through
+  (/api/stream: http stations on the https page, readable by Web Audio), reads ICY titles (/api/icy) and asks a few
+  services without CORS (/api/get). `web/build.mjs` builds the site and its zip from the app's face; the tests run it
+  with the worker in Node, a pretend station and a pretend Jellyfin (Chromium at an iPhone's size). CI attaches
+  deck-90-web-<version>.zip to the release.
+
 ## 0.1.61
 
 - ListenBrainz, beside Last.fm or instead of it (as deck-90 7.10.48 and Spotless 2.3.0): the same songs at the same

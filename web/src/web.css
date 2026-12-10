@@ -1,0 +1,6 @@
+/* Deck 90 for iPhone: what's only the web version's (the face already keeps clear of the notch and the home bar): no
+   text selection on the keys, and what the iPhone can't do out of sight (TEL and USB in MÚSICA, the phone's music) */
+html { background: #050607; -webkit-text-size-adjust: 100%; }
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+input, textarea { -webkit-user-select: text; user-select: text; }
+#jfSrc, #jfUseTel { display: none !important; }

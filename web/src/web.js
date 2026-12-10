@@ -1,0 +1,1092 @@
+'use strict';
+// ═══════════════════════════════════════
+//  DECK 90 FOR iPHONE (the web version): what the Android app's Kotlin side does for the face (MainActivity's bridge,
+//  RadioService, Store, RadioBrowser, Jellyfin, Eq, Levels, Sleep, LastFm, ListenBrainz), here in the page, so the
+//  same face (face.js, index.html, face.css: copied as they are by web/build.mjs) runs in Safari and from the iPhone's
+//  home screen. It defines window.Deck90Android before face.js loads, with the same calls.
+//
+//  What the iPhone can't: USB, the CD, TEL (the Music app's songs) and AUX (other apps) — a web page reaches none of
+//  them — nor CarPlay or Siri. The radio's streams go through the site's own worker (_worker.js: /api/stream), so a
+//  station without HTTPS plays too and Web Audio may read it (the VU, the spectrum, the equalizer, EVEN LEVEL); the
+//  song's name comes from /api/icy (the page can't read a stream's ICY titles itself). HLS stations play straight.
+//  SERVER talks to the person's Jellyfin from the phone (it has to be https: Tailscale's own HTTPS from outside).
+//  Everything kept stays in this phone (localStorage): memories, the server's token, Last.fm's and ListenBrainz's keys.
+// ═══════════════════════════════════════
+(function () {
+  const VERSION = '__VERSION__';
+  const KEY = 'deck90-web';
+  const on = (t, e, f) => t.addEventListener(e, f);
+  const now = () => Date.now();
+  const sleepMs = ms => new Promise(r => setTimeout(r, ms));
+  const json = s => { try { return JSON.parse(s); } catch (_) { return null; } };
+  const enc = encodeURIComponent;
+  const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]+/g, '');
+  const WORKER = location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // /api/* there
+
+  // ═══ WHAT'S KEPT (Store.kt): one object in localStorage, written a moment after it changes ═══
+  const K = Object.assign({
+    band: 'FM1', lastBand: 'FM1', slot: 1, lastSlot: 1, mem: {}, tuned: null, onTuned: false, mode: 'radio',
+    jfQueue: [], jfIndex: 0, jfPos: 0, jfList: '', rand: false, rep: 0, even: true, gain: {}, url: {}, heard: {}, hq: {},
+    localAt: null, wxAt: null, look: '', vol: 1, eq: null, lfm: { queue: [] }, lbz: { queue: [] }, jf: {}, device: '',
+  }, json(localStorage.getItem(KEY)) || {});
+  if (!K.device) K.device = 'web-' + Math.random().toString(36).slice(2, 12);
+  let saveT = 0;
+  const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(K)); } catch (_) {} }, 300); };
+  on(window, 'pagehide', () => { try { localStorage.setItem(KEY, JSON.stringify(K)); } catch (_) {} });
+
+  // ═══ THE BANDS (Stations.kt: the same as Deck 90 on the PC) ═══
+  const SLOTS = 12, ORDER = ['FM1', 'FM2', 'FM3', 'FM4', 'FM5', 'HIFI', 'AM'], LOCAL = 'LOCAL', ALL = ORDER.concat(LOCAL);
+  const label = b => b === 'HIFI' ? 'HI-FI' : b;
+  const S = (name, freq, q, cc, url = '') => ({ name, freq, q, cc, url });
+  const DEFAULTS = {
+    FM1: [S('Aspen', '102.3', 'Aspen', 'AR'), S('80s80s', '', '80s80s', 'DE'), S('Metro', '95.1', 'Metro 95', 'AR'), S('Rock & Pop', '95.9', 'Rock & Pop', 'AR'),
+      S('La 100', '99.9', 'La 100', 'AR'), S('Vorterix', '92.1', 'Vorterix', 'AR')],
+    FM2: [S('Urbana', '104.3', 'Urbana Play 104.3', 'AR', 'https://live-ar1.cdnrad.com/hls/radio-285/live.m3u8'), S('Clásica', '96.7', 'Nacional Clasica', 'AR'),
+      S('Blackie', '89.1', 'Blackie', 'AR'), S('Delta', '90.3', 'Delta 90.3', 'AR', 'https://live-ar1.cdnrad.com/hls/radio-1781/live.m3u8'),
+      S('Blue', '100.7', 'Blue FM 100.7', 'AR'), S('Nac Rock', '93.7', 'Nacional Rock', 'AR')],
+    FM3: [S('SwissClassic', '', 'Radio Swiss Classic', 'CH'), S('Swiss Jazz', '', 'Radio Swiss Jazz', 'CH'), S('Ibiza Global', '', 'Ibiza Global Radio', 'ES'),
+      S('Heart 80s', '', 'Heart 80s', 'GB'), S('Groove Salad', '', 'Groove Salad', 'US'), S('Paradise', '', 'Radio Paradise', 'US')],
+    FM4: [S('FIP', '', 'FIP', 'FR', 'https://icecast.radiofrance.fr/fip-hifi.aac'), S('FIP Jazz', '', 'FIP Jazz', 'FR', 'https://icecast.radiofrance.fr/fipjazz-hifi.aac'),
+      S('KEXP', '', 'KEXP', 'US', 'https://kexp.streamguys1.com/kexp160.aac'), S('Linn Jazz', '', 'Linn Jazz', 'GB', 'http://radio.linn.co.uk:8000/autodj'),
+      S('Linn Classic', '', 'Linn Classical', 'GB', 'http://radio.linn.co.uk:8004/autodj'), S('Linn Radio', '', 'Linn Radio', 'GB', 'http://radio.linn.co.uk:8003/autodj')],
+    FM5: [S('FluxFM', '', 'FluxFM', 'DE', 'https://streams.fluxfm.de/live/mp3-320/audio/'), S('Jazzradio', '', 'Jazzradio Berlin', 'DE', 'https://streams.fluxfm.de/jazzradio/mp3-320/audio/'),
+      S('VeniceClassic', '', 'Venice Classic Radio', 'IT', 'https://uk2.streamingpulse.com/ssl/vcr1'), S('ChillHop', '', 'FluxFM ChillHop', 'DE', 'https://streams.fluxfm.de/Chillhop/mp3-320/audio/'),
+      S('Naim Radio', '', 'Naim Radio', 'GB'), S('Jazz24', '', 'Jazz24', 'US')],
+    HIFI: [S('Paradise', '', 'Radio Paradise Main Mix FLAC', 'US', 'http://stream.radioparadise.com/flac'), S('RP Mellow', '', 'Radio Paradise Mellow Mix FLAC', 'US', 'http://stream.radioparadise.com/mellow-flac'),
+      S('RP Rock', '', 'Radio Paradise Rock Mix FLAC', 'US', 'http://stream.radioparadise.com/rock-flac'), S('RP Global', '', 'Radio Paradise Global Mix FLAC', 'US', 'http://stream.radioparadise.com/global-flac'),
+      S('Intense', '', 'Intense Radio', 'NL', 'http://secure.live-streams.nl/flac.flac'), S('Hi On Line', '', 'Hi On Line Radio', 'NL', 'http://mscp2.live-streams.nl:8100/flac.flac')],
+    AM: [S('Mitre', '790', 'Radio Mitre', 'AR'), S('AM 750', '750', 'AM750', 'AR'), S('Continental', '590', 'Continental 590', 'AR'), S('Rivadavia', '630', 'Rivadavia', 'AR'),
+      S('Radio Nacional', '870', 'Radio Nacional', 'AR'), S('La Red', '910', 'La Red', 'AR')],
+  };
+  const stOf = o => o && o.name ? S(String(o.name), String(o.freq || ''), String(o.q || o.name), String(o.cc || ''), String(o.url || '')) : null;
+  function memories(band) {
+    const kept = K.mem[band], out = [];
+    for (let i = 0; i < SLOTS; i++) out.push(kept && i < kept.length ? stOf(kept[i]) : (DEFAULTS[band] || [])[i] || null);
+    return out;
+  }
+  const station = (band, slot) => memories(band)[slot - 1] || null;
+  const current = () => K.onTuned && K.tuned ? stOf(K.tuned) : station(K.band, K.slot);
+  const stKey = st => norm(st.q) + '|' + st.cc;
+  function keepAt(band, slot, st) { const l = memories(band); l[slot - 1] = st; K.mem[band] = l; save(); }
+  function setBand(b) { K.band = b; if (ORDER.includes(b)) K.lastBand = b; save(); }
+  const keepBand = () => K.band === LOCAL ? K.lastBand : K.band;
+
+  // ═══ THE FACE'S OWN: toasts, what it shows ═══
+  const toast = (text, ms = 1800) => { if (window.faceToast) window.faceToast(text, ms); };
+  const call = (fn, ...a) => { if (typeof window[fn] === 'function') window[fn](...a); };
+  const Now = { song: '', error: '', power: true, greet: '', greetUntil: 0, quality: '' };
+  const say = (w, ms) => { Now.greet = w; Now.greetUntil = now() + ms; };
+  const powerOn = () => { if (!Now.power) { Now.power = true; say('HELLO', 1200); } };
+  const powerOff = w => { Now.power = false; say(w, 1800); };
+  let flash = '', flashUntil = 0, memoUntil = 0, scanning = false, scanT = 0, wx = null;
+  const flashSet = (t, ms = 2000) => { flash = t; flashUntil = now() + ms; };
+
+  // ═══ fetch with a deadline; what the page may not ask straight (no CORS) goes through the site's worker ═══
+  async function get(url, opt = {}, ms = 8000) {
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+    try { return await fetch(url, Object.assign({}, opt, { signal: ac.signal })); } finally { clearTimeout(t); }
+  }
+  async function xget(url, opt = {}, ms = 10000) {
+    try { return await get(url, opt, ms); }
+    catch (e) { if (!WORKER || e.name === 'AbortError') throw e; return get('/api/get?u=' + enc(url), opt, ms); }
+  }
+
+  // ═══ RADIO BROWSER (RadioBrowser.kt) ═══
+  const RB = {
+    known: ['de1', 'de2', 'all'].map(h => 'https://' + h + '.api.radio-browser.info'), hosts: null, good: 0, listAt: 0,
+    worth: { FLAC: 20, OPUS: 1.7, 'AAC+': 1.6, AAC: 1.5, OGG: 1.3, MP3: 1 },
+    score(codec, kbps) { return (kbps > 0 ? kbps : 64) * (this.worth[String(codec).toUpperCase()] || 1); },
+    base: n => norm(n).replace(/\b(\d+\s*k(bps)?|aac\+?|mp3|flac|ogg|opus|hq|hd|hi-?fi|lossless|stream|low|high|quality)\b/g, '').replace(/[^a-z0-9]+/g, ''),
+    tokens: s => norm(s).split(/[^a-z0-9]+/).filter(Boolean),
+    small: new Set(['radio', 'fm', 'am', 'the', 'la', 'el', 'los', 'las', 'de', 'del']),
+    fits(q, name) {
+      const ws = this.tokens(q).filter(w => !this.small.has(w)); if (!ws.length) return true;
+      const nw = this.tokens(name); if (ws.every(w => nw.includes(w))) return true;
+      const glued = this.tokens(q).join('');
+      for (let i = 0; i < nw.length; i++) { let run = ''; for (let j = i; j < nw.length; j++) { run += nw[j]; if (run === glued) return true; if (run.length >= glued.length) break; } }
+      return false;
+    },
+    isHls: u => /\.m3u8(\?|$)/i.test(u),
+    codecOf: (codec, url, name) => /^(OGG|UNKNOWN|)$/i.test(codec) && (/[./-]flac(\?|\/?$)/i.test(url) || /\bflac\b/i.test(name)) ? 'FLAC' : codec,
+    best(found) {
+      if (!found.length) return found;
+      const first = this.base(found[0].name), same = found.filter(f => this.base(f.name) === first), rest = found.filter(f => this.base(f.name) !== first);
+      return same.sort((a, b) => this.score(b.codec, b.bitrate) - this.score(a.codec, a.bitrate)).concat(rest);
+    },
+    parse(a) {
+      return (Array.isArray(a) ? a : []).map(o => {
+        const url = o.url_resolved || o.url || '', name = String(o.name || '').trim(), codec = this.codecOf(String(o.codec || ''), url, name);
+        if (!name || /H\.?26[45]|VIDEO|MP4V/i.test(codec) || /\b(720p|1080p|tv)\b/i.test(name) || !/^https?:\/\//i.test(url) || url.length >= 600) return null;
+        return { name: name.slice(0, 80), url, codec: codec.slice(0, 12), bitrate: o.bitrate | 0, cc: /^[A-Z]{2}$/.test(o.countrycode) ? o.countrycode : '',
+          place: String(o.state || '').trim().slice(0, 40), clicks: o.clickcount | 0, hls: o.hls === 1 };
+      }).filter(Boolean);
+    },
+    async refresh() {
+      if (now() - this.listAt < 86400000 && this.hosts) return;
+      this.listAt = now();
+      try {
+        const a = await (await get('https://all.api.radio-browser.info/json/servers', {}, 5000)).json();
+        const names = [...new Set(a.map(x => String(x.name || '').toLowerCase()).filter(n => /^[a-z0-9-]+\.api\.radio-browser\.info$/.test(n)))];
+        if (names.length) { this.hosts = [...new Set(names.map(n => 'https://' + n).concat(this.known))]; this.good = 0; }
+      } catch (_) {}
+    },
+    async ask(query) {
+      await this.refresh();
+      const hosts = this.hosts || this.known; let last = null;
+      for (let i = 0; i < hosts.length; i++) {
+        const k = (this.good + i) % hosts.length;
+        try { const r = await get(hosts[k] + '/json/stations/search?' + query, {}, 7000); if (!r.ok) throw new Error('HTTP ' + r.status); const a = await r.json(); this.good = k; return this.parse(a); }
+        catch (e) { last = e; }
+      }
+      throw last || new Error('sin respuesta');
+    },
+    find(q, cc) { return this.ask('name=' + enc(q.slice(0, 60)) + (/^[A-Z]{2}$/.test(cc) ? '&countrycode=' + cc : '') + '&hidebroken=true&order=clickcount&reverse=true&limit=10').then(r => this.best(r)); },
+    search(q, cc) {
+      const name = q.trim().slice(0, 60), country = /^[A-Z]{2}$/.test(cc) ? cc : '';
+      if (!name && !country) return Promise.resolve([]);
+      return this.ask((name ? 'name=' + enc(name) + '&' : '') + (country ? 'countrycode=' + country + '&' : '') + 'hidebroken=true&order=clickcount&reverse=true&limit=60');
+    },
+    merge(lists) {
+      const by = new Map();
+      for (const f of lists.flat()) { const k = this.base(f.name), was = by.get(k); if (!was || this.score(f.codec, f.bitrate) > this.score(was.codec, was.bitrate)) by.set(k, Object.assign({}, f, { clicks: Math.max(f.clicks, was ? was.clicks : 0) })); }
+      return [...by.values()].sort((a, b) => b.clicks - a.clicks).slice(0, 60);
+    },
+    async near(lat, lon, town, cc) {
+      const country = /^[A-Z]{2}$/.test(cc) ? 'countrycode=' + cc + '&' : '', tail = 'hidebroken=true&order=clickcount&reverse=true&limit=60';
+      const asks = ['geo_lat=' + lat.toFixed(3) + '&geo_long=' + lon.toFixed(3) + '&geo_distance=40000&' + tail];
+      const t = town.trim().slice(0, 40); if (t) asks.push('state=' + enc(t) + '&' + country + tail, 'name=' + enc(t) + '&' + country + tail);
+      return this.merge(await Promise.all(asks.map(q => this.ask(q).catch(() => []))));
+    },
+    rpChannel(url) {
+      let u; try { u = new URL(url); } catch (_) { return -1; }
+      if (!/(^|\.)radioparadise\.com$/i.test(u.hostname)) return -1;
+      const m = /^\/(?:(mellow|rock|global|world)-)?(?:flac|aac-\d+|mp3-\d+)(?:$|[/?.-])/i.exec(u.pathname); if (!m) return -1;
+      return { mellow: 1, rock: 2, global: 3, world: 3 }[String(m[1] || '').toLowerCase()] || 0;
+    },
+  };
+
+  // ═══ THE PLAYER: two audio elements. The graph's goes through Web Audio (the equalizer, the meters, EVEN LEVEL, the
+  //  volume, SLEEP's fade): the site's own streams (/api/stream) and the server's songs (Jellyfin answers with CORS).
+  //  The plain one plays what Web Audio may not read (an HLS station straight from its server): it sounds, with
+  //  the meters still. iOS lets a page start sound only from a touch: the first key unlocks both ═══
+  const P = { ctx: null, g: new Audio(), plain: new Audio(), use: null, want: 0, playing: false, buffering: false, startedAt: 0, nodes: null };
+  P.g.crossOrigin = 'anonymous'; P.g.preload = 'none'; P.plain.preload = 'none';
+  for (const a of [P.g, P.plain]) { a.setAttribute('playsinline', ''); a.setAttribute('webkit-playsinline', ''); }
+  const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+  let unlocked = false;
+  function unlock() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}   // iOS 17: sound with the screen locked and the switch on silent
+    graph();
+    if (P.ctx && P.ctx.state !== 'running') P.ctx.resume().catch(() => {});
+    if (unlocked) return;
+    unlocked = true;
+    for (const a of [P.g, P.plain]) if (!a.src) { a.src = SILENT; a.play().then(() => { if (a.src === SILENT) a.pause(); }).catch(() => {}); }
+  }
+  const BANDS10 = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+  function graph() {
+    if (P.ctx) return P.nodes;
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+    const ctx = P.ctx = new AC({ latencyHint: 'playback' });
+    const src = ctx.createMediaElementSource(P.g);
+    const pre = ctx.createGain();
+    const eq = BANDS10.map((f, i) => { const b = ctx.createBiquadFilter(); b.type = i === 0 ? 'lowshelf' : i === 9 ? 'highshelf' : 'peaking'; b.frequency.value = f; b.Q.value = 1.1; b.gain.value = 0; return b; });
+    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -1; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.003; lim.release.value = 0.1;
+    const even = ctx.createGain(), vol = ctx.createGain(), fade = ctx.createGain();
+    src.connect(pre); let n = pre; for (const b of eq) { n.connect(b); n = b; } n.connect(lim); lim.connect(even); even.connect(vol); vol.connect(fade); fade.connect(ctx.destination);
+    // the meters' tap: after the equalizer, before the volume (as Levels in the app)
+    const split = ctx.createChannelSplitter(2), aL = ctx.createAnalyser(), aR = ctx.createAnalyser(), aMix = ctx.createAnalyser();
+    aL.fftSize = aR.fftSize = 8192; aMix.fftSize = 4096; aMix.smoothingTimeConstant = 0; aMix.minDecibels = -120; aMix.maxDecibels = 0;
+    lim.connect(split); split.connect(aL, 0); split.connect(aR, 1); lim.connect(aMix);
+    // EVEN LEVEL's loudness: K-weighted (BS.1770: a shelf up at 1.7 kHz, a high-pass at 38 Hz), each side
+    const kS = ctx.createBiquadFilter(), kH = ctx.createBiquadFilter(), kSplit = ctx.createChannelSplitter(2), kL = ctx.createAnalyser(), kR = ctx.createAnalyser();
+    kS.type = 'highshelf'; kS.frequency.value = 1681; kS.gain.value = 4; kH.type = 'highpass'; kH.frequency.value = 38; kH.Q.value = 0.5; kL.fftSize = kR.fftSize = 16384;
+    lim.connect(kS); kS.connect(kH); kH.connect(kSplit); kSplit.connect(kL, 0); kSplit.connect(kR, 1);
+    vol.gain.value = K.vol;
+    P.nodes = { pre, eq, lim, even, vol, fade, aL, aR, aMix, kL, kR, bufL: new Float32Array(8192), bufR: new Float32Array(8192), spec: new Float32Array(2048), kb: new Float32Array(16384) };
+    on(ctx, 'statechange', () => { if (ctx.state !== 'running' && P.playing && P.use === P.g) ctx.resume().catch(() => {}); });
+    eqApply(true);
+    return P.nodes;
+  }
+  const ramp = (param, v, t = 0.05) => { if (!P.ctx) { param.value = v; return; } param.setTargetAtTime(v, P.ctx.currentTime, t); };
+  function stopAll() { for (const a of [P.g, P.plain]) { if (!a.paused) a.pause(); if (a.src && a.src !== SILENT) { a.removeAttribute('src'); a.load(); } } P.use = null; P.playing = false; P.buffering = false; }
+  // a source on one of the two, played; a promise that says whether it really sounds (12 s at most)
+  function start(url, plain) {
+    const a = plain ? P.plain : P.g, other = plain ? P.g : P.plain;
+    if (!other.paused) other.pause();
+    if (other.src && other.src !== SILENT) { other.removeAttribute('src'); other.load(); }
+    P.use = a; P.buffering = true; P.playing = false; P.startedAt = 0;
+    if (!plain) graph();
+    if (P.ctx && P.ctx.state !== 'running') P.ctx.resume().catch(() => {});
+    a.src = url;
+    const my = ++P.want;
+    return new Promise(res => {
+      let done = false;
+      const end = ok => { if (done) return; done = true; clearTimeout(t); a.removeEventListener('playing', yes); a.removeEventListener('error', no); res(ok && my === P.want); };
+      const yes = () => end(true), no = () => end(false), t = setTimeout(() => end(!a.paused && a.readyState >= 3), 12000);
+      a.addEventListener('playing', yes); a.addEventListener('error', no);
+      a.play().catch(e => { if (e && e.name === 'NotAllowedError') { Now.error = 'TOUCH'; } end(false); });
+    });
+  }
+  for (const a of [P.g, P.plain]) {
+    on(a, 'playing', () => { if (a !== P.use) return; P.playing = true; P.buffering = false; if (!P.startedAt) P.startedAt = now(); Now.error = ''; media(); });
+    on(a, 'pause', () => { if (a !== P.use) return; P.playing = false; media(); });
+    on(a, 'waiting', () => { if (a !== P.use) return; P.buffering = true; });
+    on(a, 'ended', () => { if (a !== P.use) return; P.playing = false; if (K.mode === 'server') jfEnded(); else radioDropped(); });
+    on(a, 'error', () => { if (a !== P.use || a.src === SILENT || !a.src) return; if (P.startedAt && K.mode === 'radio') radioDropped(); else if (P.startedAt && K.mode === 'server') jfDropped(); });
+    on(a, 'stalled', () => { if (a === P.use && K.mode === 'radio' && P.startedAt) setTimeout(() => { if (a === P.use && a.readyState < 3 && !a.paused) radioDropped(); }, 8000); });
+  }
+  const isPlaying = () => !!(P.use && !P.use.paused && P.playing);
+  function pause() { if (P.use) P.use.pause(); P.playing = false; }
+
+  // ═══ THE RADIO ═══
+  const can = {
+    flac: () => !!P.g.canPlayType('audio/flac'), ogg: () => !!P.g.canPlayType('audio/ogg; codecs="vorbis"') || !!P.g.canPlayType('audio/ogg; codecs="opus"'),
+    oggFlac: () => !!P.g.canPlayType('audio/ogg; codecs="flac"'),
+  };
+  // what this phone can't play is left out of a station's addresses (Ogg in Safari, an HLS without https)
+  function playable(url, codec) {
+    if (RB.isHls(url)) return /^https:/i.test(url) || !WORKER || location.protocol !== 'https:';
+    if (/\.(ogg|oga|opus)(\?|$)/i.test(url) || /^(OGG|OPUS)$/i.test(codec || '')) return can.ogg();
+    return true;
+  }
+  // Radio Paradise's FLAC is FLAC in Ogg, which Safari doesn't play: its AAC 320 then, the same mix
+  function rpFallback(url) {
+    if (RB.rpChannel(url) < 0 || !/flac/i.test(url) || can.oggFlac()) return url;
+    return url.replace(/^http:/i, 'https:').replace(/(\/(?:(?:mellow|rock|global|world)-)?)flac\b/i, '$1aac-320');
+  }
+  const viaWorker = url => WORKER && !RB.isHls(url) ? '/api/stream?u=' + enc(url) : url;
+  const failed = {};
+  let radioTry = 0, radioUrl = '', radioCodec = { codec: '', bitrate: 0 }, playingSince = 0, retried = '', reTries = 0;
+  async function addresses(st) {
+    const key = stKey(st), bad = failed[key]; delete failed[key];
+    let list = [K.url[key], st.url].filter(Boolean).map(rpFallback);
+    let found = [];
+    try { found = (await RB.find(st.q, st.cc)).filter(f => RB.fits(st.q, f.name)); } catch (_) {}
+    if (!found.length && /flac/i.test(st.q)) { try { found = (await RB.find(st.q.replace(/\s*flac\s*/i, ' ').trim(), st.cc)).filter(f => RB.fits(st.q.replace(/flac/i, ''), f.name)); } catch (_) {} }
+    list = list.concat(found.filter(f => playable(f.url, f.codec)).map(f => rpFallback(f.url)));
+    const seen = new Set(), out = [];
+    for (const u of list) if (u && !seen.has(u) && playable(u, '')) { seen.add(u); out.push(u); }
+    if (bad && out.includes(bad)) { out.splice(out.indexOf(bad), 1); out.push(bad); }
+    radioCodec = Object.fromEntries(found.map(f => [rpFallback(f.url), { codec: f.codec, bitrate: f.bitrate }]));
+    return out;
+  }
+  // an address through the site's worker; an https one the worker couldn't reach (a port it doesn't go to) straight,
+  // without the meters
+  async function attempt(u) {
+    if (await start(viaWorker(u), RB.isHls(u))) return true;
+    return WORKER && !RB.isHls(u) && /^https:/i.test(u) && Now.error !== 'TOUCH' && await start(u, true);
+  }
+  async function playStation(st) {
+    const my = ++radioTry; Now.song = ''; Now.quality = ''; Now.error = ''; radioUrl = ''; P.buffering = true; P.playing = false;
+    icySeen = ''; icyTrack = null;
+    const key = stKey(st);
+    // the address that played last plays at once (still inside the touch: iOS lets it start)
+    const first = [K.url[key], st.url].filter(Boolean).map(rpFallback).find(u => playable(u, ''));
+    const tried = new Set();
+    if (first) { tried.add(first); if (await attempt(first)) { if (my === radioTry) played(st, first); return; } }
+    if (my !== radioTry) return;
+    const all = await addresses(st);
+    for (const u of all) {
+      if (my !== radioTry) return;
+      if (tried.has(u)) continue; tried.add(u);
+      if (await attempt(u)) { if (my === radioTry) played(st, u); return; }
+    }
+    if (my !== radioTry) return;
+    P.buffering = false; Now.error = Now.error === 'TOUCH' ? 'TOUCH' : 'NO SIGNAL';
+    if (Now.error === 'TOUCH') toast('RADIO · tocá ▶ (SEL) para que suene: el iPhone pide un toque');
+  }
+  function played(st, url) {
+    radioUrl = url; playingSince = now(); reTries = 0;
+    const key = stKey(st);
+    if (url !== st.url) K.url[key] = url; else delete K.url[key];
+    save();
+    const c = radioCodec[url]; Now.quality = c ? [c.codec === 'FLAC' ? 'FLAC' : c.codec.toUpperCase(), c.codec === 'FLAC' ? '' : c.bitrate || ''].filter(Boolean).join(' ') : '';
+    icyAt = 0; icyTick(); media();
+  }
+  // a station that stopped: the same address again (the network came back), then the others
+  async function radioDropped() {
+    if (K.mode !== 'radio' || !Now.power) return;
+    const st = current(); if (!st) return;
+    if (playingSince && now() - playingSince > 30000) { retried = ''; reTries = 0; }
+    reTries++;
+    if (reTries > 4) { Now.error = 'NO SIGNAL'; P.buffering = false; return; }
+    Now.error = 'RECONNECT';
+    await sleepMs(Math.min(8000, 1000 * reTries));
+    if (K.mode !== 'radio' || !Now.power) return;
+    if (reTries >= 2 && radioUrl) { failed[stKey(st)] = radioUrl; delete K.url[stKey(st)]; save(); }
+    playStation(st);
+  }
+  on(window, 'online', () => { if (K.mode === 'radio' && Now.power && (Now.error === 'NO SIGNAL' || Now.error === 'RECONNECT')) { reTries = 0; const st = current(); if (st) playStation(st); } });
+
+  function tune(band, slot) {
+    const st = station(band, slot);
+    if (!st) { toast('MEMORIA ' + slot + ' VACÍA'); return; }
+    setBand(band); K.slot = slot; K.onTuned = false; K.mode = 'radio'; save();
+    powerOn(); unlock(); playStation(st);
+  }
+  function step(dir) {
+    const full = []; for (let i = 1; i <= SLOTS; i++) if (station(K.band, i)) full.push(i);
+    if (!full.length) return;
+    const from = K.onTuned ? (dir > 0 ? 0 : SLOTS + 1) : K.slot;
+    tune(K.band, dir > 0 ? (full.find(i => i > from) || full[0]) : ([...full].reverse().find(i => i < from) || full[full.length - 1]));
+  }
+  function keep(n) {
+    const st = current(); if (!st) { toast('Primero sintonizá una radio'); return; }
+    const band = keepBand(); keepAt(band, n, st); toast('GUARDADA EN ' + label(band) + ' · ' + n);
+    K.onTuned = false; tune(band, n);
+  }
+  function tuneFound(o) {
+    const name = String(o.name || '').trim().slice(0, 80), url = String(o.url || '');
+    if (!name || !/^https?:\/\//i.test(url)) return;
+    K.tuned = S(name, '', name.slice(0, 60), String(o.cc || '').slice(0, 2), url); K.onTuned = true; K.mode = 'radio'; save();
+    scanning = false; clearInterval(scanT); powerOn(); unlock(); playStation(stOf(K.tuned));
+  }
+  function toRadio() {
+    if (K.mode === 'server' && P.use) { K.jfPos = Math.round((P.use.currentTime || 0) * 1000); }
+    K.mode = 'radio'; save(); Now.error = '';
+    const st = current(); if (st) { unlock(); playStation(st); }
+    toast('MODE · RADIO');
+  }
+
+  // ── the song's name (ICY, through /api/icy) and Radio Paradise's (its page), every 15 s while the radio plays ──
+  let icyAt = 0, icySeen = '', icyTrack = null;
+  async function icyTick() {
+    if (K.mode !== 'radio' || !isPlaying() || !radioUrl || now() - icyAt < 14000) return;
+    icyAt = now();
+    const url = radioUrl, chan = RB.rpChannel(url);
+    try {
+      if (chan >= 0) {
+        const o = await (await xget('https://api.radioparadise.com/api/now_playing?chan=' + chan, {}, 7000)).json();
+        const t = [o.artist, o.title].map(x => String(x || '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+        if (url === radioUrl && t.length === 2) Now.song = t.join(' - ').slice(0, 200);
+      }
+      if (!WORKER || RB.isHls(url)) return;
+      const o = await (await get('/api/icy?u=' + enc(url), {}, 9000)).json();
+      if (url !== radioUrl) return;
+      if (chan < 0 && typeof o.title === 'string') Now.song = o.title.slice(0, 200);
+      const codec = /flac/i.test(o.type || '') ? 'FLAC' : /aac|mp4/i.test(o.type || '') ? 'AAC' : /mpeg|mp3/i.test(o.type || '') ? 'MP3' : /ogg|opus/i.test(o.type || '') ? 'OGG' : '';
+      if (codec) Now.quality = codec === 'FLAC' ? 'FLAC' : codec + (o.br ? ' ' + o.br : '');
+      const st = current(); if (st && Now.quality) { K.heard[stKey(st)] = Now.quality; save(); }
+      media();
+    } catch (_) {}
+  }
+
+  // ── SCAN: 8 s of each memory ──
+  function scanSet(v) {
+    scanning = v; clearInterval(scanT);
+    if (v) { toast('SCAN · 8 s de cada radio, SCAN otra vez para quedarte; apretado, buscás cualquier radio'); scanT = setInterval(() => step(1), 8000); }
+    else toast('SCAN · te quedás en esta');
+  }
+
+  // ── EVEN LEVEL (RadioService.evenStep): each station brought down to about −16 LUFS, never up, slowly ──
+  const ev = { key: '', full: NaN, n: 0, saved: 0, vol: 1 };
+  function loudness() {
+    const n = P.nodes; if (!n) return NaN;
+    let e = 0;
+    for (const a of [n.kL, n.kR]) { a.getFloatTimeDomainData(n.kb); let s = 0; for (let i = 0; i < n.kb.length; i++) s += n.kb[i] * n.kb[i]; e += s / n.kb.length; }
+    return e > 0 ? -0.691 + 10 * Math.log10(e) : NaN;
+  }
+  function evenSet(v) { ev.vol = v; if (P.nodes) ramp(P.nodes.even.gain, v, 0.3); }
+  function evenStep() {
+    const st = K.even && K.mode === 'radio' && Now.power && P.use === P.g ? current() : null;
+    if (!st) { ev.key = ''; if (ev.vol !== 1) evenSet(1); return; }
+    const key = stKey(st);
+    if (key !== ev.key) { ev.key = key; ev.full = NaN; ev.n = 0; ev.saved = now(); evenSet(K.gain[key] > 0 ? K.gain[key] : 1); }
+    if (!isPlaying()) return;
+    const l = loudness(); if (!isFinite(l) || l < -50) return;
+    ev.n++;
+    const k = ev.n < 20 ? 1 / ev.n : 0.5 / 30;
+    ev.full = isNaN(ev.full) ? l : ev.full + k * (l - ev.full);
+    if (ev.n < 6) return;
+    const want = 20 * Math.log10(Math.min(1, Math.pow(10, (-16 - ev.full) / 20))), cur = 20 * Math.log10(Math.max(0.01, ev.vol));
+    const stepDb = ev.n < 30 ? 2 : 0.5, next = Math.abs(want - cur) <= stepDb ? want : cur + Math.sign(want - cur) * stepDb;
+    evenSet(Math.min(1, Math.max(0.05, Math.pow(10, next / 20))));
+    if (ev.n >= 30 && now() - ev.saved > 30000) { ev.saved = now(); K.gain[key] = Math.round(ev.vol * 1000) / 1000; save(); }
+  }
+
+  // ═══ LOC and the weather: where the phone is (Safari asks once), the town from BigDataCloud, the weather from
+  //  Open-Meteo (both free, no key); rounded to about a kilometre before it leaves the phone ═══
+  function where() {
+    return new Promise((res, rej) => {
+      if (!navigator.geolocation) return rej(new Error('no'));
+      navigator.geolocation.getCurrentPosition(p => res([p.coords.latitude, p.coords.longitude]), rej, { maximumAge: 30 * 60000, timeout: 15000, enableHighAccuracy: false });
+    });
+  }
+  async function placeOf(lat, lon) {
+    try {
+      const o = await (await xget('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lon + '&localityLanguage=es', {}, 8000)).json();
+      return [String(o.city || o.locality || o.principalSubdivision || '').slice(0, 40), String(o.countryCode || '').toUpperCase()];
+    } catch (_) { return ['', '']; }
+  }
+  const km = (a, b, c, d) => { const r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return Math.hypot(x, y) * 6371; };
+  let wxWanted = false, wxT = 0;
+  async function weather() {
+    clearTimeout(wxT); wxT = setTimeout(weather, 15 * 60000);
+    let p = null; try { p = await where(); } catch (_) { p = K.wxAt; }
+    if (!p) return;
+    const la = Math.round(p[0] * 100) / 100, lo = Math.round(p[1] * 100) / 100; K.wxAt = [la, lo]; save();
+    try {
+      const o = await (await get('https://api.open-meteo.com/v1/forecast?latitude=' + la + '&longitude=' + lo + '&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1', {}, 10000)).json();
+      const [town] = await placeOf(la, lo);
+      wx = { t: o.current.temperature_2m, code: o.current.weather_code, max: o.daily.temperature_2m_max[0], min: o.daily.temperature_2m_min[0], place: town.slice(0, 24) };
+    } catch (_) {}
+  }
+  function wantWeather() { if (wxWanted) return; wxWanted = true; toast('DISP · para la temperatura de donde estés, el iPhone te pide la ubicación'); weather(); }
+  async function loc(hold) {
+    if (!hold && K.band === LOCAL && !K.onTuned) { tune(K.lastBand, K.lastSlot); toast('LOC · de vuelta a ' + label(K.lastBand)); return; }
+    let p; try { p = await where(); } catch (_) { toast('Sin la ubicación no hay radios locales: el iPhone la pide (Ajustes → Safari → Ubicación)'); call('faceNear', '', []); return; }
+    const [lat, lon] = p, at = K.localAt;
+    const stale = !at || !station(LOCAL, 1) || now() - at.t > 12 * 3600000 || km(lat, lon, at.lat, at.lon) > 25;
+    if (!hold && !stale) { toLocal(); return; }
+    toast('LOC · buscando las radios de la zona…');
+    const [town, cc] = await placeOf(lat, lon);
+    let found = []; try { found = await RB.near(lat, lon, town, cc); } catch (_) {}
+    if (found.length) { K.mem[LOCAL] = Array.from({ length: SLOTS }, (_, i) => found[i] ? S(found[i].name, '', found[i].name.slice(0, 60), found[i].cc, found[i].url) : null); K.localAt = { lat, lon, town, t: now() }; save(); }
+    if (hold) { call('faceNear', town, found.map(f => ({ name: f.name, url: f.url, codec: f.codec, bitrate: f.bitrate, cc: f.cc, place: f.place }))); return; }
+    if (!found.length) toast('LOC · no encontré radios cerca. Probá con SCAN apretado, por país'); else toLocal();
+  }
+  function toLocal() {
+    if (K.band !== LOCAL) K.lastSlot = K.slot;
+    tune(LOCAL, 1);
+    const town = K.localAt && K.localAt.town || '';
+    toast('LOCAL · ' + (town ? 'las radios de ' + town : 'las radios de la zona') + ' · LOC otra vez para volver; apretado, la lista entera');
+  }
+
+  // ═══ SLEEP (Sleep.kt): 15 → 30 → 60 → 90 → off; the last 10 s fade out ═══
+  const SLEEP = { steps: [15, 30, 60, 90], at: 0, chosen: 0, t: 0 };
+  function fadeTo(v) { if (P.nodes) ramp(P.nodes.fade.gain, v, 0.02); else if (P.use) P.use.volume = v; }
+  function sleepStep() {
+    const next = !SLEEP.at ? 15 : SLEEP.steps[SLEEP.steps.indexOf(SLEEP.chosen) + 1] || 0;
+    clearInterval(SLEEP.t); fadeTo(1);
+    if (!next) { SLEEP.at = 0; SLEEP.chosen = 0; return 0; }
+    SLEEP.chosen = next; SLEEP.at = now() + next * 60000;
+    SLEEP.t = setInterval(() => {
+      const rest = SLEEP.at - now();
+      if (rest <= 0) { clearInterval(SLEEP.t); pause(); fadeTo(1); SLEEP.at = 0; SLEEP.chosen = 0; powerOff('GOOD BYE'); }
+      else if (rest <= 10000) fadeTo(rest / 10000);
+    }, 250);
+    return next;
+  }
+  const sleepLeft = () => SLEEP.at ? Math.max(1, Math.ceil((SLEEP.at - now()) / 60000)) : 0;
+  function sleepCancel() { clearInterval(SLEEP.t); if (SLEEP.at) fadeTo(1); SLEEP.at = 0; SLEEP.chosen = 0; }
+
+  // ═══ THE VOLUME: the page's own (the iPhone's buttons are the phone's); on the graph only ═══
+  function volume(d) {
+    if (d === 'att') K.muted = !K.muted; else { K.muted = false; K.vol = Math.min(1, Math.max(0, Math.round((K.vol + d) * 100) / 100)); }
+    save(); if (P.nodes) ramp(P.nodes.vol.gain, K.muted ? 0 : K.vol);
+    flashSet(K.muted ? 'ATT' : 'VOL ' + Math.round(K.vol * 100));
+    if (P.use === P.plain) toast('VOLUMEN · esta radio suena directo: el volumen, con los botones del iPhone');
+  }
+
+  // ═══ THE EQUALIZER (Eq.kt, the PC's DE-90) ═══
+  const PRESETS = { FLAT: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ROCK: [5, 4, 3, 1, -1, -1, 1, 3, 4, 5], POP: [-1, 1, 3, 4, 3, 0, -1, -1, 1, 2], JAZZ: [3, 2, 1, 2, -1, -1, 0, 1, 2, 3],
+    CLASSIC: [4, 3, 2, 1, -1, -1, 0, 2, 3, 4], VOCAL: [-2, -1, 0, 2, 4, 4, 3, 1, 0, -1], BASS: [7, 6, 5, 3, 1, 0, 0, 0, 0, 0], LOUD: [6, 4, 1, 0, -1, -1, 0, 1, 4, 6] };
+  const E = Object.assign({ on: false, preset: 'FLAT', gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], users: [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]] }, K.eq || {});
+  const clamp = g => isNaN(g) ? 0 : Math.round(Math.max(-12, Math.min(12, g)) * 2) / 2;
+  function eqSave() { K.eq = E; save(); eqApply(); }
+  function eqApply(now0) {
+    const n = P.nodes; if (!n) return;
+    const g = E.on ? E.gains : PRESETS.FLAT, top = Math.max(0, ...g);
+    n.eq.forEach((b, i) => now0 ? (b.gain.value = g[i]) : ramp(b.gain, g[i]));
+    const pre = Math.pow(10, -top / 2 / 20); if (now0) n.pre.gain.value = pre; else ramp(n.pre.gain, pre);
+  }
+  const userIndex = name => { const m = /^USER ([1-3])$/.exec(name); return m ? m[1] - 1 : -1; };
+
+  // ═══ SERVER: the person's Jellyfin (Jellyfin.kt). The token is what's kept, never the password ═══
+  const Jf = {
+    lib: { albums: [], artists: [], readAt: 0 }, reading: false, error: '', songs: {}, byId: {},
+    get signedIn() { return !!(K.jf.token && K.jf.user && K.jf.server); },
+    clean(s) {
+      let t = String(s || '').trim().replace(/\/+$/, ''); if (!t) return '';
+      if (!/^https?:\/\//i.test(t)) t = 'https://' + t;
+      return /^https?:\/\/[^\s/?#]+(:\d+)?(\/[^\s?#]*)?$/i.test(t) ? t : '';
+    },
+    auth(withToken = true) {
+      return 'MediaBrowser Client="Deck 90 iPhone", Device="iPhone", DeviceId="' + K.device + '", Version="' + VERSION + '"' + (withToken && K.jf.token ? ', Token="' + K.jf.token + '"' : '');
+    },
+    async call(method, path, query = {}, body = null, base = K.jf.server, withToken = true, ms = 20000) {
+      const q = Object.entries(query).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => enc(k) + '=' + enc(v)).join('&');
+      const r = await get(base + path + (q ? '?' + q : ''), { method, headers: Object.assign({ Authorization: this.auth(withToken), Accept: 'application/json' }, body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined }, ms);
+      if (r.status === 401) { const e = new Error('unauthorized'); e.code = 401; throw e; }
+      if (!r.ok) { const e = new Error('HTTP ' + r.status); e.code = r.status; throw e; }
+      const t = await r.text(); return t ? json(t) : null;
+    },
+    why(e, s = K.jf.server) {
+      if (/^http:/i.test(s) && location.protocol === 'https:') return 'el iPhone no deja usar un servidor sin https: activá el HTTPS de Tailscale en la PC (tailscale serve) y entrá con https://';
+      if (e && e.code === 401) return 'el servidor ya no te reconoce';
+      if (e && e.code) return 'el servidor contestó ' + e.code;
+      return 'no contesta ' + (s.replace(/^https?:\/\//, '') || 'el servidor') + ': ¿está prendido? Fuera de casa: Tailscale';
+    },
+    async signIn(addr, user, pw) {
+      const s = this.clean(addr);
+      if (!s) return 'La dirección no parece la de un servidor: por ejemplo https://max-3090.tu-red.ts.net';
+      if (/^http:/i.test(s) && location.protocol === 'https:') return 'El iPhone no deja usar un servidor sin https. Activá el HTTPS de Tailscale en la PC (tailscale serve) y entrá con https://';
+      try {
+        const r = await this.call('POST', '/Users/AuthenticateByName', {}, { Username: user.slice(0, 128), Pw: pw.slice(0, 256) }, s, false, 30000);
+        if (!r || !r.AccessToken || !r.User) return 'El servidor no contestó como Jellyfin';
+        K.jf = { server: s, token: r.AccessToken, user: r.User.Id, name: r.User.Name || user }; save();
+        this.lib = { albums: [], artists: [], readAt: 0 }; this.songs = {}; this.byId = {}; this.error = '';
+        try { localStorage.removeItem(KEY + '-lib'); } catch (_) {}
+        return '';
+      } catch (e) { return e.code === 401 ? 'Usuario o contraseña incorrectos' : e.code === 404 ? 'En ' + s + ' no hay un Jellyfin' : this.why(e, s).replace(/^./, c => c.toUpperCase()); }
+    },
+    signOut() { if (this.signedIn) this.call('POST', '/Sessions/Logout').catch(() => {}); K.jf = { server: K.jf.server, name: K.jf.name }; save(); this.lib = { albums: [], artists: [], readAt: 0 }; this.songs = {}; },
+    async libraries() { const v = await this.call('GET', '/Users/' + K.jf.user + '/Views'); return ((v && v.Items) || []).filter(i => i.CollectionType === 'music').map(i => i.Id); },
+    async all(path, query) {
+      const out = [], seen = new Set(), libs = await this.libraries().catch(() => []);
+      for (const lib of libs.length ? libs : ['']) {
+        for (let start = 0; ;) {
+          const r = await this.call('GET', path, Object.assign({}, query, { ParentId: lib, StartIndex: start, Limit: 2000, EnableImages: false, EnableUserData: false, ImageTypeLimit: 0 }), null, K.jf.server, true, 60000);
+          const items = (r && r.Items) || [];
+          for (const i of items) if (!seen.has(i.Id)) { seen.add(i.Id); out.push(i); }
+          start += items.length;
+          if (items.length < 2000 || start >= (r.TotalRecordCount || 0)) break;
+        }
+      }
+      return out;
+    },
+    sortKey: s => norm(s).replace(/^(the|los|las|el|la)\s+/, '').trim(),
+    artistIds: o => (o.AlbumArtists || []).map(a => a.Id).filter(id => id && !id.includes(',')).join(','),
+    loadCache() { if (this.lib.albums.length) return; const c = json(localStorage.getItem(KEY + '-lib')); if (c && c.server === K.jf.server && c.user === K.jf.user) this.lib = c; },
+    async read(force) {
+      if (!this.signedIn) return false;
+      this.loadCache();
+      if (!force && this.lib.albums.length && now() - this.lib.readAt < 6 * 3600000) return true;
+      if (this.reading) { for (let t = 0; this.reading && t < 1800; t++) await sleepMs(100); return this.lib.albums.length > 0; }
+      this.reading = true;
+      try {
+        const al = (await this.all('/Users/' + K.jf.user + '/Items', { IncludeItemTypes: 'MusicAlbum', Recursive: true, SortBy: 'SortName', Fields: 'AlbumArtist,ProductionYear' }))
+          .map(i => [i.Id, i.Name || 'UNTITLED', i.AlbumArtist || '', i.ProductionYear | 0, this.artistIds(i)]);
+        const ar = (await this.all('/Artists/AlbumArtists', { UserId: K.jf.user, SortBy: 'SortName' })).map(i => [i.Id, i.Name || '?']);
+        al.sort((a, b) => this.sortKey(a[1]).localeCompare(this.sortKey(b[1]))); ar.sort((a, b) => this.sortKey(a[1]).localeCompare(this.sortKey(b[1])));
+        this.lib = { server: K.jf.server, user: K.jf.user, albums: al, artists: ar, readAt: now() }; this.error = '';
+        try { localStorage.setItem(KEY + '-lib', JSON.stringify(this.lib)); } catch (_) {}
+        return true;
+      } catch (e) { this.error = this.why(e); if (e.code === 401) this.expired(); return this.lib.albums.length > 0; }
+      finally { this.reading = false; }
+    },
+    expired() { K.jf = { server: K.jf.server, name: K.jf.name }; save(); },
+    album: a => ({ id: a[0], name: a[1], artist: a[2], year: a[3], artistId: a[4] || '' }),
+    songsFrom(items) {
+      return (items || []).map(i => {
+        const src = (i.MediaSources || [])[0] || {}, st = (src.MediaStreams || []).find(x => x.Type === 'Audio') || {};
+        const s = { id: i.Id, name: i.Name || 'UNTITLED', artist: (i.Artists || []).filter(Boolean).join(', ') || i.AlbumArtist || '', album: i.Album || '', albumId: i.AlbumId || '',
+          n: i.IndexNumber | 0, disc: i.ParentIndexNumber | 0, len: Math.round((i.RunTimeTicks || 0) / 1e7), codec: String(st.Codec || '').toLowerCase(),
+          kbps: Math.round(((st.BitRate > 0 ? st.BitRate : src.Bitrate) || 0) / 1000), rate: st.SampleRate | 0, bits: st.BitDepth | 0 };
+        this.byId[s.id] = s; return s;
+      });
+    },
+    async songsOf(albumId) {
+      if (this.songs[albumId]) return this.songs[albumId];
+      const r = await this.call('GET', '/Users/' + K.jf.user + '/Items', { ParentId: albumId, IncludeItemTypes: 'Audio', Recursive: true, SortBy: 'ParentIndexNumber,IndexNumber,SortName', Fields: 'MediaSources' });
+      return (this.songs[albumId] = this.songsFrom(r && r.Items));
+    },
+    async albumsOf(artistId) {
+      const mine = this.lib.albums.map(this.album).filter(a => a.artistId === artistId || a.artistId.split(',').includes(artistId));
+      if (mine.length) return mine;
+      const r = await this.call('GET', '/Users/' + K.jf.user + '/Items', { AlbumArtistIds: artistId, IncludeItemTypes: 'MusicAlbum', Recursive: true, SortBy: 'ProductionYear,SortName', Fields: 'AlbumArtist,ProductionYear' });
+      return ((r && r.Items) || []).map(i => this.album([i.Id, i.Name, i.AlbumArtist || '', i.ProductionYear | 0, this.artistIds(i)]));
+    },
+    async recent() {
+      const r = await this.call('GET', '/Users/' + K.jf.user + '/Items', { IncludeItemTypes: 'MusicAlbum', Recursive: true, SortBy: 'DateCreated', SortOrder: 'Descending', Limit: 60, Fields: 'AlbumArtist,ProductionYear' });
+      return ((r && r.Items) || []).map(i => this.album([i.Id, i.Name, i.AlbumArtist || '', i.ProductionYear | 0]));
+    },
+    async shuffle(count = 100) { const r = await this.call('GET', '/Users/' + K.jf.user + '/Items', { IncludeItemTypes: 'Audio', Recursive: true, SortBy: 'Random', Limit: count, Fields: 'MediaSources' }); return this.songsFrom(r && r.Items); },
+    async search(text) {
+      const words = norm(text).split(/\s+/).filter(Boolean), hit = s => { const k = norm(s); return words.every(w => k.includes(w)); };
+      const ar = this.lib.artists.filter(a => hit(a[1])).slice(0, 30), al = this.lib.albums.filter(a => hit(a[1] + ' ' + a[2])).slice(0, 60).map(this.album);
+      let so = []; try { const r = await this.call('GET', '/Users/' + K.jf.user + '/Items', { SearchTerm: text.trim().slice(0, 100), IncludeItemTypes: 'Audio', Recursive: true, Limit: 60, Fields: 'MediaSources' }); so = this.songsFrom(r && r.Items); } catch (_) {}
+      return [ar, al, so];
+    },
+    async lists() {
+      const r = await this.call('GET', '/Users/' + K.jf.user + '/Items', { IncludeItemTypes: 'Playlist', Recursive: true, SortBy: 'SortName', Fields: 'ChildCount', EnableImages: false });
+      return ((r && r.Items) || []).filter(i => !i.MediaType || i.MediaType === 'Audio').map(i => ({ id: i.Id, name: i.Name || 'LISTA', count: i.ChildCount | 0 }));
+    },
+    async listSongs(id) { const r = await this.call('GET', '/Playlists/' + id + '/Items', { UserId: K.jf.user, Fields: 'MediaSources', EnableImages: false }, null, K.jf.server, true, 60000); return this.songsFrom(r && r.Items); },
+    async prefs() { return (await this.call('GET', '/DisplayPreferences/deck90', { userId: K.jf.user, client: 'deck90' })) || {}; },
+    async place(id) { try { const c = (await this.prefs()).CustomPrefs || {}; return c['list:' + id] ? json(c['list:' + id]) : null; } catch (_) { return null; } },
+    async placeSet(id, song, i, t) {
+      try {
+        const r = await this.prefs(), c = r.CustomPrefs || {};
+        c['list:' + id] = JSON.stringify({ song, i, t, at: now() });
+        r.Id = r.Id || 'deck90'; r.Client = 'deck90'; r.CustomPrefs = c;
+        await this.call('POST', '/DisplayPreferences/deck90', { userId: K.jf.user, client: 'deck90' }, r);
+      } catch (_) {}
+    },
+    stream(id) {
+      return K.jf.server + '/Audio/' + id + '/universal?UserId=' + K.jf.user + '&DeviceId=' + K.device + '&MaxStreamingBitrate=140000000' +
+        '&Container=' + enc('flac,mp3,aac,m4a|aac,m4b|aac,m4a|alac,wav') + '&TranscodingContainer=' + (can.flac() ? 'flac' : 'aac') + '&TranscodingProtocol=http&AudioCodec=' + (can.flac() ? 'flac' : 'aac') + '&ApiKey=' + K.jf.token;
+    },
+    image: id => K.jf.server && id ? K.jf.server + '/Items/' + id + '/Images/Primary?maxHeight=512&quality=85' : '',
+    quality(s) {
+      if (!s) return '';
+      const c = { flac: 'FLAC', alac: 'ALAC', mp3: 'MP3', aac: 'AAC', opus: 'OPUS', vorbis: 'OGG', pcm_s16le: 'WAV', pcm_s24le: 'WAV', pcm_s32le: 'WAV', '': '' }[s.codec] ?? s.codec.toUpperCase().slice(0, 5);
+      const lossless = ['FLAC', 'ALAC', 'WAV'].includes(c), khz = s.rate > 0 ? (s.rate % 1000 === 0 ? String(s.rate / 1000) : (s.rate / 1000).toFixed(1)) : '';
+      return lossless && s.bits > 0 && khz ? c + ' ' + s.bits + '/' + khz : !lossless && s.kbps > 0 ? c + ' ' + s.kbps : c;
+    },
+  };
+  const jfNowSong = () => K.jfQueue[K.jfIndex] || null;
+  let jfSkips = 0, jfStartedAt = 0;
+  async function playServer(songs, at, pos = 0, list = '') {
+    if (!songs.length) return;
+    K.jfList = list; K.jfQueue = songs.slice(0, 500); K.jfIndex = Math.max(0, Math.min(at, K.jfQueue.length - 1)); K.jfPos = pos; K.mode = 'server'; save();
+    scanning = false; clearInterval(scanT); powerOn(); Now.error = ''; Now.song = '';
+    jfSkips = 0; unlock(); jfPlayIndex(K.jfIndex, pos);
+  }
+  async function jfPlayIndex(i, pos = 0) {
+    const s = K.jfQueue[i]; if (!s) return;
+    K.jfIndex = i; K.jfPos = pos; save(); jfStartedAt = now(); media();
+    const ok = await start(Jf.stream(s.id), false);
+    if (!ok) { jfDropped(); return; }
+    if (pos > 0) try { P.g.currentTime = pos / 1000; } catch (_) {}
+    media();
+  }
+  function jfNext(user) {
+    const q = K.jfQueue; if (!q.length) return;
+    if (K.rep === 2 && !user) return jfPlayIndex(K.jfIndex);
+    let i;
+    if (K.rand && q.length > 1) { do { i = Math.floor(Math.random() * q.length); } while (i === K.jfIndex); }
+    else i = K.jfIndex + 1;
+    if (i >= q.length) { if (K.rep === 1 || user) i = 0; else { pause(); K.jfIndex = 0; K.jfPos = 0; save(); return; } }
+    jfPlayIndex(i);
+  }
+  function jfPrev() { if (P.use && P.use.currentTime > 3) { P.use.currentTime = 0; P.use.play().catch(() => {}); return; } jfPlayIndex(Math.max(0, K.jfIndex - 1)); }
+  function jfEnded() { jfSkips = 0; jfNext(false); }
+  async function jfDropped() {
+    if (K.mode !== 'server') return;
+    const ok = await Jf.call('GET', '/Users/' + K.jf.user).then(() => true, e => e.code === 401 ? false : null);
+    if (ok === false) { Jf.expired(); Now.error = 'SIGN IN'; return; }
+    if (ok === null) { Now.error = 'NO SERVER'; P.buffering = false; return; }
+    if (jfSkips < 3 && K.jfIndex + 1 < K.jfQueue.length) { jfSkips++; jfNext(true); } else { Now.error = 'NO SERVER'; P.buffering = false; }
+  }
+  function toServer() {
+    K.mode = 'server'; save(); Now.error = '';
+    if (!Jf.signedIn) { pause(); toast('SERVER · tu música de Jellyfin: poné el servidor, el usuario y la contraseña'); call('faceJf', 'login'); return; }
+    Jf.read();
+    if (K.jfQueue.length) { playServer(K.jfQueue, K.jfIndex, K.jfPos, K.jfList); toast('MODE · SERVER · ' + (K.jf.name || '')); }
+    else { pause(); toast('MODE · SERVER · ' + (K.jf.name || '') + ' · elegí qué escuchar'); call('faceJf', 'browse'); }
+  }
+  async function jfAlbumStep(back) {
+    const now0 = (jfNowSong() || {}).albumId || '';
+    await Jf.read(); const all = Jf.lib.albums; if (!all.length) return;
+    const i = all.findIndex(a => a[0] === now0), next = Jf.album(all[i < 0 ? 0 : (i + (back ? -1 : 1) + all.length) % all.length]);
+    try { const songs = await Jf.songsOf(next.id); if (songs.length) { playServer(songs, 0); toast('ALBUM · ' + next.name + (next.artist ? ' · ' + next.artist : '')); } } catch (_) {}
+  }
+  function jfState() {
+    const q = K.jfQueue, i = K.jfIndex, s = q[i], here = K.mode === 'server' && P.use === P.g && !!P.g.src && P.g.src !== SILENT;
+    const len = here && isFinite(P.g.duration) && P.g.duration > 0 ? P.g.duration : (s ? s.len : 0);
+    return { signedIn: Jf.signedIn, server: K.jf.server || '', name: K.jf.name || '', reading: Jf.reading, albums: Jf.lib.albums.length, artists: Jf.lib.artists.length, error: Jf.error,
+      source: 'SRV', tel: false, n: s ? i + 1 : 0, total: q.length, track: s ? s.n : 0, title: s ? s.name : '', artist: s ? s.artist : '', album: s ? s.album : '', albumId: s ? s.albumId : '',
+      len, pos: here ? P.g.currentTime : K.jfPos / 1000, rand: K.rand, rep: K.rep };
+  }
+  // where a list is goes back to Jellyfin every 15 s while it plays (the PC's DM-90 goes on from there, and back)
+  setInterval(() => { if (K.mode === 'server' && K.jfList && isPlaying()) { const s = jfNowSong(); if (s) Jf.placeSet(K.jfList, s.id, K.jfIndex, Math.round(P.g.currentTime)); } }, 15000);
+  setInterval(() => { if (K.mode === 'server' && P.use === P.g && isPlaying()) { K.jfPos = Math.round(P.g.currentTime * 1000); save(); } }, 5000);
+
+  async function jfList(req, kind, id, text) {
+    const o = { kind, id };
+    const album = a => ({ t: 'album', id: a.id, name: a.name, sub: [a.artist, a.year > 0 ? String(a.year) : ''].filter(Boolean).join(' · ') });
+    const song = (x, i) => ({ t: 'song', id: x.id, i, name: x.name, sub: [x.artist, x.album].filter(Boolean).join(' · '), n: x.n, len: x.len, q: Jf.quality(x) });
+    try {
+      if (['albums', 'artists', 'search'].includes(kind) && !Jf.lib.albums.length) await Jf.read();
+      else if (kind !== 'queue') Jf.read();
+      let items = [];
+      if (kind === 'albums') items = Jf.lib.albums.map(a => album(Jf.album(a)));
+      else if (kind === 'artists') items = Jf.lib.artists.map(a => ({ t: 'artist', id: a[0], name: a[1] }));
+      else if (kind === 'artist') { items = (await Jf.albumsOf(id)).map(album); const a = Jf.lib.artists.find(x => x[0] === id); o.title = a ? a[1] : ''; }
+      else if (kind === 'album') { const l = await Jf.songsOf(id); items = l.map(song); const a = Jf.lib.albums.find(x => x[0] === id); o.title = a ? a[1] : (l[0] || {}).album || ''; }
+      else if (kind === 'recent') items = (await Jf.recent()).map(album);
+      else if (kind === 'lists') items = (await Jf.lists()).map(l => ({ t: 'plist', id: l.id, name: l.name, sub: l.count + (l.count === 1 ? ' tema' : ' temas') }));
+      else if (kind === 'plist') {
+        items = (await Jf.listSongs(id)).map(song);
+        const p = await Jf.place(id);
+        if (p) { let at = items[p.i] && items[p.i].id === p.song ? p.i : items.findIndex(x => x.id === p.song); if (at >= 0) o.place = at; }
+      }
+      else if (kind === 'queue') items = K.jfQueue.map(song);
+      else if (kind === 'search') { const [ar, al, so] = await Jf.search(text); items = ar.map(a => ({ t: 'artist', id: a[0], name: a[1] })).concat(al.map(album), so.map((x, i) => Object.assign(song(x, i), { t: 'found' }))); }
+      o.items = items; o.albums = Jf.lib.albums.length; o.artists = Jf.lib.artists.length; o.tel = false;
+      o.error = !Jf.signedIn ? 'signed out' : '';
+    } catch (e) { o.items = []; o.error = e.code === 401 ? (Jf.expired(), 'signed out') : Jf.why(e); }
+    call('faceJfList', req, o);
+  }
+  async function jfPlay(kind, id, index) {
+    try {
+      let songs = [], at = index, pos = 0, list = '';
+      if (kind === 'album') songs = await Jf.songsOf(id);
+      else if (kind === 'shuffle') { songs = await Jf.shuffle(100); at = 0; }
+      else if (kind === 'artist') { for (const a of await Jf.albumsOf(id)) { songs = songs.concat(await Jf.songsOf(a.id)); if (songs.length >= 500) break; } at = 0; }
+      else if (kind === 'found') { const s = Jf.byId[id]; songs = s && s.albumId ? await Jf.songsOf(s.albumId) : s ? [s] : []; at = Math.max(0, songs.findIndex(x => x.id === id)); }
+      else if (kind === 'queue') { if (index < K.jfQueue.length) { K.mode = 'server'; unlock(); jfPlayIndex(index); } return; }
+      else if (kind === 'plist') { songs = await Jf.listSongs(id); const p = await Jf.place(id), s = songs[index]; pos = p && s && p.song === s.id ? (p.t | 0) * 1000 : 0; list = id; }
+      if (!songs.length) { toast('SERVER · ' + (Jf.error || 'no hay temas')); return; }
+      playServer(songs, at, pos, list);
+    } catch (e) { toast('SERVER · ' + Jf.why(e)); }
+  }
+
+  // ═══ LAST.FM and LISTENBRAINZ (LastFm.kt, ListenBrainz.kt): the same songs, at the same moments ═══
+  // md5 for Last.fm's signature (RFC 1321)
+  function md5(str) {
+    const b = new TextEncoder().encode(str), n = ((b.length + 8) >> 6) + 1, w = new Uint32Array(n * 16);
+    for (let i = 0; i < b.length; i++) w[i >> 2] |= b[i] << ((i % 4) * 8);
+    w[b.length >> 2] |= 0x80 << ((b.length % 4) * 8); w[n * 16 - 2] = b.length * 8;
+    const S4 = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21], T = Array.from({ length: 64 }, (_, i) => (Math.abs(Math.sin(i + 1)) * 4294967296) >>> 0);
+    let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+    for (let o = 0; o < w.length; o += 16) {
+      let a = a0, bb = b0, c = c0, d = d0;
+      for (let i = 0; i < 64; i++) {
+        let f, g; const r = i >> 4;
+        if (r === 0) { f = (bb & c) | (~bb & d); g = i; } else if (r === 1) { f = (d & bb) | (~d & c); g = (5 * i + 1) % 16; }
+        else if (r === 2) { f = bb ^ c ^ d; g = (3 * i + 5) % 16; } else { f = c ^ (bb | ~d); g = (7 * i) % 16; }
+        const t = d; d = c; c = bb;
+        const x = (a + f + T[i] + w[o + g]) >>> 0, s = S4[r * 4 + (i % 4)];
+        bb = (bb + ((x << s) | (x >>> (32 - s)))) >>> 0; a = t;
+      }
+      a0 = (a0 + a) >>> 0; b0 = (b0 + bb) >>> 0; c0 = (c0 + c) >>> 0; d0 = (d0 + d) >>> 0;
+    }
+    return [a0, b0, c0, d0].map(v => [0, 8, 16, 24].map(s => ((v >>> s) & 255).toString(16).padStart(2, '0')).join('')).join('');
+  }
+  const L = K.lfm, B = K.lbz;
+  if (!Array.isArray(L.queue)) L.queue = []; if (!Array.isArray(B.queue)) B.queue = [];
+  const Lfm = {
+    API: 'https://ws.audioscrobbler.com/2.0/', sentAt: 0, proUntil: 0,
+    get signedIn() { return !!L.session; },
+    status() { return { hasKey: !!(L.key && L.secret), signedIn: this.signedIn, user: L.user || '', waiting: !!L.token, sent: L.sent | 0, queued: L.queue.length }; },
+    sign(p) { return md5(Object.keys(p).sort().map(k => k + p[k]).join('') + L.secret); },
+    async call(method, params, post, signed = true) {
+      const p = { method, api_key: L.key }; for (const [k, v] of Object.entries(params)) if (v !== '' && v != null) p[k] = String(v);
+      if (signed) p.api_sig = this.sign(p); p.format = 'json';
+      const body = Object.entries(p).map(([k, v]) => enc(k) + '=' + enc(v)).join('&');
+      const r = post ? await xget(this.API, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body }) : await xget(this.API + '?' + body);
+      const j = json(await r.text()) || {};
+      if (j.error) { const e = new Error(j.message || 'error'); e.code = j.error; throw e; }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return j;
+    },
+    lost(e) { if (e && [4, 9, 10, 26].includes(e.code)) { delete L.session; save(); } },
+    async begin(key, secret) {
+      const k = key.trim(), s = secret.trim();
+      if (k || s) {
+        if (!/^[0-9a-f]{32}$/i.test(k) || !/^[0-9a-f]{32}$/i.test(s)) return [null, 'La API key y el secret son de 32 letras y números (los da Last.fm al crear la cuenta de API)'];
+        if (k !== L.key || s !== L.secret) { L.key = k; L.secret = s; delete L.session; delete L.user; } save();
+      }
+      if (!L.key || !L.secret) return [null, 'Falta la API key y el secret'];
+      try { const t = (await this.call('auth.getToken', {}, false)).token; L.token = t; save(); return ['https://www.last.fm/api/auth/?api_key=' + enc(L.key) + '&token=' + enc(t), '']; }
+      catch (e) { return [null, e.code === 10 || e.code === 26 ? 'Last.fm no reconoce esa API key' : 'No contesta Last.fm (' + e.message + ')']; }
+    },
+    async finish() {
+      if (!L.token) return 'Primero CONECTAR';
+      try { const r = (await this.call('auth.getSession', { token: L.token }, false)).session; L.session = r.key; L.user = r.name; delete L.token; save(); this.flush(); return ''; }
+      catch (e) { return e.code === 14 ? 'Todavía no autorizaste a Deck 90 en la página de Last.fm' : e.message ? 'No contesta Last.fm (' + e.message + ')' : 'error'; }
+    },
+    signOut() { delete L.session; delete L.user; delete L.token; save(); },
+    fields(t, i) {
+      const n = i == null ? '' : '[' + i + ']', o = { ['artist' + n]: t.artist.slice(0, 200), ['track' + n]: t.title.slice(0, 200) };
+      if (t.album) o['album' + n] = t.album.slice(0, 200); if (t.dur > 0 && t.dur < 36000) o['duration' + n] = t.dur; if (i != null) o['timestamp' + n] = Math.floor(t.at / 1000);
+      return o;
+    },
+    nowPlaying(t) { if (this.signedIn) this.call('track.updateNowPlaying', Object.assign(this.fields(t), { sk: L.session }), true).catch(e => this.lost(e)); },
+    scrobble(t) { if (!this.signedIn || !(t.at > 0)) return; L.queue.push(t); if (L.queue.length > 1000) L.queue.splice(0, L.queue.length - 1000); save(); this.flush(); },
+    async flush() {
+      while (this.signedIn && L.queue.length) {
+        const batch = L.queue.slice(0, 50), p = { sk: L.session };
+        batch.forEach((t, i) => Object.assign(p, this.fields(t, i)));
+        try { await this.call('track.scrobble', p, true); } catch (e) { this.lost(e); return; }
+        L.queue.splice(0, batch.length); L.sent = (L.sent | 0) + batch.length; save(); this.sentAt = now();
+      }
+    },
+    // which way round a radio's "A - B" goes (Last.fm's listeners, or MusicBrainz's recordings each way)
+    async flipped(a, b) {
+      if (L.key && now() > this.proUntil) {
+        const listeners = async (ar, tr) => { try { return +((await this.call('track.getInfo', { artist: ar, track: tr, autocorrect: 1 }, false, false)).track || {}).listeners || 0; } catch (e) { if (e.code === 6) return 0; throw e; } };
+        try { const as = await listeners(a, b), flip = await listeners(b, a); return flip > as * 3 && flip > 50; }
+        catch (e) { if (!/pro required/i.test(e.message || '')) return null; this.proUntil = now() + 86400000; }
+      }
+      try { const as = (await mbCount(a, b)) * 100; await sleepMs(1100); const flip = (await mbCount(b, a)) * 100; return flip > as * 3 && flip > 50; } catch (_) { return null; }
+    },
+  };
+  async function mbCount(artist, title) {
+    const c = t => t.replace(/["\\]/g, ' ').trim();
+    const r = await xget('https://musicbrainz.org/ws/2/recording?query=' + enc('artist:"' + c(artist) + '" AND recording:"' + c(title) + '"') + '&limit=1&fmt=json', { headers: { Accept: 'application/json' } }, 8000);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return (await r.json()).count | 0;
+  }
+  const Lbz = {
+    API: 'https://api.listenbrainz.org/1/', sentAt: 0,
+    get signedIn() { return !!B.token; },
+    status() { return { signedIn: this.signedIn, user: B.user || '', sent: B.sent | 0, queued: B.queue.length }; },
+    async call(method, endpoint, body, token = B.token) {
+      const r = await xget(this.API + endpoint, { method, headers: Object.assign({ Authorization: 'Token ' + token }, body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined }, 15000);
+      const j = json(await r.text()) || {};
+      if (!r.ok) { const e = new Error(j.error || 'HTTP ' + r.status); e.code = r.status; throw e; }
+      return j;
+    },
+    lost(e) { if (e && e.code === 401) { delete B.token; save(); } },
+    async connect(token) {
+      const t = token.trim();
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t)) return 'El token tiene 36 letras, números y guiones (está en listenbrainz.org/settings)';
+      try {
+        const r = await this.call('GET', 'validate-token', null, t);
+        if (!r.valid || !r.user_name) return 'ListenBrainz no reconoce ese token';
+        B.token = t; B.user = String(r.user_name).slice(0, 64); save(); this.flush(); return '';
+      } catch (e) { return e.code === 401 ? 'ListenBrainz no reconoce ese token' : 'No contesta ListenBrainz (' + e.message + ')'; }
+    },
+    signOut() { delete B.token; delete B.user; save(); },
+    meta(t) {
+      const info = { media_player: 'Deck 90 for iPhone', submission_client: 'Deck 90 for iPhone', submission_client_version: VERSION };
+      if (t.dur > 0 && t.dur < 36000) info.duration_ms = t.dur * 1000;
+      const m = { artist_name: t.artist.slice(0, 200), track_name: t.title.slice(0, 200) }; if (t.album) m.release_name = t.album.slice(0, 200);
+      m.additional_info = info; return m;
+    },
+    nowPlaying(t) { if (this.signedIn) this.call('POST', 'submit-listens', { listen_type: 'playing_now', payload: [{ track_metadata: this.meta(t) }] }).catch(e => this.lost(e)); },
+    scrobble(t) { if (!this.signedIn || !(t.at > 0)) return; B.queue.push({ listened_at: Math.floor(t.at / 1000), track_metadata: this.meta(t) }); if (B.queue.length > 1000) B.queue.splice(0, B.queue.length - 1000); save(); this.flush(); },
+    async flush() {
+      while (this.signedIn && B.queue.length) {
+        const batch = B.queue.slice(0, 100);
+        try { await this.call('POST', 'submit-listens', { listen_type: batch.length === 1 ? 'single' : 'import', payload: batch }); } catch (e) { this.lost(e); return; }
+        B.queue.splice(0, batch.length); B.sent = (B.sent | 0) + batch.length; save(); this.sentAt = now();
+      }
+    },
+  };
+  // the Scrobbler (LastFm.kt): "playing now" after 5 s, a scrobble when it ends heard half of it, 4 minutes, or 90 s of radio
+  const sc = { cur: null, heard: 0, told: false, at: 0 };
+  const split = icy => { const m = /^(.+?)\s+[-–—]\s+(.+)$/.exec(icy.trim()); return m && m[1].trim().length >= 2 && m[2].trim().length >= 2 ? [m[1].trim(), m[2].trim()] : null; };
+  const enough = (dur, ms) => dur > 30 ? ms >= Math.min(dur * 500, 240000) : dur === 0 && ms >= 90000;
+  function scrobbleTick() {
+    const t0 = now(), played = sc.at && isPlaying() ? t0 - sc.at : 0; sc.at = t0;
+    if (!Lfm.signedIn && !Lbz.signedIn) return;
+    let t = null;
+    if (Now.power && K.mode === 'radio') {
+      if (Now.song !== icySeen) {
+        const icy = icySeen = Now.song; icyTrack = null;
+        const ab = split(icy);
+        if (ab) Lfm.flipped(ab[0], ab[1]).then(flip => { if (icySeen === icy) icyTrack = flip ? { artist: ab[1], title: ab[0], album: '', dur: 0 } : { artist: ab[0], title: ab[1], album: '', dur: 0 }; });
+      }
+      t = icyTrack;
+    } else if (Now.power && K.mode === 'server') {
+      const s = jfNowSong(); if (s && s.artist && s.name) t = { artist: s.artist, title: s.name, album: s.album, dur: s.len };
+    }
+    const same = t && sc.cur && t.artist === sc.cur.artist && t.title === sc.cur.title;
+    if (!same) {
+      if (sc.cur && enough(sc.cur.dur, sc.heard)) { Lfm.scrobble(sc.cur); Lbz.scrobble(sc.cur); }
+      sc.cur = t ? Object.assign({}, t, { at: t0 }) : null; sc.heard = 0; sc.told = false; return;
+    }
+    sc.heard += played;
+    if (!sc.told && sc.heard >= 5000) { sc.told = true; Lfm.nowPlaying(sc.cur); Lbz.nowPlaying(sc.cur); }
+  }
+  const lfmName = () => Lfm.signedIn && Lbz.signedIn ? 'SCROBBLE' : Lbz.signedIn ? 'LISTENBRAINZ' : 'LAST.FM';
+  on(document, 'visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    if (L.token && !L.session) Lfm.finish().then(err => call('faceLfm', err, Lfm.status()));   // back from Last.fm's page
+    if (P.ctx && P.ctx.state !== 'running' && isPlaying()) P.ctx.resume().catch(() => {});
+  });
+
+  // ═══ THE LOCK SCREEN (Media Session): what plays, its picture, and ▶ ⏸ ⏭ ⏮ ═══
+  let mediaKey = '';
+  function media() {
+    if (!('mediaSession' in navigator)) return;
+    const ms = navigator.mediaSession;
+    let m;
+    if (K.mode === 'server') { const s = jfNowSong(); m = s ? { title: s.name, artist: s.artist, album: s.album, art: Jf.image(s.albumId) } : { title: 'Deck 90', artist: 'SERVER', album: '', art: '' }; }
+    else { const st = current(); m = { title: Now.song || (st ? st.name : 'Deck 90'), artist: st ? (Now.song ? st.name + ' · ' : '') + (K.onTuned ? 'MUNDO' : label(K.band) + ' ' + K.slot + (st.freq ? ' · ' + st.freq : '')) : '', album: 'Deck 90', art: '' }; }
+    const key = JSON.stringify(m);
+    if (key !== mediaKey) {
+      mediaKey = key;
+      try { ms.metadata = new MediaMetadata({ title: m.title, artist: m.artist, album: m.album, artwork: m.art ? [{ src: m.art, sizes: '512x512' }] : [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] }); } catch (_) {}
+    }
+    try { ms.playbackState = isPlaying() ? 'playing' : 'paused'; } catch (_) {}
+  }
+  if ('mediaSession' in navigator) {
+    const h = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch (_) {} };
+    h('play', () => { if (P.use && P.use.src && P.use.src !== SILENT) { P.use.play().catch(() => {}); powerOn(); } else keyDo('sel', false); });
+    h('pause', () => pause());
+    h('nexttrack', () => keyDo('next', false));
+    h('previoustrack', () => keyDo('prev', false));
+  }
+
+  // ═══ THE KEYS (MainActivity.key) ═══
+  const NOT_HERE = { aux: 'AUX · en el iPhone una página no puede manejar la música de otras apps',
+    slot: 'CD · el iPhone no lee lectoras de CD: el CD anda en la app de Android y en la PC', eject: 'RADIO · MODE pasa al SERVER (tu Jellyfin)',
+    usbpick: 'USB · el iPhone no deja que una página lea un pendrive', discs: 'USB · el iPhone no deja que una página lea un pendrive', rip: 'RIP · el CD anda en la app de Android y en la PC',
+    discprev: 'USB · no hay pendrive en el iPhone', discnext: 'USB · no hay pendrive en el iPhone' };
+  function keyDo(k, hold) {
+    if (k !== 'scan' && scanning) { scanning = false; clearInterval(scanT); }
+    if (!Now.power && !(k === 'pwr' && !hold || k === 'sel' || k.startsWith('src:') || k === 'band' && !hold || /^(m[1-6]|mem\d{1,2}|band:.+)$/.test(k))) return;
+    unlock();
+    if (k === 'mode') { if (hold) return; if (K.mode === 'server') toRadio(); else toServer(); return; }
+    if (k.startsWith('src:')) {
+      const src = k.slice(4), off = !Now.power; if (off) powerOn();
+      if (src === 'radio') { if (K.mode !== 'radio' || off) toRadio(); return; }
+      if (src === 'server') { if (K.mode === 'server' && !off) { call('faceJf', 'browse'); return; } toServer(); return; }
+      toast(NOT_HERE[src === 'cd' ? 'slot' : src === 'usb' ? 'usbpick' : 'aux'] || 'No está en el iPhone'); return;
+    }
+    if (k === 'even') { K.even = !K.even; save(); toast('VOLUMEN PAREJO · ' + (K.even ? 'las radios suenan parejas' : 'cada radio con su volumen')); return; }
+    if (k === 'mode:radio') { toRadio(); return; }
+    if (k === 'weather') { wantWeather(); return; }
+    if (NOT_HERE[k] && !(k === 'eject' && K.mode === 'server')) { toast(NOT_HERE[k], 3000); return; }
+    if (K.mode === 'server' && Now.power && serverKey(k, hold)) return;
+    if (k === 'pwr' && hold) {
+      const m = sleepStep(); flashSet(m > 0 ? 'SLEEP ' + m : 'SLEEP OFF');
+      toast(m > 0 ? 'SLEEP · se apaga sola en ' + m + ' minutos, a las ' + new Date(SLEEP.at).toTimeString().slice(0, 5) + ' (PWR apretado otra vez: más tiempo o sin apagado)' : 'SLEEP · sin apagado automático');
+      return;
+    }
+    if (k === 'pwr' && Now.power) { sleepCancel(); pause(); powerOff('GOOD BYE'); return; }
+    if (k === 'pwr' || !Now.power && (k === 'band' || k === 'sel')) {
+      powerOn();
+      if (K.mode === 'server') { if (K.jfQueue.length) playServer(K.jfQueue, K.jfIndex, K.jfPos, K.jfList); else toServer(); }
+      else { const st = current(); if (st) playStation(st); }
+      return;
+    }
+    if (k === 'sel') {
+      if (isPlaying()) { pause(); toast('RADIO · pausa'); return; }
+      powerOn(); const st = current(); if (st) playStation(st); return;
+    }
+    if (k === 'band' && hold) { if (!current()) { toast('Primero sintonizá una radio y después BAND apretado y el número'); return; } memoUntil = now() + 6000; toast('A.MEM · tocá el 1–6 donde guardarla (mantenelo apretado para el 7–12)'); return; }
+    if (k === 'band') { const next = K.band === LOCAL ? K.lastBand : ORDER[(ORDER.indexOf(K.band) + 1) % ORDER.length]; tune(next, 1); toast('BAND · ' + label(next) + ' · doce memorias (1–6, y 7–12 manteniendo apretado)'); return; }
+    let m;
+    if ((m = /^m([1-6])$/.exec(k))) { const n = +m[1] + (hold ? 6 : 0); if (now() < memoUntil) { memoUntil = 0; keep(n); } else tune(K.band, n); return; }
+    if (k === 'band:LOCAL') { loc(false); return; }
+    if (k.startsWith('band:')) { const b = k.slice(5); if (ORDER.includes(b)) { tune(b, 1); toast('BAND · ' + label(b)); } return; }
+    if ((m = /^mem(\d{1,2})$/.exec(k))) { tune(K.band, Math.max(1, Math.min(SLOTS, +m[1]))); return; }
+    if ((m = /^keep(\d{1,2})$/.exec(k))) { keep(Math.max(1, Math.min(SLOTS, +m[1]))); return; }
+    if (k === 'next' || k === 'prev') { step(k === 'next' ? 1 : -1); return; }
+    if (k === 'scan') { scanSet(!scanning); return; }
+    if (k === 'volup') { volume(0.05); return; }
+    if (k === 'voldown') { volume(-0.15); return; }
+    if (k === 'att') { volume('att'); return; }
+    if (k === 'loc') { loc(hold); return; }
+  }
+  function serverKey(k, hold) {
+    const q = K.jfQueue, here = P.use === P.g && !!P.g.src && P.g.src !== SILENT;
+    if (!Jf.signedIn && ['sel', 'next', 'prev', 'band', 'eject', 'slot'].includes(k)) { toast('SERVER · tu música de Jellyfin: poné el servidor, el usuario y la contraseña'); call('faceJf', 'login'); return true; }
+    if (k === 'eject' || k === 'slot' || k === 'jfbrowse') { call('faceJf', 'browse'); return true; }
+    if (k === 'sel') { if (isPlaying()) pause(); else if (here) { P.g.play().catch(() => {}); powerOn(); } else if (q.length) playServer(q, K.jfIndex, K.jfPos, K.jfList); else call('faceJf', 'browse'); return true; }
+    if (k === 'next') { if (q.length) jfNext(true); return true; }
+    if (k === 'prev') { if (q.length) jfPrev(); return true; }
+    let m;
+    if ((m = /^m([1-6])$/.exec(k)) || (m = /^mem(\d{1,3})$/.exec(k))) {
+      const n = k.startsWith('mem') ? +m[1] : +m[1] + (hold ? 6 : 0);
+      if (n >= 1 && n <= q.length) { jfPlayIndex(n - 1); toast('TRACK · ' + String(n).padStart(2, '0') + ' · ' + q[n - 1].name); }
+      else toast(q.length ? 'Suenan ' + q.length + ' temas' : 'SERVER · elegí un disco con MÚSICA');
+      return true;
+    }
+    if (k === 'band') { jfAlbumStep(hold); return true; }
+    if (k === 'scan') { K.rand = !K.rand; save(); toast(K.rand ? 'RAND · los temas al azar' : 'RAND · en orden'); return true; }
+    if (k === 'loc') { K.rep = (K.rep + 1) % 3; save(); toast(['REP · sin repetir', 'REP · repite el disco', 'REP · repite el tema'][K.rep]); return true; }
+    if (k.startsWith('keep')) { toast('SERVER · los números guardan radios: MODE para volver a la radio'); return true; }
+    return false;
+  }
+
+  // ═══ THE METERS (Levels.kt): peaks and RMS of each side, and the spectrum in 28 bands (dBFS of a sine, as the app's) ═══
+  function levels() {
+    const n = P.nodes; if (!n || !isPlaying() || P.use !== P.g) return '0,0,0,0';
+    n.aL.getFloatTimeDomainData(n.bufL); n.aR.getFloatTimeDomainData(n.bufR);
+    const side = b => { let p = 0, s = 0; for (let i = 0; i < b.length; i++) { const v = b[i]; s += v * v; if (i >= b.length - 1024) { const a = Math.abs(v); if (a > p) p = a; } } return [Math.min(1, p), Math.min(1, Math.sqrt(s / b.length))]; };
+    const [pl, rl] = side(n.bufL), [pr, rr] = side(n.bufR);
+    return pl.toFixed(4) + ',' + pr.toFixed(4) + ',' + rl.toFixed(4) + ',' + rr.toFixed(4);
+  }
+  // the analyser's dB are of |X|/N with a Blackman window (a full sine reads about −13.6 dB); the app's read 0
+  const SPEC_CAL = 13.6;
+  function spectrum() {
+    const n = P.nodes; if (!n || !isPlaying() || P.use !== P.g) return '';
+    n.aMix.getFloatFrequencyData(n.spec);
+    const rate = P.ctx.sampleRate, N = n.aMix.fftSize, bw = rate / N, lo = 40, hi = Math.min(16000, rate / 2), out = [];
+    for (let k = 0; k < 28; k++) {
+      const f0 = lo * Math.pow(hi / lo, k / 28), f1 = lo * Math.pow(hi / lo, (k + 1) / 28);
+      let i0 = Math.ceil(f0 / bw), i1 = Math.floor(f1 / bw);
+      if (i1 < i0) { i0 = Math.round(Math.sqrt(f0 * f1) / bw); i1 = i0; }
+      i0 = Math.max(1, Math.min(N / 2 - 1, i0)); i1 = Math.max(i0, Math.min(N / 2 - 1, i1));
+      let e = -200; for (let i = i0; i <= i1; i++) if (n.spec[i] > e) e = n.spec[i];
+      out.push((Math.max(-120, e) + SPEC_CAL).toFixed(1));
+    }
+    return out.join(',');
+  }
+
+  // ═══ THE STATE the face reads four times a second (MainActivity.refresh) ═══
+  function sources() {
+    const st = current(), host = (K.jf.server || '').replace(/^https?:\/\//, '');
+    return JSON.stringify([
+      { id: 'radio', name: 'RADIO', sub: K.band + ' · ' + K.slot + (st ? ' · ' + st.name : ''), ok: true, on: K.mode === 'radio' },
+      { id: 'server', name: 'SERVER', sub: Jf.signedIn ? (K.jf.name || '') + ' · ' + host : 'Entrá a tu Jellyfin: servidor (https), usuario y contraseña', ok: Jf.signedIn, on: K.mode === 'server' },
+    ]);
+  }
+  function quality() {
+    if (K.mode === 'server') return Jf.quality(jfNowSong());
+    return Now.quality;
+  }
+  function path() {
+    if (!isPlaying()) return '';
+    const q = quality(), rate = P.ctx ? Math.round(P.ctx.sampleRate / 100) / 10 : 0;
+    return P.use === P.plain ? [q || 'HLS', 'SAFARI', 'iPHONE'].join(' → ') : [q || 'STREAM', 'WEB AUDIO ' + (rate ? rate + ' kHz' : ''), E.on ? 'EQ' : '', 'iPHONE'].filter(Boolean).join(' → ');
+  }
+  function state() {
+    const t = now();
+    if (flashUntil && flashUntil < t) { flash = ''; flashUntil = 0; }
+    if (Now.greetUntil && Now.greetUntil < t) { Now.greet = ''; Now.greetUntil = 0; }
+    const st = current(), band = K.band, tuned = !!(K.onTuned && K.tuned), playing = isPlaying();
+    const mems = K.mode === 'server' ? K.jfQueue.map(s => s.name) : memories(band).map(s => s ? s.name : '');
+    const mmss = s => s > 0 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : '';
+    const ends = K.mode === 'server' ? K.jfQueue.map(s => [mmss(s.len), Jf.quality(s)].filter(Boolean).join(' ')) : memories(band).map(s => s ? [K.heard[stKey(s)] || '', s.cc].filter(Boolean).join(' ') : '');
+    return JSON.stringify({
+      mode: K.mode, usb: null, cd: null, rip: {}, jf: K.mode === 'server' ? jfState() : null, aux: null,
+      band: label(band), slot: tuned ? 0 : K.slot, freq: st ? st.freq : '', tuned, station: st ? st.name : '', song: Now.song, cc: st ? st.cc : '',
+      playing, buffering: P.buffering && !playing, error: playing ? '' : Now.error === 'TOUCH' ? '' : Now.error,
+      mono: band === 'AM' && !tuned, quality: quality(), memo: t < memoUntil, scan: scanning, power: Now.power, greet: Now.greet, flash, sleep: sleepLeft(),
+      lfm: Lfm.signedIn || Lbz.signedIn, lfmAt: Math.max(Lfm.sentAt, Lbz.sentAt), lfmName: lfmName(), loud: E.on && E.gains.some(g => g !== 0), even: K.even, path: path(),
+      memories: mems, keepBand: label(keepBand()), coverKey: '', ends, town: band === LOCAL && K.localAt ? K.localAt.town || '' : '', wx,
+    });
+  }
+
+  // ═══ every few seconds: the song's name, EVEN LEVEL, the scrobbler, the lock screen ═══
+  setInterval(() => { icyTick(); scrobbleTick(); media(); }, 3000);
+  setInterval(() => { try { evenStep(); } catch (_) {} }, 500);
+  if (K.wxAt) setTimeout(() => { wxWanted = true; weather(); }, 2500);   // the last place known: the weather at once (asked again after)
+
+  // ═══ THE BRIDGE: what face.js calls (MainActivity.Bridge) ═══
+  window.Deck90Android = {
+    state, levels, spectrum, version: () => VERSION,
+    key: (k, hold) => { try { keyDo(String(k), !!hold); } catch (e) { console.error(e); } },
+    eq: () => JSON.stringify({ on: E.on, preset: E.preset, gains: E.gains, users: E.users, presets: Object.keys(PRESETS), bands: BANDS10 }),
+    eqOn: v => { E.on = !!v; eqSave(); },
+    eqUse: name => { const g = PRESETS[name] || E.users[userIndex(name)]; if (!g) return false; E.gains = g.slice(); E.preset = name; eqSave(); return true; },
+    eqBand: (i, db) => { if (i < 0 || i > 9) return; E.gains = E.gains.slice(); E.gains[i] = clamp(+db); E.preset = 'USER'; eqSave(); },
+    eqKeep: slot => { if (slot < 1 || slot > 3) return false; E.users[slot - 1] = E.gains.slice(); E.preset = 'USER ' + slot; eqSave(); return true; },
+    lfm: () => JSON.stringify(Lfm.status()),
+    lfmBegin: (key, secret) => {
+      // Safari opens a page only right on the touch: one opened now, sent to Last.fm when the token is back
+      const w = window.open('about:blank', '_blank');
+      Lfm.begin(key, secret).then(([url, err]) => { if (url && w) w.location.href = url; else if (url) location.href = url; else if (w) w.close(); call('faceLfm', err, Lfm.status()); });
+    },
+    lfmFinish: () => Lfm.finish().then(err => call('faceLfm', err, Lfm.status())),
+    lfmOut: () => { Lfm.signOut(); call('faceLfm', '', Lfm.status()); },
+    lfmPage: which => window.open(which === 'create' ? 'https://www.last.fm/api/account/create' : 'https://www.last.fm/api/accounts', '_blank'),
+    lbz: () => JSON.stringify(Lbz.status()),
+    lbzConnect: token => Lbz.connect(token).then(err => call('faceLbz', err, Lbz.status())),
+    lbzOut: () => { Lbz.signOut(); call('faceLbz', '', Lbz.status()); },
+    lbzPage: () => window.open('https://listenbrainz.org/settings/', '_blank'),
+    discs: () => '[]',
+    jfSignIn: (server, user, pw) => {
+      Jf.signIn(server, user, pw).then(async err => {
+        call('faceJf', 'signed', { error: err, name: K.jf.name || '' });
+        if (err) return;
+        K.mode = 'server'; save();
+        const ok = await Jf.read(true);
+        call('faceJf', 'read', { albums: Jf.lib.albums.length, error: ok ? '' : Jf.error });
+      });
+    },
+    jfSignOut: () => { Jf.signOut(); if (K.mode === 'server') pause(); },
+    jfList: (req, kind, id, text) => { jfList(req, kind, id, text); },
+    jfPlay: (kind, id, index) => { unlock(); jfPlay(kind, id, index | 0); },
+    jfServer: () => JSON.stringify({ server: K.jf.server || '', name: K.jf.name || '', signedIn: Jf.signedIn, source: 'srv', ready: Jf.signedIn,
+      albums: Jf.lib.albums.length, artists: Jf.lib.artists.length, reading: Jf.reading }),
+    jfSource: src => { if (src !== 'srv') toast(src === 'tel' ? 'TEL · el iPhone no deja que una página lea la música de la app Música' : NOT_HERE.usbpick, 3000); },
+    sources,
+    search: (q, cc) => { RB.search(String(q), String(cc)).then(r => call('faceFound', r.map(f => ({ name: f.name, url: f.url, codec: f.codec, bitrate: f.bitrate, cc: f.cc, place: f.place }))), () => call('faceFound', null)); },
+    tune: s => { const o = json(s); if (o) tuneFound(o); },
+    lookKept: () => K.look || '',
+    lookKeep: s => { if (String(s).length < 4000) { K.look = String(s); save(); } },
+    tick: () => {}, cover: () => '',
+  };
+  Jf.loadCache();
+  // for the tests (web/test): the inside, to look at
+  window.__deck90web = { K, P, Now, RB, Jf, Lfm, Lbz, md5, keyDo, levels, spectrum, state };
+})();

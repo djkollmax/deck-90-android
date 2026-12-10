@@ -1,5 +1,12 @@
 # Novedades
 
+## 0.1.62 — 2026-12-10
+
+### Nuevo
+- **Deck 90 en el iPhone:** el mismo frente como página web para agregar a la pantalla de inicio del iPhone o el iPad,
+  en deck-90.pages.dev, protegida con un código al mail. Tiene la radio, SERVER, VU, espectro, ecualizador, SLEEP,
+  LOC, el clima, Last.fm y ListenBrainz. USB, el CD, TEL y AUX no, porque el iPhone no los deja usar desde una página.
+
 ## 0.1.48 — 2026-12-01
 
 ### Nuevo
