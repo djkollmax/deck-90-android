@@ -236,8 +236,8 @@ test('the iPhone\'s way: the radio plays straight and the VU moves from the copy
   assert.equal(await p2.evaluate(() => !!window.__deck90web.P.ctx), false, 'no AudioContext for the sound');
   const l = await until(async () => { const v = (await p2.evaluate(() => Deck90Android.levels())).split(',').map(Number); return v[0] > 0.01 ? v : null; }, 20000, 'the VU from the copy');
   assert.ok(l[2] > 0.001 && l[2] <= 1, String(l));
-  const sp = (await p2.evaluate(() => Deck90Android.spectrum())).split(',').map(Number);
-  assert.equal(sp.length, 28); assert.ok(Math.max(...sp) > -40, String(sp));
+  const sp = await until(async () => { const v = (await p2.evaluate(() => Deck90Android.spectrum())).split(',').map(Number); return v.length === 28 ? v : null; }, 8000, 'the spectrum from the copy');
+  assert.ok(Math.max(...sp) > -40, String(sp));
   assert.match((await p2.evaluate(() => JSON.parse(Deck90Android.state()))).path, /SAFARI → iPHONE · VU/);
   // what the iPhone can't: said, not done
   await p2.evaluate(() => Deck90Android.eqOn(true));
