@@ -579,7 +579,6 @@ function artPaint(s, u) {
     el('nowArtImg').src = url;
     box.hidden = false;
     now.classList.add('has-art');
-    now.classList.remove('flash'); void now.offsetWidth; now.classList.add('flash');
     requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add('ok')));
     if (!el('artBig').hidden) artBigFill();
   };
@@ -589,7 +588,7 @@ function artPaint(s, u) {
 function artHide() {
   art.url = '';
   el('nowArt').hidden = true;
-  el('now').classList.remove('has-art', 'flash');
+  el('now').classList.remove('has-art');
 }
 // the cover's color as a lamp would show it: the lively pixels count more than the grey and dark ones
 function artColor(im) {
@@ -641,6 +640,7 @@ for (const id of ['nowSong', 'nowName']) {
     if (now && was) { e.classList.remove('swap'); void e.offsetWidth; e.classList.add('swap'); }
     was = now;
   }).observe(e, { childList: true, characterData: true, subtree: true });
+  e.addEventListener('animationend', () => e.classList.remove('swap'));   // nothing left on the text once it's in
 }
 setInterval(read, 250); read();
 

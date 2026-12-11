@@ -1,5 +1,11 @@
 # Novedades
 
+## 0.1.68 — 2026-12-11
+
+### Corregido
+- **iPhone:** con el celular parado, el texto del panel (la radio y el tema) quedaba apenas borroso después de que
+  entraba un tema nuevo. Ahora entra sin desenfoque y queda nítido.
+
 ## 0.1.67 — 2026-12-11
 
 ### Corregido

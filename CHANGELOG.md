@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.68
+
+- The face: a new song or station comes into the glass without a blur (only rising and fading in), and the class goes
+  once it's in; the cover fades in without turning; no brightness flash. On the iPhone (Damián's, standing, both
+  fronts) the panel's text stayed a little blurred after the blurred entrance.
+
 ## 0.1.67
 
 - Covers, checked against real stations (Aspen, Metro, Blue, Heart 80s, Swiss Jazz, Groove Salad, Jazzradio) and the
