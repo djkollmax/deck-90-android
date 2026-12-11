@@ -891,6 +891,68 @@
   const sc = { cur: null, heard: 0, told: false, at: 0 };
   const split = icy => { const m = /^(.+?)\s+[-–—]\s+(.+)$/.exec(icy.trim()); return m && m[1].trim().length >= 2 && m[2].trim().length >= 2 ? [m[1].trim(), m[2].trim()] : null; };
   const enough = (dur, ms) => dur > 30 ? ms >= Math.min(dur * 500, 240000) : dur === 0 && ms >= 90000;
+
+  // ═══ 0.1.66: THE RADIO'S COVERS (Covers.kt): "Artist - Song" looked up in Apple's iTunes Search (no key, and it lets a
+  // page ask), the record's picture at 600 px for the face and the lock screen. A result counts only when its artist and
+  // its song are the two halves of what the station said (either way round), a live take or a remix only when it said so ═══
+  const Cov = {
+    cache: new Map(),
+    norm: s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]+/g, '').replace(/[(\[][^)\]]*[)\]]/g, ' ')
+      .replace(/\b(feat|ft|featuring)\b.*$/, ' ').replace(/&/g, ' y ').replace(/[^a-z0-9]+/g, ' ').trim(),
+    words: s => s.split(' ').filter(Boolean),
+    within(x, y) {
+      const [a, b] = Cov.words(x).length <= Cov.words(y).length ? [x, y] : [y, x];
+      const wb = new Set(Cov.words(b)), wa = Cov.words(a);
+      return wa.length > 0 && wa.every(w => wb.has(w));
+    },
+    ODD: /\b(live|en vivo|ao vivo|karaoke|remix|instrumental|tribute|cover|version karaoke|8 bit)\b/i,
+    pick(o, a, b, said) {
+      const list = o && Array.isArray(o.results) ? o.results : [];
+      const na = Cov.norm(a), nb = Cov.norm(b), odd = Cov.ODD.test(said);
+      let best = null, top = -Infinity;
+      for (const r of list) {
+        const art = r && r.artworkUrl100; if (!art) continue;
+        const ar = Cov.norm(r.artistName), tr = Cov.norm(r.trackName);
+        if (!ar || !tr) continue;
+        const fits = (artist, song) => !!artist && !!song && Cov.within(ar, artist) &&
+          (tr === song || tr.startsWith(song + ' ') || song.startsWith(tr + ' ') || Cov.within(tr, song) && Cov.words(tr).length >= 2);
+        if (!fits(na, nb) && !fits(nb, na)) continue;
+        let score = 0;
+        if (tr === nb || tr === na) score += 3;
+        if (ar === na || ar === nb) score += 2;
+        if (Cov.ODD.test((r.trackName || '') + ' ' + (r.collectionName || ''))) score += odd ? 2 : -5;
+        if (/\b(greatest hits|grandes exitos|best of|lo mejor|hits)\b/i.test(r.collectionName || '')) score -= 1;
+        if (score > top) {
+          top = score;
+          best = { url: art.replace(/\/\d+x\d+bb\./, '/600x600bb.'), artist: r.artistName || '', title: r.trackName || '', album: r.collectionName || '', year: String(r.releaseDate || '').slice(0, 4) };
+        }
+      }
+      return best;
+    },
+    async find(said, cc) {
+      const ab = split(said); if (!ab) return null;
+      const key = Cov.norm(said);
+      if (Cov.cache.has(key)) return Cov.cache.get(key);
+      const term = enc((ab[0] + ' ' + ab[1]).replace(/[(\[][^)\]]*[)\]]/g, ' ').slice(0, 120));
+      let found = null, asked = false;
+      for (const c of [...new Set([/^[A-Z]{2}$/.test(String(cc || '').toUpperCase()) ? String(cc).toUpperCase() : '', 'US'].filter(Boolean))]) {
+        let o = null;
+        try { const r = await fetch('https://itunes.apple.com/search?term=' + term + '&entity=song&limit=15&country=' + c, { signal: AbortSignal.timeout(8000) }); if (r.ok) o = await r.json(); } catch (_) {}
+        if (!o) continue;
+        asked = true;
+        found = Cov.pick(o, ab[0], ab[1], said); if (found) break;
+      }
+      if (asked) { Cov.cache.set(key, found); if (Cov.cache.size > 200) Cov.cache.delete(Cov.cache.keys().next().value); }
+      return found;
+    },
+  };
+  let coverSong = '', cover = null;
+  function coverTick() {
+    const st = current(), song = Now.power && K.mode === 'radio' ? Now.song : '';
+    if (song === coverSong) return;
+    coverSong = song; cover = null;
+    if (song) Cov.find(song, st ? st.cc : '').then(c => { if (coverSong === song && c) { cover = c; media(); } }).catch(() => {});
+  }
   function scrobbleTick() {
     const t0 = now(), played = sc.at && isPlaying() ? t0 - sc.at : 0; sc.at = t0;
     if (!Lfm.signedIn && !Lbz.signedIn) return;
@@ -927,11 +989,11 @@
     const ms = navigator.mediaSession;
     let m;
     if (K.mode === 'server') { const s = jfNowSong(); m = s ? { title: s.name, artist: s.artist, album: s.album, art: Jf.image(s.albumId) } : { title: 'Deck 90', artist: 'SERVER', album: '', art: '' }; }
-    else { const st = current(); m = { title: Now.song || (st ? st.name : 'Deck 90'), artist: st ? (Now.song ? st.name + ' · ' : '') + (K.onTuned ? 'MUNDO' : label(K.band) + ' ' + K.slot + (st.freq ? ' · ' + st.freq : '')) : '', album: 'Deck 90', art: '' }; }
+    else { const st = current(); m = { title: Now.song || (st ? st.name : 'Deck 90'), artist: st ? (Now.song ? st.name + ' · ' : '') + (K.onTuned ? 'MUNDO' : label(K.band) + ' ' + K.slot + (st.freq ? ' · ' + st.freq : '')) : '', album: cover ? [cover.album, cover.year].filter(Boolean).join(' · ') : 'Deck 90', art: cover ? cover.url : '' }; }
     const key = JSON.stringify(m);
     if (key !== mediaKey) {
       mediaKey = key;
-      try { ms.metadata = new MediaMetadata({ title: m.title, artist: m.artist, album: m.album, artwork: m.art ? [{ src: m.art, sizes: '512x512' }] : [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] }); } catch (_) {}
+      try { ms.metadata = new MediaMetadata({ title: m.title, artist: m.artist, album: m.album, artwork: m.art ? [{ src: m.art, sizes: cover && m.art === cover.url ? '600x600' : '512x512' }] : [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] }); } catch (_) {}
     }
     try { ms.playbackState = isPlaying() ? 'playing' : 'paused'; } catch (_) {}
   }
@@ -1246,12 +1308,12 @@
       playing, buffering: P.buffering && !playing, error: playing ? '' : Now.error === 'TOUCH' ? '' : Now.error,
       mono: band === 'AM' && !tuned, quality: quality(), memo: t < memoUntil, scan: scanning, power: Now.power, greet: Now.greet, flash, sleep: sleepLeft(),
       lfm: Lfm.signedIn || Lbz.signedIn, lfmAt: Math.max(Lfm.sentAt, Lbz.sentAt), lfmName: lfmName(), loud: !P.graphOff && E.on && E.gains.some(g => g !== 0), even: K.even && !P.graphOff, path: path(),
-      memories: mems, keepBand: label(keepBand()), coverKey: '', ends, town: band === LOCAL && K.localAt ? K.localAt.town || '' : '', wx,
+      art: K.mode === 'radio' && cover ? cover : null, memories: mems, keepBand: label(keepBand()), coverKey: K.mode === 'server' && jfNowSong() && jfNowSong().albumId ? jfNowSong().albumId : '', ends, town: band === LOCAL && K.localAt ? K.localAt.town || '' : '', wx,
     });
   }
 
   // ═══ every few seconds: the song's name, EVEN LEVEL, the scrobbler, the lock screen ═══
-  setInterval(() => { icyTick(); scrobbleTick(); media(); }, 3000);
+  setInterval(() => { icyTick(); scrobbleTick(); coverTick(); media(); }, 3000);
   setInterval(() => { try { evenStep(); } catch (_) {} }, 500);
   if (K.wxAt) setTimeout(() => { wxWanted = true; weather(); }, 2500);   // the last place known: the weather at once (asked again after)
 
@@ -1298,7 +1360,7 @@
     tune: s => { const o = json(s); if (o) tuneFound(o); },
     lookKept: () => K.look || '',
     lookKeep: s => { if (String(s).length < 4000) { K.look = String(s); save(); } },
-    tick: () => {}, cover: () => '',
+    tick: () => {}, cover: () => { const s = K.mode === 'server' && jfNowSong(); return s && s.albumId ? Jf.image(s.albumId) : ''; },
   };
   Jf.loadCache();
   // for the tests (web/test): the inside, to look at

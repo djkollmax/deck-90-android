@@ -49,6 +49,13 @@ small line says the sound's path: the decoder Android uses, the audio it hands o
 it comes out (speaker, headphones, USB or Bluetooth, with the device's name). The Bluetooth codec (aptX HD, LDAC…)
 isn't shown because Android doesn't give it to apps: it's in the Bluetooth settings or in Developer options.
 
+**The song's cover.** When the station says what's playing, Deck 90 looks up that record's cover (in Apple's catalogue,
+no account) and puts it beside the song, with the glass lit in the cover's colour. Touch it to see it big, with the
+song, the artist, the album and the year; another touch closes it. It only shows when the artist and the song match
+what the station said, so a wrong cover doesn't come up (if the station doesn't say the song, or it's a show, there's
+no cover). The same cover goes to the notification, the lock screen and Android Auto. In SERVER, CD and USB the album's
+cover shows.
+
 ### The stereo's keys
 
 They're the same as on the PC:
@@ -223,7 +230,7 @@ Three tabs on the car's screen:
   **LISTAS**: each shows how much of it you've heard, and **SEGUIR** goes on from the song and the second where you left
   it, in the car, on the phone or on the PC.
 
-◀◀ ▶▶ go to the previous or next station in the band (or song), and the song the station is playing shows. Put in a CD
+◀◀ ▶▶ go to the previous or next station in the band (or song), and the song the station is playing shows, with its record's cover. Put in a CD
 or a pendrive and the menu updates by itself. Android Auto runs from the phone: tablets don't have it.
 
 ## The stations
@@ -265,7 +272,7 @@ It's protected: only the allowed email gets in, with a code Cloudflare sends (go
 3. The first time, touch any key: the iPhone lets a page play sound only after a touch.
 
 It has the radio (memories, bands, SCAN, the world search, LOC), SERVER, the VU and the spectrum, the equalizer, EVEN
-LEVEL, SLEEP, the weather, Last.fm and ListenBrainz, and the display's fronts and looks. Stations go through the page's
+LEVEL, SLEEP, the weather, Last.fm and ListenBrainz, the songs' covers (on the lock screen too), and the display's fronts and looks. Stations go through the page's
 own server, so those without https play too and show on the VU; HLS stations play straight, without the VU or the
 equalizer. **SERVER** needs your Jellyfin on https: on the PC, `tailscale serve --bg 8096` (once), and on the iPhone the
 address `https://max-3090.<your tailnet>.ts.net`, with Tailscale on.

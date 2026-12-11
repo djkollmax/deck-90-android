@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.66
+
+- The radio's covers: the song a station says ("Artist - Song", ICY or Radio Paradise) is looked up in Apple's iTunes
+  Search (no key; the station's country store, then the US one), and a result counts only when its artist and song are
+  the two halves of what was said, either way round (a live take, karaoke or remix only when the station said so; a
+  greatest-hits collection loses to the album). Covers.kt (each song asked once, 200 kept), fed by RadioService's
+  watch; the picture at 600 px goes to the notification, the lock screen and Android Auto through ArtPlayer (a
+  ForwardingPlayer giving the media item its artwork) and ArtProvider's web/ (mzstatic only, cached).
+- The face: the cover on the now panel's right (the radio's, or the server's, CD's and USB's own), fading in; the glass
+  lit in its colour (the lively pixels of a 24 px copy weigh more); a new song or station comes into the glass from
+  below, out of a blur; touching the cover opens it big over a blurred copy of itself, with the song, the artist, the
+  album, the year and the station. A cover that goes waits 3 s for the next one, so the panel doesn't jump.
+- iPhone (web): the same lookup in web.js (iTunes answers a page directly), the cover on the lock screen (Media Session
+  artwork), and the server's album covers in the face. A test with a pretend iTunes.
+
 ## 0.1.65
 
 - iPhone (web): Aspen's VU (FM1 102.3) was still: StreamTheWorld sends a 10 s burst, and lining the copy up by the

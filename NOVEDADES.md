@@ -1,5 +1,15 @@
 # Novedades
 
+## 0.1.66 — 2026-12-11
+
+### Nuevo
+- **La tapa del tema que pasa la radio.** Cuando la radio dice qué tema suena, aparece la tapa de su disco al lado del
+  tema, y el vidrio se ilumina del color de la tapa. Tocándola se ve grande, con el tema, el artista, el disco y el año.
+  Solo sale cuando coincide con lo que dijo la radio, así que no aparecen tapas equivocadas.
+- La tapa va también a la notificación, a la pantalla bloqueada y a **Android Auto**. En el **iPhone**, a la pantalla
+  bloqueada.
+- Cada tema nuevo entra al vidrio con una animación suave. En SERVER, CD y USB se ve la tapa del disco.
+
 ## 0.1.65 — 2026-12-10
 
 ### Corregido

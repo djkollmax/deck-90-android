@@ -260,7 +260,8 @@ class RadioService : MediaLibraryService() {
                 reconnect(item.mediaId, player.currentMediaItemIndex)
             }
         })
-        session = MediaLibrarySession.Builder(this, player, Library()).build()
+        art = ArtPlayer(player)                                     // 0.1.66: the radio song's cover on the session
+        session = MediaLibrarySession.Builder(this, art, Library()).build()
         main.post(watch)
         Sleep.base = { evenVol }; main.post(evenTick)
         runCatching { getSystemService(android.net.ConnectivityManager::class.java).registerDefaultNetworkCallback(online) }
@@ -278,6 +279,7 @@ class RadioService : MediaLibraryService() {
             scrobbleTick()
             rpTick()
             hqTick()
+            coverTick()
             main.postDelayed(this, 3_000)
         }
     }
@@ -402,6 +404,25 @@ class RadioService : MediaLibraryService() {
         }
         scrobbler.tick(t, played, now)
     }
+    // ═══ 0.1.66: the cover of the song a station says (Covers: iTunes), on the notification, the lock screen and in
+    // Android Auto, and in the face (Now.art); the station's own picture again when it says no song or none is found ═══
+    private lateinit var art: ArtPlayer
+    private var coverSong = ""
+    private fun coverTick() {
+        val id = player.currentMediaItem?.mediaId
+        val song = if (isRadio(id) && Now.power) Now.song else ""
+        if (song == coverSong) return
+        coverSong = song
+        if (Now.art != null) { Now.art = null; Now.changed() }
+        art.artSet(null)
+        if (song.isEmpty()) return
+        val cc = (if (id == Store.TUNED) store.tuned else Store.parse(id)?.let { (b, sl) -> store.station(b, sl) })?.cc ?: ""
+        background.execute {
+            val c = Covers.find(song, cc) ?: return@execute
+            main.post { if (coverSong == song) { Now.art = c; Now.changed(); art.artSet(CarArt.web(c.url)) } }
+        }
+    }
+
     private fun menus() {
         val s = session ?: return
         val music = listOf(Usb.discs.size, Usb.rootName, Cd.count(), Cd.status, Cd.id, Cd.names?.album, Cd.art != null, Jf.signedIn, Jf.name, Tel.ready).joinToString("|")
@@ -814,6 +835,7 @@ object Now {
     @Volatile var song = ""
     @Volatile var error = ""
     @Volatile var quality = ""
+    @Volatile var art: Cover? = null                                // 0.1.66: the cover of the radio's song (Covers)
     @Volatile var version = 0; private set
     fun changed() { version++ }
 
@@ -827,4 +849,24 @@ object Now {
     fun awake() { power = true }                                     // playing from elsewhere (the car, the notification): on, no word
     private fun say(word: String, ms: Long) { greet = word; greetUntil = System.currentTimeMillis() + ms; changed() }
     fun greeting(now: Long = System.currentTimeMillis()): String { if (greetUntil in 1 until now) { greet = ""; greetUntil = 0 }; return greet }
+}
+
+// 0.1.66: the player as the session sees it, with the cover of the radio's song in its metadata when there's one (the
+// station's item keeps its own picture otherwise): the notification, the lock screen and Android Auto show it
+class ArtPlayer(p: Player) : androidx.media3.common.ForwardingPlayer(p) {
+    @Volatile private var art: android.net.Uri? = null
+    private val listeners = java.util.concurrent.CopyOnWriteArrayList<Player.Listener>()
+    override fun addListener(listener: Player.Listener) { super.addListener(listener); listeners += listener }
+    override fun removeListener(listener: Player.Listener) { super.removeListener(listener); listeners -= listener }
+    override fun getMediaMetadata(): MediaMetadata {
+        val m = super.getMediaMetadata(); val a = art ?: return m
+        return m.buildUpon().setArtworkData(null, null).setArtworkUri(a).build()
+    }
+    fun artSet(u: android.net.Uri?) {
+        if (u == art) return
+        art = u
+        val m = mediaMetadata
+        val ev = Player.Events(androidx.media3.common.FlagSet.Builder().add(Player.EVENT_MEDIA_METADATA_CHANGED).build())
+        for (l in listeners) { l.onMediaMetadataChanged(m); l.onEvents(this, ev) }
+    }
 }

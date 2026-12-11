@@ -246,6 +246,7 @@ class MainActivity : AppCompatActivity() {
             .put("aux", if (aux != null) aux else JSONObject.NULL)
             .put("band", Bands.label(band)).put("slot", slot).put("freq", st?.freq ?: "").put("tuned", tuned)
             .put("station", st?.name ?: "").put("song", Now.song).put("cc", st?.cc ?: "")
+            .put("art", if (store.mode == "radio") Now.art?.json() ?: JSONObject.NULL else JSONObject.NULL)   // 0.1.66: the song's cover
             .put("playing", if (aux != null) aux.optBoolean("playing") else playing).put("buffering", aux == null && buffering).put("error", if (playing || aux != null) "" else Now.error)
             .put("mono", band == "AM" && !tuned).put("quality", if (aux != null) aux.optString("app").uppercase() else if (store.mode == "cd" && Cd.status == "audio" && Cd.parse(c?.currentMediaItem?.mediaId) != null) "PCM 16/44.1"
                 else if (store.mode == "server") Jf.quality(Jf.song(Jf.parse(c?.currentMediaItem?.mediaId) ?: "")) else quality(c))

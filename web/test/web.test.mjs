@@ -6,12 +6,21 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import zlib from 'node:zlib';
 import { site, station, jellyfin, SONGS } from './serve.mjs';
 
 const pwRoot = process.env.PW_DIR ? path.join(process.env.PW_DIR, 'node_modules') : execFileSync('npm', ['root', '-g']).toString().trim();
 const { chromium } = createRequire(path.join(pwRoot, 'x'))('playwright');
 let web, st, jf, browser, page;
 const errors = [];
+// a 16×16 red PNG
+const RED = (() => {
+  const crc = b => { let c = ~0; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = c >>> 1 ^ (c & 1 ? 0xedb88320 : 0); } return ~c >>> 0; };
+  const chunk = (t, d) => { const h = Buffer.alloc(4); h.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([h, td, c]); };
+  const ih = Buffer.alloc(13); ih.writeUInt32BE(16, 0); ih.writeUInt32BE(16, 4); ih[8] = 8; ih[9] = 2;
+  const raw = Buffer.concat(Array.from({ length: 16 }, () => Buffer.concat([Buffer.from([0]), Buffer.from(Array(16).fill([220, 30, 40]).flat())])));
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ih), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+})();
 const until = async (f, ms = 15000, what = '') => { const t0 = Date.now(); let v; while (Date.now() - t0 < ms) { v = await f(); if (v) return v; await new Promise(r => setTimeout(r, 200)); } assert.fail('waited ' + ms + ' ms for ' + what + ' (last: ' + JSON.stringify(v) + ')'); };
 const state = () => page.evaluate(() => JSON.parse(Deck90Android.state()));
 const pad = sel => page.click('#pad ' + sel);
@@ -29,6 +38,16 @@ before(async () => {
       { name: name + ' backup', url_resolved: st.url + '/gone', codec: 'MP3', bitrate: 64, countrycode: 'AR', clickcount: 1 }] });
   });
   await ctx.route(/^https:\/\/(icecast\.radiofrance\.fr|kexp|streams\.fluxfm|live-ar1|api\.open-meteo|api\.bigdatacloud)/, r => r.abort());
+  // iTunes Search: the record of each of the station's songs, its picture a red square (mzstatic lets any page read it)
+  await ctx.route(/^https:\/\/itunes\.apple\.com\/search/, r => {
+    const term = new URL(r.request().url()).searchParams.get('term') || '';
+    const i = SONGS.findIndex(x => x.replace(' - ', ' ') === term);
+    const [artistName, trackName] = i < 0 ? ['', ''] : SONGS[i].split(' - ');
+    r.fulfill({ json: { resultCount: i < 0 ? 0 : 2, results: i < 0 ? [] : [
+      { artistName, trackName: trackName + ' (En Vivo)', collectionName: 'En vivo en Obras', releaseDate: '1994-05-01T07:00:00Z', artworkUrl100: 'https://is1-ssl.mzstatic.com/image/thumb/live/' + i + '/100x100bb.jpg' },
+      { artistName, trackName, collectionName: 'Disco de prueba', releaseDate: '1990-01-01T08:00:00Z', artworkUrl100: 'https://is1-ssl.mzstatic.com/image/thumb/test/' + i + '/100x100bb.jpg' }] } });
+  });
+  await ctx.route(/^https:\/\/is1-ssl\.mzstatic\.com\//, r => r.fulfill({ body: RED, contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' } }));
   page = await ctx.newPage();
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(web.url + '/');
@@ -63,6 +82,26 @@ test('the meters move: the VU\'s peaks and RMS, the spectrum\'s 28 bands', async
   assert.equal(l.length, 4); assert.ok(l[2] > 0.001 && l[2] <= 1);
   const sp = (await page.evaluate(() => Deck90Android.spectrum())).split(',').map(Number);
   assert.equal(sp.length, 28); assert.ok(Math.max(...sp) > -40, String(sp));
+});
+
+// 0.1.66: the song's cover, found in iTunes: on the glass with its color, on the lock screen, and big when tapped
+test('the song\'s cover: found, beside the song with its color, on the lock screen, big when tapped', async () => {
+  const s = await until(async () => { const s = await state(); return s.art && s.art.url ? s : null; }, 15000, 'a cover');
+  assert.match(s.art.url, /\/test\/\d\/600x600bb\.jpg$/, 'the studio take, at 600 px');
+  assert.ok(SONGS.some(x => x.startsWith(s.art.artist + ' - ')), s.art.artist);
+  assert.equal(s.art.album, 'Disco de prueba'); assert.equal(s.art.year, '1990');
+  await until(() => page.evaluate(() => el('now').classList.contains('has-art') && !el('nowArt').hidden && /600x600bb/.test(el('nowArtImg').src)), 8000, 'the cover on the glass');
+  const rgb = (await page.evaluate(() => el('now').style.getPropertyValue('--art'))).split(' ').map(Number);
+  assert.ok(rgb[0] > 150 && rgb[1] < 80 && rgb[2] < 90, 'the glass lit red: ' + rgb);
+  assert.match(await page.evaluate(() => navigator.mediaSession.metadata && navigator.mediaSession.metadata.artwork[0].src), /600x600bb/);
+  await page.click('#nowArt');
+  await until(() => page.evaluate(() => !el('artBig').hidden && el('artBig').classList.contains('on')), 3000, 'the big cover');
+  const t = await page.textContent('#artTitle'), a = await page.textContent('#artArtist');
+  assert.ok(SONGS.includes(a + ' - ' + t), a + ' - ' + t);
+  assert.match(await page.textContent('#artFrom'), /ASPEN/);
+  await page.click('#artBig');
+  await until(() => page.evaluate(() => el('artBig').hidden), 3000, 'the big cover closed');
+  assert.deepEqual(errors, []);
 });
 
 test('A.MEM: BAND held, then 3 keeps the station there; the next memory and back', async () => {

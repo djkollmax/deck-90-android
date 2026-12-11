@@ -531,6 +531,7 @@ function read() {
   el('stereoView').classList.toggle('aux-on', live);
   if (usbOn && disp && !off) disp.setElapsed(u.pos || 0);
   if (dm) dmPaint(s, track, off, greet, trouble);
+  artPaint(s, usbOn ? u : null);
   if (key === read.last) return;
   read.last = key;
   lfmTag(s);
@@ -543,6 +544,103 @@ function read() {
   el('nowSong').textContent = trouble || s.song || '';
   const q = el('nowQ'); q.textContent = (/FLAC/.test(s.quality || '') ? 'HI-FI · ' : '') + (s.quality || ''); q.classList.toggle('hifi', /FLAC/.test(s.quality || ''));
   if (finderShown()) finderKeepSync();
+}
+// 0.1.66: the song's cover on the glass's right (the radio's found by the app, the server's, CD's and USB's own), the
+// glass lit in its color, and big when it's tapped. A cover that goes (the song changed) waits a moment for the next one.
+const art = { key: '', url: '', info: null, gone: 0 };
+function artPaint(s, u) {
+  let src = '', info = null;
+  if (s.power !== false && !s.greet) {
+    if (!u && s.art && s.art.url) {
+      src = s.art.url;
+      info = { title: s.art.title || '', artist: s.art.artist || '', album: [s.art.album, s.art.year].filter(Boolean).join(' · '), from: s.station || '' };
+    } else if (u && s.coverKey && app.cover) {
+      src = 'key:' + s.mode + ':' + s.coverKey;
+      info = { title: u.title || '', artist: u.artist || u.by || '', album: [u.album || u.discName, u.year].filter(Boolean).join(' · '),
+        from: s.mode === 'cd' ? 'CD' : s.mode === 'usb' ? 'USB' : u.tel ? 'TELÉFONO' : 'SERVIDOR' };
+    }
+  }
+  if (info) art.info = info;
+  if (src === art.key) return;
+  art.key = src;
+  const box = el('nowArt'), now = el('now');
+  box.classList.remove('ok');
+  clearTimeout(art.gone);
+  if (!src) { art.gone = setTimeout(artHide, 3000); return; }
+  const url = src.startsWith('key:') ? app.cover() : src;
+  if (!url) { artHide(); return; }
+  const im = new Image();
+  if (!url.startsWith('data:')) im.crossOrigin = 'anonymous';
+  im.onload = () => {
+    if (art.key !== src) return;
+    const c = artColor(im);
+    for (const e of [now, el('artBig')]) if (c) e.style.setProperty('--art', c); else e.style.removeProperty('--art');
+    art.url = url;
+    el('nowArtImg').src = url;
+    box.hidden = false;
+    now.classList.add('has-art');
+    now.classList.remove('flash'); void now.offsetWidth; now.classList.add('flash');
+    requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add('ok')));
+    if (!el('artBig').hidden) artBigFill();
+  };
+  im.onerror = () => { if (art.key !== src) return; if (im.crossOrigin) { im.removeAttribute('crossorigin'); im.src = url; } else artHide(); };   // a server that doesn't share: the cover without its color
+  im.src = url;
+}
+function artHide() {
+  art.url = '';
+  el('nowArt').hidden = true;
+  el('now').classList.remove('has-art', 'flash');
+}
+// the cover's color as a lamp would show it: the lively pixels count more than the grey and dark ones
+function artColor(im) {
+  try {
+    const n = 24, c = document.createElement('canvas'); c.width = c.height = n;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(im, 0, 0, n, n);
+    const d = g.getImageData(0, 0, n, n).data;
+    let r = 0, gr = 0, b = 0, w = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+      const sat = mx ? (mx - mn) / mx : 0, wt = .02 + sat * sat * (mx / 255);
+      r += d[i] * wt; gr += d[i + 1] * wt; b += d[i + 2] * wt; w += wt;
+    }
+    const v = [r / w, gr / w, b / w], mx = Math.max(...v), mn = Math.min(...v);
+    if (mx < 1 || (mx - mn) / mx < .12) return '';                    // grey: the glass's own cyan
+    return v.map(x => Math.round(Math.min(255, x * 230 / mx))).join(' ');
+  } catch (_) { return ''; }
+}
+function artBigFill() {
+  const i = art.info || {};
+  el('artBigImg').src = art.url;
+  el('artBg').style.backgroundImage = 'url("' + art.url + '")';
+  el('artTitle').textContent = i.title || '';
+  el('artArtist').textContent = i.artist || '';
+  el('artAlbum').textContent = i.album || '';
+  el('artFrom').textContent = (i.from || '').toUpperCase();
+}
+el('nowArt').addEventListener('click', e => {
+  e.stopPropagation();
+  if (!art.url) return;
+  const b = el('artBig');
+  artBigFill();
+  b.hidden = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => b.classList.add('on')));
+});
+el('artBig').addEventListener('click', () => {
+  const b = el('artBig');
+  b.classList.remove('on');
+  setTimeout(() => { if (!b.classList.contains('on')) b.hidden = true; }, 350);
+});
+// a new song (or station) comes into the glass from below
+for (const id of ['nowSong', 'nowName']) {
+  const e = el(id);
+  let was = e.textContent;
+  new MutationObserver(() => {
+    const now = e.textContent;
+    if (now === was) return;
+    if (now && was) { e.classList.remove('swap'); void e.offsetWidth; e.classList.add('swap'); }
+    was = now;
+  }).observe(e, { childList: true, characterData: true, subtree: true });
 }
 setInterval(read, 250); read();
 

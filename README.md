@@ -46,6 +46,12 @@ PCM 16/44.1) y por dónde sale (parlante, auriculares, USB o Bluetooth, con el n
 Bluetooth (aptX HD, LDAC…) no aparece porque Android no se lo da a las apps: se ve en los ajustes del Bluetooth o en
 Opciones de desarrollador.
 
+**La tapa del tema.** Cuando la radio dice qué tema pasa, Deck 90 busca la tapa de ese disco (en el catálogo de Apple,
+sin cuenta) y la pone al lado del tema, con el vidrio iluminado del color de la tapa. Tocándola se ve grande, con el
+tema, el artista, el disco y el año; otro toque la cierra. Solo aparece cuando el artista y el tema coinciden con lo que
+dijo la radio, así que una tapa equivocada no sale (si la radio no dice el tema, o es un programa, no hay tapa). La
+misma tapa va a la notificación, a la pantalla bloqueada y a Android Auto. En SERVER, CD y USB se ve la tapa del disco.
+
 ### Las teclas del estéreo
 
 Son las mismas que en la PC:
@@ -219,7 +225,7 @@ Tres pestañas en la pantalla del auto:
   las **LISTAS**: cada una muestra cuánto escuchaste, y **SEGUIR** sigue en el tema y el segundo donde la dejaste, en el
   auto, en el celular o en la PC.
 
-◀◀ ▶▶ pasan de radio dentro de la banda (o de tema), y se ve el tema que pasa la radio. Si metés un CD o un pendrive,
+◀◀ ▶▶ pasan de radio dentro de la banda (o de tema), y se ve el tema que pasa la radio, con la tapa de su disco. Si metés un CD o un pendrive,
 el menú se actualiza solo. Android Auto funciona desde el celular: las tablets no lo tienen.
 
 ## Las radios
@@ -262,7 +268,7 @@ un mes por equipo).
 3. La primera vez, tocá cualquier tecla: el iPhone deja sonar una página recién después de un toque.
 
 Tiene la radio (memorias, bandas, SCAN, la búsqueda del mundo, LOC), SERVER, el VU y el espectro, el ecualizador,
-VOLUMEN PAREJO, SLEEP, el clima, Last.fm y ListenBrainz, y los frentes y looks del display. Las radios pasan por el
+VOLUMEN PAREJO, SLEEP, el clima, Last.fm y ListenBrainz, las tapas de los temas (también en la pantalla bloqueada), y los frentes y looks del display. Las radios pasan por el
 servidor de la página, así suenan también las que no tienen https y se ven en el VU; las HLS suenan directo, sin VU ni
 ecualizador. **SERVER** necesita que tu Jellyfin tenga https: en la PC, `tailscale serve --bg 8096` (una vez) y en el
 iPhone la dirección `https://max-3090.<tu red>.ts.net`, con Tailscale prendido.

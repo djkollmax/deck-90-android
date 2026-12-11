@@ -66,6 +66,8 @@ object CarArt {
     fun cover(albumId: String): Uri? = base("cover/$albumId").build()
     fun list(id: String, name: String, count: Int): Uri? = base("list/$id").appendQueryParameter("n", name).appendQueryParameter("c", count.toString()).build()
     fun cd(disc: String): Uri? = base("cd/${disc.ifEmpty { "none" }}").build()
+    // 0.1.66: a picture from the web (a radio song's cover, Covers): fetched once by ArtProvider and kept
+    fun web(url: String): Uri? = base("web/" + Integer.toHexString(url.hashCode())).appendQueryParameter("u", url).build()
 
     // ── the 16-segment letters, the DP940's own (FONT_DATA in its script) ──
     private class Font(val height: Float, val advance: Float, val base: List<String>, val seg: Map<String, List<FloatArray>>, val glyphs: Map<String, Set<String>>)
@@ -147,7 +149,7 @@ class ArtProvider : ContentProvider() {
     override fun onCreate() = true
     private val ID = Regex("^[0-9a-zA-Z-]{1,64}$")
 
-    override fun getType(uri: Uri): String = if (uri.pathSegments.firstOrNull() in setOf("cover", "cd")) "image/jpeg" else "image/png"
+    override fun getType(uri: Uri): String = if (uri.pathSegments.firstOrNull() in setOf("cover", "cd", "web")) "image/jpeg" else "image/png"
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
         val ctx = context ?: return null
@@ -182,6 +184,11 @@ class ArtProvider : ContentProvider() {
                 val art = Cd.art
                 if (art != null && disc == Cd.id.ifEmpty { "none" }) kept(dir, "cd-$disc", art)
                 else kept(dir, "cd-face-" + Cd.status) { png(CarArt.draw(ctx, CarArt.Face("CD", if (Cd.status == "files") "MP3" else "AUDIO", "${Cd.count()} TR"))) }
+            }
+            "web" -> {
+                // 0.1.66: only Apple's picture server (the covers' own), https
+                val u = uri.getQueryParameter("u")?.takeIf { Regex("^https://[a-z0-9-]+\\.mzstatic\\.com/[^\\s]{1,400}$").matches(it) } ?: return null
+                fetched(dir, "web-" + hash(u)) { fetch(ctx, Uri.parse(u)) } ?: return null
             }
             else -> return null
         }
