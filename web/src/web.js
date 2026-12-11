@@ -905,11 +905,11 @@
       const wb = new Set(Cov.words(b)), wa = Cov.words(a);
       return wa.length > 0 && wa.every(w => wb.has(w));
     },
-    ODD: /\b(live|en vivo|ao vivo|karaoke|remix|instrumental|tribute|cover|version karaoke|8 bit)\b/i,
+    ODD: /\b(live|en vivo|ao vivo|en directo|karaoke|remix|remixed|rework|extended|club mix|dub mix|demo|acoustic|acustico|unplugged|instrumental|tribute|cover|version karaoke|8 bit)\b/i,
     pick(o, a, b, said) {
       const list = o && Array.isArray(o.results) ? o.results : [];
       const na = Cov.norm(a), nb = Cov.norm(b), odd = Cov.ODD.test(said);
-      let best = null, top = -Infinity;
+      let best = null, top = -Infinity, topYear = '';
       for (const r of list) {
         const art = r && r.artworkUrl100; if (!art) continue;
         const ar = Cov.norm(r.artistName), tr = Cov.norm(r.trackName);
@@ -922,22 +922,32 @@
         if (ar === na || ar === nb) score += 2;
         if (Cov.ODD.test((r.trackName || '') + ' ' + (r.collectionName || ''))) score += odd ? 2 : -5;
         if (/\b(greatest hits|grandes exitos|best of|lo mejor|hits)\b/i.test(r.collectionName || '')) score -= 1;
-        if (score > top) {
-          top = score;
-          best = { url: art.replace(/\/\d+x\d+bb\./, '/600x600bb.'), artist: r.artistName || '', title: r.trackName || '', album: r.collectionName || '', year: String(r.releaseDate || '').slice(0, 4) };
+        const year = String(r.releaseDate || '').slice(0, 4);
+        if (score > top || score === top && year && year < topYear) {      // a tie: the oldest, the record it came out on
+          top = score; topYear = year;
+          best = { url: art.replace(/\/\d+x\d+bb\./, '/600x600bb.'), artist: r.artistName || '', title: r.trackName || '', album: r.collectionName || '', year };
         }
       }
       return best;
+    },
+    // what's asked: both halves without brackets; and, when a half names several artists, only the first of them
+    terms(a, b) {
+      const clean = s => s.replace(/[(\[][^)\]]*[)\]]/g, ' ').replace(/\s+/g, ' ').trim();
+      const first = s => clean(s).split(/\s*(?:\/|;|\s&\s|\s(?:feat|ft|featuring)\.?\s)\s*/i)[0];
+      const t0 = (clean(a) + ' ' + clean(b)).slice(0, 120), t1 = (first(a) + ' ' + first(b)).slice(0, 120);
+      return [t0, t1 !== t0 ? t1 : ''];
     },
     async find(said, cc) {
       const ab = split(said); if (!ab) return null;
       const key = Cov.norm(said);
       if (Cov.cache.has(key)) return Cov.cache.get(key);
-      const term = enc((ab[0] + ' ' + ab[1]).replace(/[(\[][^)\]]*[)\]]/g, ' ').slice(0, 120));
+      const terms = Cov.terms(ab[0], ab[1]), cs = [...new Set([/^[A-Z]{2}$/.test(String(cc || '').toUpperCase()) ? String(cc).toUpperCase() : '', 'US'].filter(Boolean))];
       let found = null, asked = false;
-      for (const c of [...new Set([/^[A-Z]{2}$/.test(String(cc || '').toUpperCase()) ? String(cc).toUpperCase() : '', 'US'].filter(Boolean))]) {
+      // the whole names in the station's store, then in the US one; then the first artist alone ("A/B", "A & B", "A feat. B")
+      for (const [term, c] of [[terms[0], cs[0]], [terms[0], cs[1]], [terms[1], cs[0]]]) {
+        if (!term || !c) continue;
         let o = null;
-        try { const r = await fetch('https://itunes.apple.com/search?term=' + term + '&entity=song&limit=15&country=' + c, { signal: AbortSignal.timeout(8000) }); if (r.ok) o = await r.json(); } catch (_) {}
+        try { const r = await fetch('https://itunes.apple.com/search?term=' + enc(term) + '&entity=song&limit=15&country=' + c, { signal: AbortSignal.timeout(8000) }); if (r.ok) o = await r.json(); } catch (_) {}
         if (!o) continue;
         asked = true;
         found = Cov.pick(o, ab[0], ab[1], said); if (found) break;

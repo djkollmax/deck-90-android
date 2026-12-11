@@ -1,5 +1,12 @@
 # Novedades
 
+## 0.1.67 — 2026-12-11
+
+### Corregido
+- **Tapas más certeras**, probadas con radios de verdad: ya no aparece la tapa de un remix o una versión extendida
+  cuando la radio pasa el tema original, y aparecen también cuando la radio nombra varios artistas cortados (como
+  Metro: "OLIVIA RODRIGO/CHAPPELL ROA").
+
 ## 0.1.66 — 2026-12-11
 
 ### Nuevo

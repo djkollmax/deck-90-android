@@ -8,8 +8,8 @@ import org.junit.Test
 
 // 0.1.66: the radio's covers: iTunes' answer taken only when it is the song the station said
 class CoversTest {
-    private fun r(artist: String, track: String, album: String, art: String = "https://is1-ssl.mzstatic.com/image/thumb/x/$album.jpg/100x100bb.jpg") =
-        JSONObject().put("artistName", artist).put("trackName", track).put("collectionName", album).put("artworkUrl100", art).put("releaseDate", "1986-11-10T08:00:00Z")
+    private fun r(artist: String, track: String, album: String, art: String = "https://is1-ssl.mzstatic.com/image/thumb/x/$album.jpg/100x100bb.jpg", year: String = "1986") =
+        JSONObject().put("artistName", artist).put("trackName", track).put("collectionName", album).put("artworkUrl100", art).put("releaseDate", "$year-11-10T08:00:00Z")
     private fun answer(vararg rs: JSONObject) = JSONObject().put("results", JSONArray(rs.toList())).toString()
 
     @Test fun `the studio take, at 600 px, either way round`() {
@@ -46,5 +46,23 @@ class CoversTest {
         Covers.fetch = { null }                                       // offline: not kept, asked again
         assertNull(Covers.find("Keane - Bedshaped", "GB")); Covers.fetch = { answer(r("Keane", "Bedshaped", "Hopes and Fears")) }
         assertEquals("Hopes and Fears", Covers.find("Keane - Bedshaped", "GB")!!.album)
+    }
+
+    // Aspen, December 2026: "Talk Talk - It's My Life" came back as the Extended Mix of a remix album
+    @Test fun `no extended mix or remix the station did not say, and on a tie the oldest record`() {
+        val a = answer(r("Talk Talk", "It's My Life (Extended Mix) [1998 Remastered Version]", "Remixed", year = "1984"),
+            r("Talk Talk", "It's My Life", "Natural", year = "1990"), r("Talk Talk", "It's My Life", "It's My Life", year = "1984"))
+        assertEquals("It's My Life", Covers.pick(a, "Talk Talk", "It's My Life", "Talk Talk - It's My Life")!!.album)
+    }
+
+    // Metro, December 2026: "OLIVIA RODRIGO/CHAPPELL ROA - Expectations" (the names cut short): the first artist alone
+    @Test fun `several artists, asked again with the first one`() {
+        assertEquals("OLIVIA RODRIGO Expectations", Covers.terms("OLIVIA RODRIGO/CHAPPELL ROA", "Expectations").second)
+        assertEquals("", Covers.terms("Rockford, Inc.", "Kinda (feat. Desney Bailey - DJ Jauche Rework)").second)
+        Covers.clearForTest()
+        val asked = mutableListOf<String>()
+        Covers.fetch = { u -> asked += u; if ("CHAPPELL" in u) answer() else answer(r("Olivia Rodrigo", "Expectations", "Guts")) }
+        assertEquals("Guts", Covers.find("OLIVIA RODRIGO/CHAPPELL ROA - Expectations", "AR")!!.album)
+        assertEquals(3, asked.size)
     }
 }

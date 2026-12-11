@@ -34,13 +34,13 @@ object Covers {
         val wb = words(b).toSet(); val wa = words(a)
         return wa.isNotEmpty() && wa.all { it in wb }
     }
-    private val ODD = Regex("\\b(live|en vivo|ao vivo|karaoke|remix|instrumental|tribute|cover|version karaoke|8 bit)\\b", RegexOption.IGNORE_CASE)
+    private val ODD = Regex("\\b(live|en vivo|ao vivo|en directo|karaoke|remix|remixed|rework|extended|club mix|dub mix|demo|acoustic|acustico|unplugged|instrumental|tribute|cover|version karaoke|8 bit)\\b", RegexOption.IGNORE_CASE)
 
     // the best of iTunes' answers for "a - b" (or "b - a"); null when none is that song
     fun pick(json: String, a: String, b: String, said: String): Cover? {
         val list = runCatching { JSONObject(json).optJSONArray("results") }.getOrNull() ?: return null
         val na = norm(a); val nb = norm(b); val odd = ODD.containsMatchIn(said)
-        var best: Cover? = null; var top = Int.MIN_VALUE
+        var best: Cover? = null; var top = Int.MIN_VALUE; var topYear = ""
         for (i in 0 until list.length()) {
             val r = list.optJSONObject(i) ?: continue
             val art = r.optString("artworkUrl100"); if (art.isEmpty()) continue
@@ -55,10 +55,11 @@ object Covers {
             val extra = r.optString("trackName") + " " + r.optString("collectionName")
             if (ODD.containsMatchIn(extra)) score += if (odd) 2 else -5     // live when the station said live, studio otherwise
             if (Regex("\\b(greatest hits|grandes exitos|best of|lo mejor|hits)\\b", RegexOption.IGNORE_CASE).containsMatchIn(r.optString("collectionName"))) score -= 1
-            if (score > top) {
-                top = score
+            val year = r.optString("releaseDate").take(4)
+            if (score > top || score == top && year.isNotEmpty() && year < topYear) {   // a tie: the oldest, the record it came out on
+                top = score; topYear = year
                 best = Cover(art.replace(Regex("/\\d+x\\d+bb\\."), "/600x600bb."), r.optString("artistName"), r.optString("trackName"),
-                    r.optString("collectionName"), r.optString("releaseDate").take(4))
+                    r.optString("collectionName"), year)
             }
         }
         return best
@@ -72,15 +73,26 @@ object Covers {
         try { if (c.responseCode == 200) c.inputStream.bufferedReader().use { it.readText() } else null } finally { c.disconnect() }
     }
 
+    // what's asked: both halves without brackets; and, when a half names several artists, only the first of them
+    fun terms(a: String, b: String): Pair<String, String> {
+        fun clean(s: String) = s.replace(Regex("[(\\[][^)\\]]*[)\\]]"), " ").replace(Regex("\\s+"), " ").trim()
+        fun first(s: String) = clean(s).split(Regex("\\s*(?:/|;|\\s&\\s|\\s(?:feat|ft|featuring)\\.?\\s)\\s*", RegexOption.IGNORE_CASE))[0]
+        val t0 = (clean(a) + " " + clean(b)).take(120); val t1 = (first(a) + " " + first(b)).take(120)
+        return t0 to (if (t1 != t0) t1 else "")
+    }
+
     // the cover of what a station says now (its country's store first, then the US one); null: none, or not a song
     fun find(said: String, cc: String): Cover? {
         val (a, b) = Scrobbler.split(said) ?: return null
         val key = norm(said)
         synchronized(cache) { if (cache.containsKey(key)) return cache[key] }
-        val term = URLEncoder.encode((a + " " + b).replace(Regex("[(\\[][^)\\]]*[)\\]]"), " ").take(120), "UTF-8")
+        val (t0, t1) = terms(a, b)
+        val cs = listOf(cc.uppercase().takeIf { Regex("^[A-Z]{2}$").matches(it) }, "US").filterNotNull().distinct()
         var found: Cover? = null; var asked = false
-        for (country in listOf(cc.uppercase().takeIf { Regex("^[A-Z]{2}$").matches(it) }, "US").filterNotNull().distinct()) {
-            val text = runCatching { fetch("https://itunes.apple.com/search?term=$term&entity=song&limit=15&country=$country") }.getOrNull() ?: continue
+        // the whole names in the station's store, then in the US one; then the first artist alone ("A/B", "A & B", "A feat. B")
+        for ((term, country) in listOf(t0 to cs.getOrNull(0), t0 to cs.getOrNull(1), t1 to cs.getOrNull(0))) {
+            if (term.isEmpty() || country == null) continue
+            val text = runCatching { fetch("https://itunes.apple.com/search?term=" + URLEncoder.encode(term, "UTF-8") + "&entity=song&limit=15&country=$country") }.getOrNull() ?: continue
             asked = true
             found = pick(text, a, b, said); if (found != null) break
         }

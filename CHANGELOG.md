@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.67
+
+- Covers, checked against real stations (Aspen, Metro, Blue, Heart 80s, Swiss Jazz, Groove Salad, Jazzradio) and the
+  real iTunes, on Android (Covers.kt) and on the iPhone (web.js): Aspen's "Talk Talk - It's My Life" came as the
+  Extended Mix of a remix album. Extended, remixed, club and dub mixes, reworks, demos, acoustic and unplugged takes
+  count only when the station says so, and on a tie the oldest record wins. Metro's "OLIVIA RODRIGO/CHAPPELL ROA -
+  Expectations" (names cut short) found nothing: when a half names several artists ("A/B", "A & B", "A feat. B") the
+  first one alone is asked too, in the station's store.
+
 ## 0.1.66
 
 - The radio's covers: the song a station says ("Artist - Song", ICY or Radio Paradise) is looked up in Apple's iTunes
