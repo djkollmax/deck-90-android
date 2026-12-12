@@ -37,9 +37,9 @@ class RadioBrowserTest {
         assertNull(Store.parse("st:FM9:1")); assertNull(Store.parse("st:FM1:13")); assertNull(Store.parse("band:FM1"))
     }
 
-    @Test fun `every band has six memories to start, twelve places`() {
+    @Test fun `every band has six memories to start (FM2 eight), twelve places`() {
         for (b in Bands.order) {
-            assertEquals(6, Bands.defaults[b]!!.size)
+            assertEquals(if (b == "FM2") 8 else 6, Bands.defaults[b]!!.size)
             assertEquals(12, Bands.fresh(b).size)
         }
     }
@@ -88,6 +88,20 @@ class RadioBrowserTest {
         val mine = Station("Con Vos", "", "Radio Con Vos 89.9", "AR", "https://y")
         assertEquals(mine, Bands.renewed(mine))
         assertEquals(listOf("FluxFM", "Jazzradio", "VeniceClassic", "ChillHop"), Bands.defaults.getValue("FM5").take(4).map { it.name })
+    }
+
+    // 0.1.70: FM2 becomes the world's classical, country and rock, on a phone that kept Buenos Aires' FM2: the eight
+    // first places, a station kept there by hand moved after them, one kept after them stays
+    @Test fun `FM2's new stations take its first places, what was kept by hand stays`() {
+        val mine = Station("Radio con Vos", "", "Radio Con Vos 89.9", "AR", "https://y")
+        val later = Station("Mitre", "790", "Radio Mitre", "AR")
+        val kept = MutableList<Station?>(12) { null }.also { Bands.fm2Before.forEachIndexed { i, s -> it[i] = s }; it[2] = mine; it[9] = later }
+        val out = Bands.fm2Renew(kept)
+        assertEquals(Bands.defaults.getValue("FM2"), out.take(8))
+        assertEquals(mine, out[8]); assertEquals(later, out[9]); assertNull(out[10])
+        assertEquals(listOf("CRo D-dur", "WFMT Chicago", "WSM Nashville", "Boot Liquor", "1.FM Country", "Radio BOB!", "ROKS Classic", "Left Coast 70s"),
+            Bands.defaults.getValue("FM2").map { it.name })
+        assertEquals("Urbana", Bands.renewed(Station("Con Vos", "89.9", "Con Vos", "AR", "https://x/old"))?.name)   // the old one's own replacement
     }
 
     // 0.1.57: Radio Browser's own list of its servers (nl1 and at1 are gone), only its own names

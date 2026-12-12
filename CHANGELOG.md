@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.70
+
+- FM2 is the world's music now (Damián's choice), eight memories: classical at its best, Czech Radio's D-dur lossless
+  (FLAC, CESNET's relay) and WFMT Chicago (AAC 256); country, WSM 650 Nashville (the Grand Ole Opry's), SomaFM Boot
+  Liquor (MP3 320) and 1.FM Classic Country (MP3 256); rock, RADIO BOB! (Germany), Radio ROKS Classic Rock (Kyiv, MP3
+  320) and SomaFM Left Coast 70s (MP3 320). Each keeps its Radio Browser name, for when its address stops answering.
+  On a phone that kept FM2's memories, once (Store's `fm2v`): the first eight places get them, and a station kept
+  there by hand moves to the first free place after them (Bands.fm2Renew). Buenos Aires' FM2 is `fm2Before`, still
+  what the 0.1.26 replacements point to. Android only: the PC and the iPhone keep theirs.
+
 ## 0.1.69
 
 - The cover in the now panel is placed by face.js (artPlace): centred in the band between the top line and the level

@@ -36,6 +36,15 @@ class Store(context: Context) {
         get() = p.getInt("slot", 1).coerceIn(1, Bands.SLOTS)
         set(v) { p.edit().putInt("slot", v.coerceIn(1, Bands.SLOTS)).apply() }
 
+    // 0.1.70: FM2's new stations (Bands.fm2Renew), once, on a phone that kept FM2's memories before
+    init {
+        if (p.getInt("fm2v", 1) < 2) {
+            val e = p.edit().putInt("fm2v", 2)
+            if (p.contains("mem.FM2")) e.putString("mem.FM2", Bands.listToJson(Bands.fm2Renew(memories("FM2"))).toString())
+            e.apply()
+        }
+    }
+
     fun memories(band: String): MutableList<Station?> =
         Bands.listFromJson(p.getString("mem.$band", null)?.let { runCatching { JSONArray(it) }.getOrNull() }, band)
 

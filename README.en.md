@@ -5,7 +5,8 @@
 The '90s car stereo of [Deck 90](https://github.com/djkollmax/deck-90), on the phone, the tablet and in the car
 (Android Auto). Free and open source.
 
-- **The radio** with the same bands and memories as on the PC (FM1 to FM5, HI-FI and AM, twelve memories per band),
+- **The radio** with the same bands and memories as on the PC (FM1 to FM5, HI-FI and AM, twelve memories per band;
+  FM2 is its own: classical, country and rock from around the world),
   **LOCAL** with the stations where you are, and a search of stations from all over the world. As on the PC, each
   station plays in its best quality (FLAC when there is one; the memories you already had are checked once for a better
   one), all at an **even volume**, with the song's name (Radio

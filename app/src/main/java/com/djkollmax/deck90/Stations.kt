@@ -32,13 +32,20 @@ object Bands {
             Station("Metro", "95.1", "Metro 95", "AR"), Station("Rock & Pop", "95.9", "Rock & Pop", "AR"),
             Station("La 100", "99.9", "La 100", "AR"), Station("Vorterix", "92.1", "Vorterix", "AR"),
         ),
-        // 0.1.26 (deck-90 7.10.39): Urbana Play instead of Con Vos (its stream answers only its own site's player now),
-        // Delta's stream is HLS, Blue is "Blue FM 100.7" in Radio Browser
+        // 0.1.70 (Damián's choice): the world's music. Two of its best classical stations at their best: Czech Radio's
+        // D-dur lossless (FLAC, from CESNET) and Chicago's WFMT (AAC 256); three of country: Nashville's WSM 650 (the
+        // Grand Ole Opry's), SomaFM's Boot Liquor (MP3 320) and 1.FM's Classic Country (MP3 256); three of rock:
+        // Germany's RADIO BOB!, Kyiv's ROKS Classic Rock (MP3 320) and SomaFM's Left Coast 70s (MP3 320). Each with its
+        // Radio Browser name too, for when its address stops answering. (Until 0.1.69: Buenos Aires', fm2Before.)
         "FM2" to listOf(
-            Station("Urbana", "104.3", "Urbana Play 104.3", "AR", "https://live-ar1.cdnrad.com/hls/radio-285/live.m3u8"),
-            Station("Clásica", "96.7", "Nacional Clasica", "AR"), Station("Blackie", "89.1", "Blackie", "AR"),
-            Station("Delta", "90.3", "Delta 90.3", "AR", "https://live-ar1.cdnrad.com/hls/radio-1781/live.m3u8"),
-            Station("Blue", "100.7", "Blue FM 100.7", "AR"), Station("Nac Rock", "93.7", "Nacional Rock", "AR"),
+            Station("CRo D-dur", "", "Czech Radio ČRo D-dur", "CZ", "http://amp.cesnet.cz:8000/cro-d-dur.flac"),
+            Station("WFMT Chicago", "", "WFMT Classical AAC 256", "US", "https://wfmt.streamguys1.com/main-source"),
+            Station("WSM Nashville", "", "WSM Radio", "US", "https://ais-sa8.cdnstream1.com/3666_96.aac"),
+            Station("Boot Liquor", "", "SomaFM Boot Liquor (320k MP3)", "US", "https://ice2.somafm.com/bootliquor-320-mp3"),
+            Station("1.FM Country", "", "1.FM - Classic Country Radio", "CH", "http://strm112.1.fm/ccountry_mobile_mp3"),
+            Station("Radio BOB!", "", "RADIO BOB", "DE", "https://streams.radiobob.de/bob-national/mp3-192/streams.radiobob.de/"),
+            Station("ROKS Classic", "", "Radio ROKS Classic Rock", "UA", "https://online.radioroks.ua/RadioROKS_ClassicRock_HD"),
+            Station("Left Coast 70s", "", "SomaFM Left Coast 70s (320k MP3)", "US", "https://ice6.somafm.com/seventies-320-mp3"),
         ),
         "FM3" to listOf(
             Station("SwissClassic", "", "Radio Swiss Classic", "CH"), Station("Swiss Jazz", "", "Radio Swiss Jazz", "CH"),
@@ -79,10 +86,30 @@ object Bands {
         ),
     )
 
+    // FM2 until 0.1.69: Buenos Aires' stations (0.1.26, deck-90 7.10.39: Urbana Play instead of Con Vos, its stream
+    // answers only its own site's player now; Delta's stream is HLS; Blue is "Blue FM 100.7" in Radio Browser)
+    val fm2Before = listOf(
+        Station("Urbana", "104.3", "Urbana Play 104.3", "AR", "https://live-ar1.cdnrad.com/hls/radio-285/live.m3u8"),
+        Station("Clásica", "96.7", "Nacional Clasica", "AR"), Station("Blackie", "89.1", "Blackie", "AR"),
+        Station("Delta", "90.3", "Delta 90.3", "AR", "https://live-ar1.cdnrad.com/hls/radio-1781/live.m3u8"),
+        Station("Blue", "100.7", "Blue FM 100.7", "AR"), Station("Nac Rock", "93.7", "Nacional Rock", "AR"),
+    )
+
+    // 0.1.70: FM2's new stations on a phone that kept the old ones, once: its first eight places get them; a station
+    // kept there by hand (not one the app brought) moves to the first free place after them, if there is one
+    fun fm2Renew(kept: List<Station?>): MutableList<Station?> {
+        val now = defaults.getValue("FM2")
+        val brought = (fm2Before + now).map { it.name to it.q }.toSet()
+        val mine = kept.take(now.size).filterNotNull().filter { (it.name to it.q) !in brought }
+        val out = MutableList(SLOTS) { i -> if (i < now.size) now[i] else kept.getOrNull(i) }
+        for (st in mine) { val free = (now.size until SLOTS).firstOrNull { out[it] == null } ?: break; out[free] = st }
+        return out
+    }
+
     // 0.1.26: the stations that came with the app and changed or stopped (by the name and search they came with) →
     // what takes their place, wherever they're kept; one found and kept by hand (another search) stays
     private val retired: List<Triple<String, String, Station>> by lazy {
-        val fm2 = defaults.getValue("FM2"); val am = defaults.getValue("AM"); val fm5 = defaults.getValue("FM5")
+        val fm2 = fm2Before; val am = defaults.getValue("AM"); val fm5 = defaults.getValue("FM5")
         listOf(Triple("Con Vos", "Con Vos", fm2[0]), Triple("Delta", "Delta 90.3", fm2[3]), Triple("Blue", "Blue 100.7", fm2[4]),
             Triple("Radio 10", "Radio 10", am[1]), Triple("Continental", "Radio Continental", am[2]),
             Triple("Mother Earth", "Mother Earth Radio", fm5[0]), Triple("ME Jazz", "Mother Earth Jazz", fm5[1]),

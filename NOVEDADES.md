@@ -1,5 +1,20 @@
 # Novedades
 
+## 0.1.70 — 2026-12-12
+
+### Nuevo
+- **FM2, música del mundo:**
+  1. **ČRo D-dur** (Radio Checa, clásica, en FLAC sin pérdida)
+  2. **WFMT Chicago** (clásica, AAC 256)
+  3. **WSM 650 Nashville** (la radio del Grand Ole Opry, country)
+  4. **Boot Liquor** (SomaFM, country y americana, MP3 320)
+  5. **1.FM Classic Country** (MP3 256)
+  6. **RADIO BOB!** (rock de Alemania)
+  7. **ROKS Classic Rock** (Kiev, MP3 320)
+  8. **Left Coast 70s** (SomaFM, rock de los 70, MP3 320)
+- Si ya tenías memorias en FM2, se reemplazan una sola vez. Si en esos lugares había una radio que guardaste vos, pasa
+  al primer lugar libre del 9 al 12.
+
 ## 0.1.69 — 2026-12-11
 
 ### Nuevo
