@@ -36,11 +36,16 @@ class Store(context: Context) {
         get() = p.getInt("slot", 1).coerceIn(1, Bands.SLOTS)
         set(v) { p.edit().putInt("slot", v.coerceIn(1, Bands.SLOTS)).apply() }
 
-    // 0.1.70: FM2's new stations (Bands.fm2Renew), once, on a phone that kept FM2's memories before
+    // 0.1.70: FM2's new stations (Bands.fm2Renew), once, on a phone that kept FM2's memories before; 0.1.71: two of
+    // their names shorter (Bands.fm2Names)
     init {
-        if (p.getInt("fm2v", 1) < 2) {
-            val e = p.edit().putInt("fm2v", 2)
-            if (p.contains("mem.FM2")) e.putString("mem.FM2", Bands.listToJson(Bands.fm2Renew(memories("FM2"))).toString())
+        val v = p.getInt("fm2v", 1)
+        if (v < 3) {
+            val e = p.edit().putInt("fm2v", 3)
+            if (p.contains("mem.FM2")) {
+                val kept = memories("FM2")
+                e.putString("mem.FM2", Bands.listToJson(if (v < 2) Bands.fm2Renew(kept) else Bands.fm2Names(kept)).toString())
+            }
             e.apply()
         }
     }

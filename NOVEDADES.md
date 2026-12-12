@@ -1,5 +1,11 @@
 # Novedades
 
+## 0.1.71 — 2026-12-12
+
+### Cambios
+- FM2 también en el **iPhone** (y en la PC). En el iPhone, D-dur suena en AAC 256, porque Safari no reproduce ese FLAC.
+- Dos nombres más cortos para que entren enteros en el display: **WSM 650** y **Left Coast**.
+
 ## 0.1.70 — 2026-12-12
 
 ### Nuevo

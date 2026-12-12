@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.71
+
+- FM2's names whole on the display (twelve letters): WSM 650 and Left Coast instead of 0.1.70's WSM Nashville and Left
+  Coast 70s, renamed once on a phone that has them (Bands.fm2Names, `fm2v` 3).
+- The iPhone (web.js) gets the same FM2, D-dur in AAC 256 there (Safari plays no Ogg FLAC), once where Buenos Aires'
+  was kept, as on Android. The PC too (deck-90 7.10.50).
+
 ## 0.1.70
 
 - FM2 is the world's music now (Damián's choice), eight memories: classical at its best, Czech Radio's D-dur lossless

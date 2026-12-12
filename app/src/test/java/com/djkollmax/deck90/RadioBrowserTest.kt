@@ -99,9 +99,13 @@ class RadioBrowserTest {
         val out = Bands.fm2Renew(kept)
         assertEquals(Bands.defaults.getValue("FM2"), out.take(8))
         assertEquals(mine, out[8]); assertEquals(later, out[9]); assertNull(out[10])
-        assertEquals(listOf("CRo D-dur", "WFMT Chicago", "WSM Nashville", "Boot Liquor", "1.FM Country", "Radio BOB!", "ROKS Classic", "Left Coast 70s"),
+        assertEquals(listOf("CRo D-dur", "WFMT Chicago", "WSM 650", "Boot Liquor", "1.FM Country", "Radio BOB!", "ROKS Classic", "Left Coast"),
             Bands.defaults.getValue("FM2").map { it.name })
         assertEquals("Urbana", Bands.renewed(Station("Con Vos", "89.9", "Con Vos", "AR", "https://x/old"))?.name)   // the old one's own replacement
+        assertTrue(Bands.defaults.getValue("FM2").all { it.name.length <= 12 })                     // whole on the display
+        // 0.1.71: 0.1.70's two longer names
+        val v170 = Bands.defaults.getValue("FM2").toMutableList<Station?>().also { it[2] = it[2]!!.copy(name = "WSM Nashville"); it[7] = it[7]!!.copy(name = "Left Coast 70s") }
+        assertEquals(Bands.defaults.getValue("FM2"), Bands.fm2Names(v170))
     }
 
     // 0.1.57: Radio Browser's own list of its servers (nl1 and at1 are gone), only its own names

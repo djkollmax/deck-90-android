@@ -41,9 +41,15 @@
   const DEFAULTS = {
     FM1: [S('Aspen', '102.3', 'Aspen', 'AR'), S('80s80s', '', '80s80s', 'DE'), S('Metro', '95.1', 'Metro 95', 'AR'), S('Rock & Pop', '95.9', 'Rock & Pop', 'AR'),
       S('La 100', '99.9', 'La 100', 'AR'), S('Vorterix', '92.1', 'Vorterix', 'AR')],
-    FM2: [S('Urbana', '104.3', 'Urbana Play 104.3', 'AR', 'https://live-ar1.cdnrad.com/hls/radio-285/live.m3u8'), S('Clásica', '96.7', 'Nacional Clasica', 'AR'),
-      S('Blackie', '89.1', 'Blackie', 'AR'), S('Delta', '90.3', 'Delta 90.3', 'AR', 'https://live-ar1.cdnrad.com/hls/radio-1781/live.m3u8'),
-      S('Blue', '100.7', 'Blue FM 100.7', 'AR'), S('Nac Rock', '93.7', 'Nacional Rock', 'AR')],
+    // 0.1.71 (Stations.kt 0.1.70): the world's classical, country and rock. D-dur in AAC 256 here: Safari plays no Ogg
+    FM2: [S('CRo D-dur', '', 'Czech Radio ČRo D-dur', 'CZ', 'https://rozhlas.stream/ddur_high.aac'),
+      S('WFMT Chicago', '', 'WFMT Classical AAC 256', 'US', 'https://wfmt.streamguys1.com/main-source'),
+      S('WSM 650', '', 'WSM Radio', 'US', 'https://ais-sa8.cdnstream1.com/3666_96.aac'),
+      S('Boot Liquor', '', 'SomaFM Boot Liquor (320k MP3)', 'US', 'https://ice2.somafm.com/bootliquor-320-mp3'),
+      S('1.FM Country', '', '1.FM - Classic Country Radio', 'CH', 'http://strm112.1.fm/ccountry_mobile_mp3'),
+      S('Radio BOB!', '', 'RADIO BOB', 'DE', 'https://streams.radiobob.de/bob-national/mp3-192/streams.radiobob.de/'),
+      S('ROKS Classic', '', 'Radio ROKS Classic Rock', 'UA', 'https://online.radioroks.ua/RadioROKS_ClassicRock_HD'),
+      S('Left Coast', '', 'SomaFM Left Coast 70s (320k MP3)', 'US', 'https://ice6.somafm.com/seventies-320-mp3')],
     FM3: [S('SwissClassic', '', 'Radio Swiss Classic', 'CH'), S('Swiss Jazz', '', 'Radio Swiss Jazz', 'CH'), S('Ibiza Global', '', 'Ibiza Global Radio', 'ES'),
       S('Heart 80s', '', 'Heart 80s', 'GB'), S('Groove Salad', '', 'Groove Salad', 'US'), S('Paradise', '', 'Radio Paradise', 'US')],
     FM4: [S('FIP', '', 'FIP', 'FR', 'https://icecast.radiofrance.fr/fip-hifi.aac'), S('FIP Jazz', '', 'FIP Jazz', 'FR', 'https://icecast.radiofrance.fr/fipjazz-hifi.aac'),
@@ -65,6 +71,19 @@
     return out;
   }
   const station = (band, slot) => memories(band)[slot - 1] || null;
+  // 0.1.71: FM2's new stations once, where Buenos Aires' were kept (Bands.fm2Renew): the first eight places get them,
+  // one kept there by hand moves to the first free place after them
+  if (!(K.fm2v >= 3)) {
+    if (Array.isArray(K.mem.FM2)) {
+      const BEFORE = ['Urbana|Urbana Play 104.3', 'Clásica|Nacional Clasica', 'Blackie|Blackie', 'Delta|Delta 90.3', 'Blue|Blue FM 100.7', 'Nac Rock|Nacional Rock'];
+      const now = DEFAULTS.FM2, kept = memories('FM2'), brought = new Set(BEFORE.concat(now.map(s => s.name + '|' + s.q)));
+      const mine = kept.slice(0, now.length).filter(s => s && !brought.has(s.name + '|' + s.q));
+      const out = kept.map((s, i) => i < now.length ? now[i] : s);
+      for (const s of mine) { const f = out.findIndex((x, i) => i >= now.length && !x); if (f < 0) break; out[f] = s; }
+      K.mem.FM2 = out;
+    }
+    K.fm2v = 3; save();
+  }
   const current = () => K.onTuned && K.tuned ? stOf(K.tuned) : station(K.band, K.slot);
   const stKey = st => norm(st.q) + '|' + st.cc;
   function keepAt(band, slot, st) { const l = memories(band); l[slot - 1] = st; K.mem[band] = l; save(); }

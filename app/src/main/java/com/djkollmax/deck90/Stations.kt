@@ -37,15 +37,16 @@ object Bands {
         // Grand Ole Opry's), SomaFM's Boot Liquor (MP3 320) and 1.FM's Classic Country (MP3 256); three of rock:
         // Germany's RADIO BOB!, Kyiv's ROKS Classic Rock (MP3 320) and SomaFM's Left Coast 70s (MP3 320). Each with its
         // Radio Browser name too, for when its address stops answering. (Until 0.1.69: Buenos Aires', fm2Before.)
+        // 0.1.71: names of twelve letters at most, as the display shows them (WSM Nashville, Left Coast 70s before)
         "FM2" to listOf(
             Station("CRo D-dur", "", "Czech Radio ČRo D-dur", "CZ", "http://amp.cesnet.cz:8000/cro-d-dur.flac"),
             Station("WFMT Chicago", "", "WFMT Classical AAC 256", "US", "https://wfmt.streamguys1.com/main-source"),
-            Station("WSM Nashville", "", "WSM Radio", "US", "https://ais-sa8.cdnstream1.com/3666_96.aac"),
+            Station("WSM 650", "", "WSM Radio", "US", "https://ais-sa8.cdnstream1.com/3666_96.aac"),
             Station("Boot Liquor", "", "SomaFM Boot Liquor (320k MP3)", "US", "https://ice2.somafm.com/bootliquor-320-mp3"),
             Station("1.FM Country", "", "1.FM - Classic Country Radio", "CH", "http://strm112.1.fm/ccountry_mobile_mp3"),
             Station("Radio BOB!", "", "RADIO BOB", "DE", "https://streams.radiobob.de/bob-national/mp3-192/streams.radiobob.de/"),
             Station("ROKS Classic", "", "Radio ROKS Classic Rock", "UA", "https://online.radioroks.ua/RadioROKS_ClassicRock_HD"),
-            Station("Left Coast 70s", "", "SomaFM Left Coast 70s (320k MP3)", "US", "https://ice6.somafm.com/seventies-320-mp3"),
+            Station("Left Coast", "", "SomaFM Left Coast 70s (320k MP3)", "US", "https://ice6.somafm.com/seventies-320-mp3"),
         ),
         "FM3" to listOf(
             Station("SwissClassic", "", "Radio Swiss Classic", "CH"), Station("Swiss Jazz", "", "Radio Swiss Jazz", "CH"),
@@ -105,6 +106,13 @@ object Bands {
         for (st in mine) { val free = (now.size until SLOTS).firstOrNull { out[it] == null } ?: break; out[free] = st }
         return out
     }
+
+    // 0.1.71: the two names 0.1.70 gave that the display cut short, renamed where 0.1.70 put them
+    private val fm2Renamed = mapOf("WSM Nashville" to "WSM 650", "Left Coast 70s" to "Left Coast")
+    fun fm2Names(kept: List<Station?>): MutableList<Station?> = kept.map { s ->
+        val to = s?.let { fm2Renamed[it.name] }
+        if (s != null && to != null) defaults.getValue("FM2").firstOrNull { it.name == to && it.q == s.q } ?: s else s
+    }.toMutableList()
 
     // 0.1.26: the stations that came with the app and changed or stopped (by the name and search they came with) →
     // what takes their place, wherever they're kept; one found and kept by hand (another search) stays
