@@ -561,6 +561,7 @@ function artPaint(s, u) {
     }
   }
   if (info) art.info = info;
+  songQueryPaint(s, u);
   if (src === art.key) return;
   art.key = src;
   const box = el('nowArt'), now = el('now');
@@ -579,16 +580,71 @@ function artPaint(s, u) {
     el('nowArtImg').src = url;
     box.hidden = false;
     now.classList.add('has-art');
+    artPlace();
     requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add('ok')));
     if (!el('artBig').hidden) artBigFill();
   };
   im.onerror = () => { if (art.key !== src) return; if (im.crossOrigin) { im.removeAttribute('crossorigin'); im.src = url; } else artHide(); };   // a server that doesn't share: the cover without its color
   im.src = url;
 }
+// 0.1.69: the cover square in the panel's band between the top line and the level strip, centred in it, its right
+// edge on the tags' right edge; a panel too short for it grows. Again whenever the panel or its top line changes size
+function artPlace() {
+  const now = el('now'), box = el('nowArt');
+  if (box.hidden) { now.style.minHeight = ''; return; }
+  const cs = getComputedStyle(now), size = box.offsetWidth, gap = size > 70 ? 12 : 8;
+  const top = el('now').querySelector('.now-top'), lv = now.querySelector('.now-lv');
+  const r = now.getBoundingClientRect(), t = top.getBoundingClientRect().bottom - r.top;
+  const below = lv ? r.bottom - lv.getBoundingClientRect().top : parseFloat(cs.paddingBottom);
+  const need = Math.ceil(t + gap + size + gap + below);
+  if (now.offsetHeight < need || now.style.minHeight) now.style.minHeight = need + 'px';
+  const h = now.getBoundingClientRect().height;
+  box.style.top = Math.round(t - now.clientTop + Math.max(gap, (h - t - below - size) / 2)) + 'px';   // (top counts from inside the border)
+  box.style.right = cs.paddingRight;
+}
+new ResizeObserver(() => requestAnimationFrame(artPlace)).observe(el('now'));
+new ResizeObserver(() => requestAnimationFrame(artPlace)).observe(el('now').querySelector('.now-top'));
+new ResizeObserver(() => requestAnimationFrame(artPlace)).observe(el('nowArt'));   // the front changes its size (DOBLE DIN: bigger)
+// 0.1.69: COPIAR: the song as Spotify's search finds it best: "artist song", no "(Remastered)", "[Live]", "feat. …"
+// or " - 2009 Remaster"; the names of the found cover when there is one (Apple's spelling), else the station's
+function songClean(x) {
+  return String(x || '').replace(/[(\[][^)\]]*[)\]]/g, ' ').replace(/\s+-\s+(\d{4}\s+)?(remaster|remastered|re-?master|mono|stereo|single|radio edit|version)\b.*$/i, '')
+    .replace(/\s+(feat|ft|featuring)\.?\s.*$/i, '').replace(/\s+/g, ' ').trim();
+}
+let songQuery = '';
+function songQueryPaint(s, u) {
+  let a = '', t = '';
+  if (s.power !== false && !s.greet) {
+    if (u) { a = u.artist || u.by || ''; t = u.title || ''; }
+    else if (s.art && s.art.title) { a = s.art.artist; t = s.art.title; }
+    else if (s.song) { const m = /^(.+?)\s+[-–—]\s+(.+)$/.exec(s.song.trim()); if (m) { a = m[1]; t = m[2]; } else t = s.song; }
+  }
+  const q = [songClean(a), songClean(t)].filter(Boolean).join(' ');
+  if (q === songQuery) return;
+  songQuery = q;
+  el('nowCopy').hidden = !q;
+  el('artCopy').hidden = !q;
+}
+function songCopy(btn) {
+  const q = songQuery; if (!q) return;
+  let ok = false;
+  try { if (app.copy) { app.copy(q); ok = true; } } catch (_) {}
+  if (!ok) {                                                       // a browser: the page's own clipboard
+    try { navigator.clipboard.writeText(q); ok = true; } catch (_) {}
+  }
+  for (const b of [el('nowCopy'), el('artCopy')]) { b.classList.add('done'); b.querySelector('b').textContent = 'COPIADO'; }
+  clearTimeout(songCopy.t);
+  songCopy.t = setTimeout(() => { el('nowCopy').classList.remove('done'); el('artCopy').classList.remove('done');
+    el('nowCopy').querySelector('b').textContent = 'COPIAR'; el('artCopy').querySelector('b').textContent = 'COPIAR PARA BUSCAR'; }, 1800);
+  toast(ok ? 'COPIADO: ' + q + ' · pegalo en Spotify' : 'NO SE PUDO COPIAR');
+}
+el('nowCopy').addEventListener('click', e => { e.stopPropagation(); songCopy(); });
+el('artCopy').addEventListener('click', e => { e.stopPropagation(); songCopy(); });
 function artHide() {
   art.url = '';
   el('nowArt').hidden = true;
   el('now').classList.remove('has-art');
+  artPlace();
 }
 // the cover's color as a lamp would show it: the lively pixels count more than the grey and dark ones
 function artColor(im) {

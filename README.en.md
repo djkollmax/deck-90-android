@@ -51,7 +51,8 @@ isn't shown because Android doesn't give it to apps: it's in the Bluetooth setti
 
 **The song's cover.** When the station says what's playing, Deck 90 looks up that record's cover (in Apple's catalogue,
 no account) and puts it beside the song, with the glass lit in the cover's colour. Touch it to see it big, with the
-song, the artist, the album and the year; another touch closes it. It only shows when the artist and the song match
+song, the artist, the album and the year; another touch closes it. **COPIAR** (beside the quality, and under the big
+cover) copies "artist song", clean for pasting into Spotify's search. It only shows when the artist and the song match
 what the station said, so a wrong cover doesn't come up (if the station doesn't say the song, or it's a show, there's
 no cover). The same cover goes to the notification, the lock screen and Android Auto. In SERVER, CD and USB the album's
 cover shows.

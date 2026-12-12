@@ -1,5 +1,17 @@
 # Novedades
 
+## 0.1.69 — 2026-12-11
+
+### Nuevo
+- **COPIAR:** al lado de la calidad hay un botón que copia el tema para buscarlo en Spotify (o donde quieras): copia
+  "artista tema", sin agregados como "(Remastered)", "[Live]" o "feat.", que confunden al buscador. Si encontró la tapa,
+  usa los nombres bien escritos del disco. También está abajo de la tapa grande, y anda con los temas del servidor, el
+  CD y el USB.
+
+### Corregido
+- La tapa queda centrada en el panel, alineada con las etiquetas de arriba, sin pisar las barritas de nivel (en la
+  tablet y en DOBLE DIN se montaba).
+
 ## 0.1.68 — 2026-12-11
 
 ### Corregido

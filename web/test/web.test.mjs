@@ -29,6 +29,7 @@ before(async () => {
   [web, st, jf] = await Promise.all([site(), station(), jellyfin()]);
   browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 1, hasTouch: true });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);   // 0.1.69: COPIAR
   // Radio Browser: the pretend station for any name asked
   await ctx.route(/^https:\/\/[a-z0-9-]+\.api\.radio-browser\.info\//, r => {
     const u = new URL(r.request().url());
@@ -101,6 +102,15 @@ test('the song\'s cover: found, beside the song with its color, on the lock scre
   assert.match(await page.textContent('#artFrom'), /ASPEN/);
   await page.click('#artBig');
   await until(() => page.evaluate(() => el('artBig').hidden), 3000, 'the big cover closed');
+  // 0.1.69: COPIAR beside the quality: the song as Spotify's search takes it, "artist song", and the cover squared up
+  const box = await page.evaluate(() => { const n = el('now').getBoundingClientRect(), a = el('nowArt').getBoundingClientRect(), t = el('now').querySelector('.now-top').getBoundingClientRect(), l = el('now').querySelector('.now-lv').getBoundingClientRect(), q = el('nowQ').getBoundingClientRect();
+    return { above: a.top - t.bottom, below: l.top - a.bottom, right: Math.abs(a.right - q.right) }; });
+  assert.ok(Math.abs(box.above - box.below) <= 1.5 && box.above >= 6 && box.right <= 1, 'the cover centred and lined up: ' + JSON.stringify(box));
+  assert.ok(await page.isVisible('#nowCopy'));
+  await page.click('#nowCopy');
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  assert.ok(SONGS.some(x => x.replace(' - ', ' ') === copied), 'copied: ' + copied);
+  assert.ok(await page.evaluate(() => el('nowCopy').classList.contains('done')));
   assert.deepEqual(errors, []);
 });
 

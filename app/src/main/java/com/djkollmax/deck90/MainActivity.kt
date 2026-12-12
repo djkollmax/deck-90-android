@@ -1027,6 +1027,11 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface fun spectrum(): String = if (AuxMeter.on) AuxMeter.spectrumNow() else Levels.spectrumNow()
         @JavascriptInterface fun key(k: String, hold: Boolean) { main.post { this@MainActivity.key(k, hold) } }
         @JavascriptInterface fun version(): String = BuildConfigInfo.version
+        // 0.1.69: COPIAR: the song, for Spotify's search, on Android's clipboard
+        @JavascriptInterface fun copy(text: String) {
+            val t = text.take(300)
+            main.post { (getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("Deck 90", t)) }
+        }
         // 0.1.28: the equalizer (Eq.kt): its state, and what the panel changes
         @JavascriptInterface fun eq(): String { Eq.load(this@MainActivity); return Eq.json().toString() }
         @JavascriptInterface fun eqOn(on: Boolean) { Eq.setOn(on) }

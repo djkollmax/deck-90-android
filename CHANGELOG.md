@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.69
+
+- The cover in the now panel is placed by face.js (artPlace): centred in the band between the top line and the level
+  strip, its right edge on the tags' right edge; the panel grows when it's too short for it (the double DIN's bigger
+  cover overlapped the strip on Damián's tablet). Again whenever the panel, its top line or the cover change size.
+- COPIAR: a tag beside the quality (only its icon on a narrow phone) and a button under the big cover copy the song as
+  Spotify's search takes it best, "artist song": the found cover's names when there is one (Apple's spelling), else
+  the station's halves, without brackets ("(Remastered)", "[Live]"), " - 2009 Remaster" or "feat. …". Android's
+  clipboard through the bridge (`copy`); on the iPhone the page's clipboard, in the touch itself. Server, CD and USB
+  songs too. The web test checks the copied text and the cover's place.
+
 ## 0.1.68
 
 - The face: a new song or station comes into the glass without a blur (only rising and fading in), and the class goes

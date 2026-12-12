@@ -1330,6 +1330,14 @@
   // ═══ THE BRIDGE: what face.js calls (MainActivity.Bridge) ═══
   window.Deck90Android = {
     state, levels, spectrum, version: () => VERSION,
+    // 0.1.69: COPIAR: the song on the iPhone's clipboard (in the touch itself: Safari allows it only then)
+    copy: t => {
+      t = String(t || '').slice(0, 300);
+      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).catch(() => toast('NO SE PUDO COPIAR')); return; }
+      const a = document.createElement('textarea'); a.value = t; a.readOnly = true; a.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+      document.body.appendChild(a); a.select(); a.setSelectionRange(0, t.length);
+      const ok = document.execCommand('copy'); a.remove(); if (!ok) throw new Error('copy');
+    },
     key: (k, hold) => { try { keyDo(String(k), !!hold); } catch (e) { console.error(e); } },
     eq: () => JSON.stringify({ on: E.on, preset: E.preset, gains: E.gains, users: E.users, presets: Object.keys(PRESETS), bands: BANDS10 }),
     eqOn: v => { if (v && P.graphOff) { toast('EQ · en el iPhone Safari no deja que una página toque el sonido de una radio o un tema: el ecualizador anda en la app de Android y en la PC', 4000); E.on = false; eqSave(); return; } E.on = !!v; eqSave(); },

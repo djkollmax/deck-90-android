@@ -48,7 +48,8 @@ Opciones de desarrollador.
 
 **La tapa del tema.** Cuando la radio dice qué tema pasa, Deck 90 busca la tapa de ese disco (en el catálogo de Apple,
 sin cuenta) y la pone al lado del tema, con el vidrio iluminado del color de la tapa. Tocándola se ve grande, con el
-tema, el artista, el disco y el año; otro toque la cierra. Solo aparece cuando el artista y el tema coinciden con lo que
+tema, el artista, el disco y el año; otro toque la cierra. **COPIAR** (al lado de la calidad, y abajo de la tapa grande)
+copia "artista tema", limpio para pegarlo en el buscador de Spotify. Solo aparece cuando el artista y el tema coinciden con lo que
 dijo la radio, así que una tapa equivocada no sale (si la radio no dice el tema, o es un programa, no hay tapa). La
 misma tapa va a la notificación, a la pantalla bloqueada y a Android Auto. En SERVER, CD y USB se ve la tapa del disco.
 
