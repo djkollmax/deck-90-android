@@ -58,6 +58,10 @@ what the station said, so a wrong cover doesn't come up (if the station doesn't 
 no cover). The same cover goes to the notification, the lock screen and Android Auto. In SERVER, CD and USB the album's
 cover shows.
 
+**The small player** (the notification and the lock screen, with the screen off or the app in the background): the
+song big, with its artist and the station under it; with no song, the station with its band, memory and quality. ◀◀ ▶▶
+change memory (or song), **BAND** changes band and **COPIAR** copies the song for Spotify. Touching it opens Deck 90.
+
 ### The stereo's keys
 
 They're the same as on the PC:

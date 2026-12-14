@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.72
+
+- The notification, the lock screen's player and the car (media3's media button preferences): ◀◀ ▶▶ in their slots
+  (the band's memories, or the songs), and in the other two places BAND (the next band from its first memory, on the
+  radio) and COPIAR (Covers.query, the face's text: the found cover's names, or the station's halves, cleaned; the
+  song's own on the other sources), as session commands every controller gets. What it says while the radio plays
+  (RadioService.looks through ArtPlayer.look): the song big (the cover's names when there is one), "artist · station"
+  under it; with no song, the station and "FM1 · 2 · MP3 192". ArtPlayer tells the session again, as shown, right after
+  the stream's own words change, and when the quality becomes known. Touching it opens Deck 90 (the session's
+  activity), and its status bar icon is a small car stereo (media3_notification_small_icon) instead of media3's.
+
 ## 0.1.71
 
 - FM2's names whole on the display (twelve letters): WSM 650 and Left Coast instead of 0.1.70's WSM Nashville and Left

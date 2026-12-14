@@ -19,6 +19,18 @@ data class Cover(val url: String, val artist: String, val title: String, val alb
 }
 
 object Covers {
+    // 0.1.72: COPIAR's text (the face's songClean and songQueryPaint, in face.js): "artist song" as Spotify's search
+    // takes it best, without "(Remastered)", "[Live]", " - 2009 Remaster" or "feat. …"
+    fun clean(x: String): String = x.replace(Regex("[(\\[][^)\\]]*[)\\]]"), " ")
+        .replace(Regex("\\s+-\\s+(\\d{4}\\s+)?(remaster|remastered|re-?master|mono|stereo|single|radio edit|version)\\b.*$", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("\\s+(feat|ft|featuring)\\.?\\s.*$", RegexOption.IGNORE_CASE), "").replace(Regex("\\s+"), " ").trim()
+    fun query(artist: String, title: String): String = listOf(clean(artist), clean(title)).filter { it.isNotEmpty() }.joinToString(" ")
+    fun query(cover: Cover?, said: String): String {
+        if (cover != null) return query(cover.artist, cover.title)
+        val m = Regex("^(.+?)\\s+[-–—]\\s+(.+)$").find(said.trim()) ?: return clean(said)
+        return query(m.groupValues[1], m.groupValues[2])
+    }
+
     private val cache = object : LinkedHashMap<String, Cover?>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Cover?>?) = size > 200
     }

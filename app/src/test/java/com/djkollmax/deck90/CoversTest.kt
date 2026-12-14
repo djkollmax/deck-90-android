@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 // 0.1.66: the radio's covers: iTunes' answer taken only when it is the song the station said
@@ -64,5 +65,14 @@ class CoversTest {
         Covers.fetch = { u -> asked += u; if ("CHAPPELL" in u) answer() else answer(r("Olivia Rodrigo", "Expectations", "Guts")) }
         assertEquals("Guts", Covers.find("OLIVIA RODRIGO/CHAPPELL ROA - Expectations", "AR")!!.album)
         assertEquals(3, asked.size)
+    }
+
+    // 0.1.72: COPIAR from the notification copies what the face's does
+    @Test fun `COPIAR copies artist and song, clean, the cover's names first`() {
+        assertEquals("a-ha Touchy!", Covers.query(null, "a-ha - Touchy! (Remastered 2015)"))
+        assertEquals("Genesis Invisible Touch", Covers.query(null, "Genesis - Invisible Touch - 2007 Remaster"))
+        assertEquals("Dua Lipa Levitating", Covers.query(null, "Dua Lipa - Levitating feat. DaBaby"))
+        assertEquals("Talk Talk It's My Life", Covers.query(Cover("u", "Talk Talk", "It's My Life", "It's My Life", "1984"), "TALK TALK - ITS MY LIFE"))
+        assertEquals("Programa de la tarde", Covers.query(null, "Programa de la tarde"))
     }
 }

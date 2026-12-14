@@ -38,6 +38,9 @@ import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaSession
+import androidx.media3.session.CommandButton
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -184,6 +187,7 @@ class RadioService : MediaLibraryService() {
             override fun onMediaMetadataChanged(m: MediaMetadata) { Now.changed() }
             // a song from USB (0.1.15: or an MP3 CD's): its own tags once the file is read (the item keeps them: asked once)
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                if (::art.isInitialized && isRadio(player.currentMediaItem?.mediaId)) art.refresh()   // 0.1.72: its quality, known now
                 val item = player.currentMediaItem ?: return
                 if ((Usb.parse(item.mediaId) == null && !item.mediaId.startsWith("cdf:")) || item.mediaMetadata.extras?.getBoolean("tags") == true) return
                 val t = Tags.read(tracks)
@@ -261,7 +265,11 @@ class RadioService : MediaLibraryService() {
             }
         })
         art = ArtPlayer(player)                                     // 0.1.66: the radio song's cover on the session
-        session = MediaLibrarySession.Builder(this, art, Library()).build()
+        art.look = { m -> looks(m) }                                 // 0.1.72: what the notification says
+        // 0.1.72: touching the notification (or the lock screen's player) opens Deck 90
+        val open = android.app.PendingIntent.getActivity(this, 0, android.content.Intent(this, MainActivity::class.java)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP), android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+        session = MediaLibrarySession.Builder(this, art, Library()).setSessionActivity(open).setMediaButtonPreferences(buttons()).build()
         main.post(watch)
         Sleep.base = { evenVol }; main.post(evenTick)
         runCatching { getSystemService(android.net.ConnectivityManager::class.java).registerDefaultNetworkCallback(online) }
@@ -274,6 +282,7 @@ class RadioService : MediaLibraryService() {
     private var ticks = 0
     private val watch = object : Runnable {
         override fun run() {
+            buttonsFor(store.mode)                                    // 0.1.72: the notification's keys, as the mode
             menus()
             if (++ticks % 5 == 0) listPlace(false)
             scrobbleTick()
@@ -415,12 +424,74 @@ class RadioService : MediaLibraryService() {
         coverSong = song
         if (Now.art != null) { Now.art = null; Now.changed() }
         art.artSet(null)
-        if (song.isEmpty()) return
+        if (song.isEmpty()) { art.refresh(); return }
         val cc = (if (id == Store.TUNED) store.tuned else Store.parse(id)?.let { (b, sl) -> store.station(b, sl) })?.cc ?: ""
         background.execute {
             val c = Covers.find(song, cc) ?: return@execute
             main.post { if (coverSong == song) { Now.art = c; Now.changed(); art.artSet(CarArt.web(c.url)) } }
         }
+        art.refresh()                                               // 0.1.72: the new song on the notification at once
+    }
+
+    // 0.1.72: the notification, the lock screen's player and the car: ◀◀ ▶▶ (the band's memories, or the songs), and
+    // in its other two places BAND (the next band, on the radio) and COPIAR (the song for Spotify's search, as the face's)
+    private val cmdBand = SessionCommand("deck90.band", Bundle.EMPTY)
+    private val cmdCopy = SessionCommand("deck90.copy", Bundle.EMPTY)
+    private var buttonsMode = ""
+    private fun buttons(mode: String = store.mode): List<CommandButton> {
+        val l = mutableListOf(
+            CommandButton.Builder(CommandButton.ICON_PREVIOUS).setDisplayName(if (mode == "radio") "Memoria anterior" else "Tema anterior")
+                .setPlayerCommand(Player.COMMAND_SEEK_TO_PREVIOUS).setSlots(CommandButton.SLOT_BACK).build(),
+            CommandButton.Builder(CommandButton.ICON_NEXT).setDisplayName(if (mode == "radio") "Memoria siguiente" else "Tema siguiente")
+                .setPlayerCommand(Player.COMMAND_SEEK_TO_NEXT).setSlots(CommandButton.SLOT_FORWARD).build())
+        if (mode == "radio") l += CommandButton.Builder(CommandButton.ICON_RADIO).setDisplayName("BAND").setSessionCommand(cmdBand).setSlots(CommandButton.SLOT_OVERFLOW).build()
+        l += CommandButton.Builder(CommandButton.ICON_UNDEFINED).setCustomIconResId(R.drawable.ic_n_copy).setDisplayName("COPIAR")
+            .setSessionCommand(cmdCopy).setSlots(CommandButton.SLOT_OVERFLOW).build()
+        return l
+    }
+    private fun buttonsFor(mode: String) {
+        if (mode == buttonsMode) return
+        buttonsMode = mode
+        session?.setMediaButtonPreferences(buttons(mode))
+    }
+
+    // BAND from the notification: the next band, from its first memory (from LOCAL, the band it came from)
+    private fun bandNext() {
+        val next = if (store.band == Bands.LOCAL) store.lastBand else Bands.order[(Bands.order.indexOf(store.band) + 1) % Bands.order.size]
+        val slot = (1..Bands.SLOTS).firstOrNull { store.station(next, it) != null } ?: return
+        val (items, at) = store.playlist(next, slot)
+        store.mode = "radio"; store.band = next; store.slot = slot; store.onTuned = false
+        Now.on(); Now.song = ""; Now.error = ""; retried = ""
+        player.shuffleModeEnabled = false; player.repeatMode = Player.REPEAT_MODE_OFF
+        player.setMediaItems(items, at, C.TIME_UNSET); player.prepare(); player.play()
+    }
+
+    // COPIAR from the notification: what the face's copies (the found cover's names, or the station's halves; a
+    // song's own on the other sources), on the clipboard, and a word that it went
+    private fun copySong() {
+        val id = player.currentMediaItem?.mediaId
+        val q = if (isRadio(id)) Covers.query(Now.art, Now.song) else player.mediaMetadata.let { Covers.query(it.artist?.toString().orEmpty(), it.title?.toString().orEmpty()) }
+        if (q.isEmpty()) { android.widget.Toast.makeText(this, "Deck 90 · no hay un tema para copiar", android.widget.Toast.LENGTH_SHORT).show(); return }
+        (getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("Deck 90", q))
+        if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(this, "Copiado: $q", android.widget.Toast.LENGTH_SHORT).show()   // 13 and later say it themselves
+    }
+
+    // 0.1.72: what the notification, the lock screen and the car say while the radio plays: the song big (the found
+    // cover's names when there is one), its artist and the station under it; with no song, the station, and its band,
+    // memory and quality under it. The other sources keep their songs' own
+    private fun looks(m: MediaMetadata): MediaMetadata {
+        val id = player.currentMediaItem?.mediaId
+        if (!isRadio(id) || !Now.power) return m
+        val place = Store.parse(id)
+        val st = (if (id == Store.TUNED) store.tuned else place?.let { (b, s) -> store.station(b, s) }) ?: return m
+        val q = playingQuality()?.let { (codec, kbps) -> if (kbps > 0) "$codec $kbps" else codec }
+        val where = (place?.let { (b, s) -> Bands.label(b) + " · " + s } ?: "MUNDO") + q?.let { " · $it" }.orEmpty()
+        val c = Now.art; val song = Now.song.trim()
+        val halves = Regex("^(.+?)\\s+[-–—]\\s+(.+)$").find(song)?.destructured?.let { (a, t) -> a to t }
+        val title = c?.title ?: halves?.second ?: song.ifEmpty { st.name }
+        val artist = when { c != null -> c.artist + " · " + st.name; halves != null -> halves.first + " · " + st.name; song.isNotEmpty() -> st.name; else -> where }
+        return m.buildUpon().setTitle(title).setDisplayTitle(title).setArtist(artist).setSubtitle(artist)
+            .setAlbumTitle(if (c != null) c.album else st.name + " · " + where).setStation(st.name).build()
     }
 
     private fun menus() {
@@ -482,6 +553,18 @@ class RadioService : MediaLibraryService() {
     // FM5, HI-FI, AM, LOCALES and all the music): RADIO (the bands, each with its memories), LOCALES and MÚSICA (USB,
     // CD, SERVER, TEL). Every row has its picture (CarArt), the memories and the albums go as a grid
     private inner class Library : MediaLibrarySession.Callback {
+        // 0.1.72: BAND and COPIAR, the notification's own keys
+        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+            val r = super.onConnect(session, controller)
+            if (!r.isAccepted) return r
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                .setAvailableSessionCommands(r.availableSessionCommands.buildUpon().add(cmdBand).add(cmdCopy).build())
+                .setAvailablePlayerCommands(r.availablePlayerCommands).build()
+        }
+        override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
+            when (customCommand.customAction) { cmdBand.customAction -> main.post { bandNext() }; cmdCopy.customAction -> main.post { copySong() } }
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
         private val GRID = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM
         private val LIST = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM
         // how the car lays out a folder's rows: its folders (browsable) and what plays in it (playable)
@@ -853,20 +936,34 @@ object Now {
 
 // 0.1.66: the player as the session sees it, with the cover of the radio's song in its metadata when there's one (the
 // station's item keeps its own picture otherwise): the notification, the lock screen and Android Auto show it
+// 0.1.72: and with what the notification says (look: RadioService.looks). When the stream's own words change (a new
+// song's ICY title) the session hears them as they came, so they're told again, as shown, right after
 class ArtPlayer(p: Player) : androidx.media3.common.ForwardingPlayer(p) {
     @Volatile private var art: android.net.Uri? = null
+    @Volatile var look: ((MediaMetadata) -> MediaMetadata)? = null
     private val listeners = java.util.concurrent.CopyOnWriteArrayList<Player.Listener>()
+    private val again = android.os.Handler(android.os.Looper.getMainLooper())
+    init {
+        p.addListener(object : Player.Listener {
+            override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) { if (look != null || art != null) again.post { refresh() } }
+        })
+    }
     override fun addListener(listener: Player.Listener) { super.addListener(listener); listeners += listener }
     override fun removeListener(listener: Player.Listener) { super.removeListener(listener); listeners -= listener }
     override fun getMediaMetadata(): MediaMetadata {
-        val m = super.getMediaMetadata(); val a = art ?: return m
-        return m.buildUpon().setArtworkData(null, null).setArtworkUri(a).build()
+        var m = super.getMediaMetadata()
+        art?.let { m = m.buildUpon().setArtworkData(null, null).setArtworkUri(it).build() }
+        return look?.let { f -> runCatching { f(m) }.getOrNull() } ?: m
     }
     fun artSet(u: android.net.Uri?) {
         if (u == art) return
         art = u
+        refresh()
+    }
+    fun refresh() {
         val m = mediaMetadata
         val ev = Player.Events(androidx.media3.common.FlagSet.Builder().add(Player.EVENT_MEDIA_METADATA_CHANGED).build())
         for (l in listeners) { l.onMediaMetadataChanged(m); l.onEvents(this, ev) }
     }
 }
+

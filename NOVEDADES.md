@@ -1,5 +1,14 @@
 # Novedades
 
+## 0.1.72 — 2026-12-13
+
+### Nuevo
+- **El control chico** (la notificación y la pantalla bloqueada) está más completo:
+  - Muestra el tema grande, y abajo el artista y la radio. Sin tema, la radio con su banda, memoria y calidad
+    ("FM1 · 2 · MP3 192").
+  - ◀◀ ▶▶ pasan de memoria (o de tema). **BAND** cambia de banda y **COPIAR** copia el tema para buscarlo en Spotify.
+  - Tocándolo se abre Deck 90, y arriba, en la barra, aparece un estéreo chiquito en vez del ▶ de siempre.
+
 ## 0.1.71 — 2026-12-12
 
 ### Cambios

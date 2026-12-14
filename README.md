@@ -54,6 +54,10 @@ copia "artista tema", limpio para pegarlo en el buscador de Spotify. Solo aparec
 dijo la radio, así que una tapa equivocada no sale (si la radio no dice el tema, o es un programa, no hay tapa). La
 misma tapa va a la notificación, a la pantalla bloqueada y a Android Auto. En SERVER, CD y USB se ve la tapa del disco.
 
+**El control chico** (la notificación y la pantalla bloqueada, con la pantalla apagada o la app minimizada): el tema
+grande, y abajo el artista y la radio; sin tema, la radio con su banda, memoria y calidad. ◀◀ ▶▶ pasan de memoria (o de
+tema), **BAND** cambia de banda y **COPIAR** copia el tema para Spotify. Tocándolo se abre Deck 90.
+
 ### Las teclas del estéreo
 
 Son las mismas que en la PC:

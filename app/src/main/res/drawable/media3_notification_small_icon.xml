@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.1.72: Deck 90's mark in the status bar and on its notification (media3 takes this name): a car stereo, its
+     display across the top, a knob at each end and the slot below -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M3,5H21A2,2 0 0,1 23,7V17A2,2 0 0,1 21,19H3A2,2 0 0,1 1,17V7A2,2 0 0,1 3,5ZM7,8H17V12H7ZM4.5,10A1.5,1.5 0 1,0 4.51,10ZM19.5,10A1.5,1.5 0 1,0 19.51,10ZM5,15H19V16.4H5Z" />
+</vector>
