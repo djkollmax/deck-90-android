@@ -12,3 +12,9 @@ input, textarea { -webkit-user-select: text; user-select: text; }
    it): the height is the window's own, measured by web.js (--app-h) */
 html, body { height: var(--app-h, 100%); }
 .stereo { height: var(--app-h, 100dvh) !important; }
+/* 0.1.73: the home-screen app on iOS 26 and later: the system lays a frosted veil over the window's top (WebKit bug
+   301994), and the front under it looked blurred. Standing, the stereo starts below it; what's under the veil is
+   the page's own black */
+@media (orientation: portrait) {
+  html.home-app .stereo { padding-top: calc(env(safe-area-inset-top) + 34px) !important; }
+}

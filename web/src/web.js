@@ -1458,6 +1458,9 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', diagBuild); else diagBuild();
   // 0.1.65: the page as tall as the window really is (web.css --app-h): measured now, and again whenever the window
   // might have changed under it (turned, back from another app, the keyboard gone), a few times while iOS settles
+  // 0.1.73: the home-screen app (iOS 26/27 lays a frosted veil over its top, WebKit bug 301994): the stereo starts
+  // under it, in portrait, where the status bar is (web.css html.home-app)
+  if (navigator.standalone || /[?&]homeapp=1/.test(location.search)) document.documentElement.classList.add('home-app');
   function fitHeight() { const h = Math.round(window.visualViewport && document.activeElement?.tagName !== 'INPUT' ? Math.max(innerHeight, visualViewport.height) : innerHeight); document.documentElement.style.setProperty('--app-h', h + 'px'); }
   const refit = () => { fitHeight(); for (const ms of [100, 350, 800]) setTimeout(fitHeight, ms); };
   for (const ev of ['resize', 'orientationchange', 'pageshow', 'focus']) on(window, ev, refit);

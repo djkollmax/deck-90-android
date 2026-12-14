@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.73
+
+- iPhone (web): the home-screen app on iOS 26 and later gets a frosted veil over its top from the system (WebKit bug
+  301994), and the front under it looked blurred. Standing, the stereo now starts 34 px lower there (web.css
+  `html.home-app`, set by web.js when `navigator.standalone`), so the veil lies over the page's black. Checked that the
+  whole face still fits on 375×812, 393×852 and 440×956, both fronts. The VU and the spectrum checked against real
+  stations (Aspen, 80s80s, WFMT, RADIO BOB!, ROKS), the usual way and the iPhone's (the stream's copy): both move.
+
 ## 0.1.72
 
 - The notification, the lock screen's player and the car (media3's media button preferences): ◀◀ ▶▶ in their slots

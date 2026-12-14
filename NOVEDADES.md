@@ -1,5 +1,12 @@
 # Novedades
 
+## 0.1.73 — 2026-12-14
+
+### Corregido
+- **iPhone:** la parte de arriba del frente se veía borrosa. Es un velo que iOS pone arriba de las apps web de la
+  pantalla de inicio (no es de Deck 90). Ahora, con el celular parado, el estéreo empieza un poco más abajo y el velo
+  queda sobre negro.
+
 ## 0.1.72 — 2026-12-13
 
 ### Nuevo
