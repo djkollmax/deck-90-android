@@ -1,5 +1,16 @@
 # Novedades
 
+## 0.1.75 — 2026-12-15
+
+### Corregido
+- **iPhone: el VU y el espectro van con la música en todas las radios.** Antes, la misma radio a veces iba justo y a
+  veces adelantada o atrasada, según cómo se conectara. Era por tres cosas, y las tres se arreglaron:
+  - Aspen, Metro y La 100 mandan a cada oyente a uno de sus servidores, y el sonido y la copia que mueve el VU podían
+    caer en servidores distintos. Ahora van los dos al mismo.
+  - Algunas radios (como Vorterix) mandan de entrada varios segundos ya pasados, y la copia, al pedirse más tarde,
+    podía arrancar en otro punto. Ahora se piden juntos.
+  - Un ajuste automático corría el VU sin razón al arrancar.
+
 ## 0.1.74 — 2026-12-15
 
 ### Nuevo

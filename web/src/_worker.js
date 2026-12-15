@@ -4,6 +4,8 @@
 //   /api/stream?u=  a radio's stream, passed through as it comes: an http station plays on the https page, and it is
 //                   the site's own sound, so Web Audio may read it (the VU, the spectrum, the equalizer)
 //   /api/icy?u=     the song a stream says now (its ICY title), its bitrate and format: the first bytes, then closed
+//   /api/where?u=   where a station's address sends a listener now (0.1.75): the redirects followed by hand, the last
+//                   address said, nothing of the stream read (StreamTheWorld sends each listener to one of its servers)
 //   /api/get?u=     a question to one of a few services that don't answer pages (CORS): Radio Paradise's song,
 //                   Last.fm, ListenBrainz, MusicBrainz, the town's name
 //  The whole site sits behind Cloudflare Access (a code to the person's mail), so none of this is open to anyone else.
@@ -26,6 +28,24 @@ function target(u, local) {
   return t;
 }
 const bad = (code, msg) => new Response(JSON.stringify({ error: msg }), { status: code, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+
+// 0.1.75: the address a station's redirects end at, so the sound and the meters' copy go to the same server
+async function where(req, t, local) {
+  let at = t;
+  for (let hop = 0; hop < 5; hop++) {
+    const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 6000);
+    let r;
+    try { r = await fetch(at.toString(), { headers: { 'User-Agent': UA, 'Icy-MetaData': '0', Accept: '*/*' }, redirect: 'manual', signal: ac.signal }); }
+    finally { clearTimeout(timer); }
+    const next = r.status >= 300 && r.status < 400 ? r.headers.get('location') : null;
+    try { r.body && r.body.cancel(); } catch (_) {}
+    ac.abort();
+    if (!next) break;
+    const n = target(new URL(next, at).toString(), local); if (!n) break;
+    at = n;
+  }
+  return new Response(JSON.stringify({ url: at.toString() }), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+}
 
 async function stream(req, t) {
   const r = await fetch(t.toString(), { headers: { 'User-Agent': UA, 'Icy-MetaData': '0', Accept: '*/*' }, redirect: 'follow', signal: req.signal });
@@ -89,6 +109,7 @@ export default {
     try {
       if (url.pathname === '/api/stream') return await stream(req, t);
       if (url.pathname === '/api/icy') return await icy(req, t);
+      if (url.pathname === '/api/where') return await where(req, t, !!(env && env.DEV_LOCAL));
       if (url.pathname === '/api/get') return await get(req, t);
     } catch (e) { return bad(502, String(e && e.message || e).slice(0, 120)); }
     return bad(404, 'no such thing');

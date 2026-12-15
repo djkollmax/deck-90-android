@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.75
+
+- iPhone (web): the VU and the spectrum in time on every station, measured against real stations (the player's sound
+  through an analyser in Chromium, cross-correlated with the meters): before, the same station came out right on one
+  tuning and a second or several off on the next. Three causes, three fixes:
+  - StreamTheWorld (Aspen, Metro, La 100) sends each listener to one of its servers, and the sound and the copy landed
+    on different ones. The worker's new /api/where follows the redirects by hand, and both go to the same server.
+  - Stations that send a burst of what they played (Vorterix: some 20 s) start it at steps: a copy asked for a second or
+    two after the sound could start a step apart (4.4 s, measured). The copy is now asked for with the sound (Tap.early),
+    and waits while the sound starts.
+  - The 0.1.65 corrector moved the copy at the start, while the player was still in the burst; it waits now until the
+    player is 6 s into the copy. And when the copy does start later, its place counts from each one's first bytes.
+  After: 0.0–0.2 s on Aspen, Metro, La 100, Vorterix, 80s80s, RADIO BOB! and Radio Swiss Classic, with an odd ~1 s
+  now and then on StreamTheWorld (VU · SINCRONÍA is there for it).
+
 ## 0.1.74
 
 - iPhone (web): MENÚ → AIRPLAY opens the iPhone's list of devices from the playing element

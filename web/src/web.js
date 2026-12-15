@@ -195,6 +195,8 @@
   const P = { ctx: null, g: new Audio(), plain: new Audio(), use: null, want: 0, playing: false, buffering: false, startedAt: 0, nodes: null, wireless: false };
   // 0.1.74: AirPlay: the iPhone says when the sound goes to another device, and the meters wait for it there (Tap's lag)
   const AIRPLAY_LAG = 2.0, LAGS = ['auto', 0.2, 0.4, 0.7, 1, 1.5, 2, 2.5];
+  // 0.1.75: when the player's first sound arrived (its first progress or metadata), for the copy's place in its time
+  for (const el of [P.g, P.plain]) for (const ev of ['progress', 'loadedmetadata', 'canplay']) el.addEventListener(ev, () => { if (el === P.use && !P.firstData && P.srcAt) P.firstData = now(); });
   for (const el of [P.g, P.plain]) {
     el.setAttribute('x-webkit-airplay', 'allow');
     el.addEventListener('webkitcurrentplaybacktargetiswireless', () => {
@@ -259,7 +261,10 @@
     if (!plain) graph();
     Tap.stop();
     if (P.ctx && P.ctx.state !== 'running') P.ctx.resume().catch(() => {});
-    a.src = url; P.srcAt = now();
+    a.src = url; P.srcAt = now(); P.firstData = 0;
+    // 0.1.75: the meters' copy asked for at the same moment as the sound: stations that send a burst of what they
+    // played (Vorterix: some 20 s) start it at steps, and a copy asked a second or two later could start a step apart
+    if (plain && K.mode === 'radio' && K.tap !== false && document.visibilityState === 'visible' && /^\/api\/stream\?u=/.test(url)) Tap.early(url);
     const my = ++P.want;
     return new Promise(res => {
       let done = false;
@@ -297,7 +302,7 @@
     if (dog.quiet >= 8 && radioUrl) {
       log('watchdog: Web Audio silent 8 s, ctx', P.ctx.state, '→ plain'); dog.quiet = 0;
       P.graphOff = true; const u = radioUrl, st = current();
-      start(viaWorker(u), true).then(ok => { if (ok && st) played(st, u); });
+      start(viaWorker(radioEdge || u), true).then(ok => { if (ok && st) played(st, u); });
       toast('VU · este equipo no deja medir el sonido de la radio por Web Audio: sigue sonando, y el VU sale de una copia del stream', 5000);
     }
   }, 1000);
@@ -320,8 +325,21 @@
     return url.replace(/^http:/i, 'https:').replace(/(\/(?:(?:mellow|rock|global|world)-)?)flac\b/i, '$1aac-320');
   }
   const viaWorker = url => WORKER && !RB.isHls(url) ? '/api/stream?u=' + enc(url) : url;
+  // 0.1.75: a station that sends each listener to one of its servers (StreamTheWorld: Aspen, Metro, La 100…): the server
+  // asked for once, and the sound and the meters' copy both go there. Two listeners on two servers heard the radio up to
+  // a couple of seconds apart, and the iPhone's VU ran ahead or behind. Any other address goes as it is
+  const REDIRECTS = /\/livestream-redirect\/|\.pls(\?|$)|\/listen\.(pls|m3u)(\?|$)/i;
+  async function edge(u) {
+    if (!WORKER || RB.isHls(u) || !REDIRECTS.test(u)) return u;
+    try {
+      const r = await fetch('/api/where?u=' + enc(u), { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+      const o = r.ok ? await r.json() : null;
+      if (o && o.url && /^https?:/i.test(o.url)) { if (o.url !== u) log('edge', short(u), '→', short(o.url)); return o.url; }
+    } catch (e) { log('edge', e.name); }
+    return u;
+  }
   const failed = {};
-  let radioTry = 0, radioUrl = '', radioCodec = { codec: '', bitrate: 0 }, playingSince = 0, retried = '', reTries = 0;
+  let radioEdge = '', radioTry = 0, radioUrl = '', radioCodec = { codec: '', bitrate: 0 }, playingSince = 0, retried = '', reTries = 0;
   async function addresses(st) {
     const key = stKey(st), bad = failed[key]; delete failed[key];
     let list = [K.url[key], st.url].filter(Boolean).map(rpFallback);
@@ -338,11 +356,12 @@
   // an address through the site's worker; an https one the worker couldn't reach (a port it doesn't go to) straight,
   // without the meters
   async function attempt(u) {
-    if (await start(viaWorker(u), RB.isHls(u) || P.graphOff)) return true;
+    const e = await edge(u); radioEdge = e;
+    if (await start(viaWorker(e), RB.isHls(u) || P.graphOff)) return true;
     return WORKER && !RB.isHls(u) && /^https:/i.test(u) && Now.error !== 'TOUCH' && await start(u, true);
   }
   async function playStation(st) {
-    const my = ++radioTry; Now.song = ''; Now.quality = ''; Now.error = ''; radioUrl = ''; P.buffering = true; P.playing = false;
+    const my = ++radioTry; Now.song = ''; Now.quality = ''; Now.error = ''; radioUrl = ''; radioEdge = ''; P.buffering = true; P.playing = false;
     icySeen = ''; icyTrack = null;
     const key = stKey(st);
     // the address that played last plays at once (still inside the touch: iOS lets it start)
@@ -1206,7 +1225,13 @@
       const rd = res.body.getReader(); let pend = new Uint8Array(0), frames = [], prev = null, dur = 0, firstAt = 0, got = 0;
       while (run === r) {
         const { done, value } = await rd.read(); if (done) break;
-        if (!firstAt) { firstAt = now(); } got += value.length;
+        if (!firstAt) {
+          firstAt = now();
+          // 0.1.75: the copy's start in the player's time from when each got its first bytes, not from when each was
+          // asked for: a slow answer (a redirect, a far server) on one of the two put the meters a second or two off
+          if (r.live && P.firstData && P.firstData >= P.srcAt) { const was = r.at0; r.at0 = Math.max(0, (firstAt - P.firstData) / 1000); r.firstSync = true; log('tap first bytes', was.toFixed(2), '→', r.at0.toFixed(2)); }
+        }
+        got += value.length;
         if (!r.burst && now() - firstAt > 300) r.burst = Math.max(0, got / Math.max(1, r.byteRate || 16000) - 0.3);   // what came at once: the server's buffer
         const b = new Uint8Array(pend.length + value.length); b.set(pend); b.set(value, pend.length);
         let i = 0;
@@ -1260,7 +1285,9 @@
       const e = r.entries;
       // out of what's measured (the player stalled a while, a burst unlike the copy's): the nearest end, and the copy's
       // time moved there so it follows from then on
-      if (r.live && (t > e[e.length - 1].t + 0.5 || t < e[0].t - 0.5) && e[e.length - 1].t - e[0].t > 2) {
+      // (0.1.75: only well into the copy: at the start the player is still in what came before the copy's first
+      // bytes, and moving then put the meters seconds ahead on stations that send a big burst: Aspen, Metro, La 100)
+      if (r.live && (a.currentTime - r.at0 > 6) && (t > e[e.length - 1].t + 0.5 || t < e[0].t - 0.5) && e[e.length - 1].t - e[0].t > 2) {
         const to = t > e[e.length - 1].t ? e[e.length - 1].t - 0.3 : e[0].t + 0.3; r.shift += to - t; t = to; r.moved++;
       }
       t -= lag();                                               // what's heard now (0.1.74), after the copy is kept in time
@@ -1274,18 +1301,20 @@
       let key = '', url = '', live = false, kind = '';
       if (want && K.mode === 'radio' && radioUrl && !RB.isHls(radioUrl)) {
         // Radio Paradise's FLAC (Ogg) can't be cut in pieces here: its AAC 320, the same mix, for the meters
-        const u = RB.rpChannel(radioUrl) >= 0 && /flac/i.test(radioUrl) ? radioUrl.replace(/^http:/i, 'https:').replace(/(\/(?:(?:mellow|rock|global|world)-)?)flac\b/i, '$1aac-320') : radioUrl;
+        const src = radioEdge || radioUrl;   // 0.1.75: the same server as the sound
+        const u = RB.rpChannel(radioUrl) >= 0 && /flac/i.test(radioUrl) ? radioUrl.replace(/^http:/i, 'https:').replace(/(\/(?:(?:mellow|rock|global|world)-)?)flac\b/i, '$1aac-320') : src;
         key = 'r|' + u + '|' + P.srcAt; url = WORKER ? '/api/stream?u=' + enc(u) : u; live = true;
       } else if (want && K.mode === 'server' && Jf.signedIn) {
         const s = jfNowSong(); if (s) { key = 's|' + s.id + '|' + K.jfIndex; url = Jf.tapUrl(s.id); kind = 'mp3'; }
       }
-      if (!key) { if (run) stop(); return; }
+      if (!key) { if (run && !(run.early && run.early === P.srcAt && P.buffering)) stop(); return; }   // (an early copy waits while the sound starts)
       if (!run || run.key !== key) begin(key, url, live, kind);
     }, 1000);
     on(document, 'visibilitychange', () => { if (document.visibilityState !== 'visible') stop(); });
     return {
       stop, on: () => !!run && run.entries.length > 0,
-      say: () => !run ? (P.use === P.plain ? (K.tap === false ? 'apagado en MENÚ' : 'en espera') : 'Web Audio') : run.why ? run.why : run.entries.length + ' medidas · ' + (run.live ? 'en vivo, copia desde ' + run.at0.toFixed(1) + ' s' + (run.moved ? ', corrida ' + run.shift.toFixed(1) + ' s' : '') : 'tema') + (lag() ? ' · ' + lag().toFixed(1) + ' s atrás' + (P.wireless ? ' (AirPlay)' : '') : '') + (at() == null ? ' · fuera de tiempo' : ''),
+      early(url) { const u = decodeURIComponent(url.replace(/^\/api\/stream\?u=/, '')); if (RB.rpChannel(u) >= 0 && /flac/i.test(u)) return; begin('r|' + u + '|' + P.srcAt, url, true, ''); if (run) run.early = P.srcAt; },
+      say: () => !run ? (P.use === P.plain ? (K.tap === false ? 'apagado en MENÚ' : 'en espera') : 'Web Audio') : run.why ? run.why : run.entries.length + ' medidas · ' + (run.live ? 'en vivo, copia desde ' + run.at0.toFixed(2) + ' s' + (run.firstSync ? ' (1.os bytes)' : '') + (run.moved ? ', corrida ' + run.shift.toFixed(1) + ' s' : '') : 'tema') + (lag() ? ' · ' + lag().toFixed(1) + ' s atrás' + (P.wireless ? ' (AirPlay)' : '') : '') + (at() == null ? ' · fuera de tiempo' : ''),
       levels() {
         const i = at(); if (i == null) return '0,0,0,0';
         const e = run.entries[i]; let l = 0, r = 0, n = 0;
