@@ -192,7 +192,19 @@
   const LOG = [];
   const log = (...a) => { const t = new Date(); LOG.push(t.toTimeString().slice(0, 8) + '.' + String(t.getMilliseconds()).padStart(3, '0') + ' ' + a.join(' ')); if (LOG.length > 80) LOG.shift(); };
   const short = u => String(u || '').replace(/^https?:\/\/[^/]+\/api\/stream\?u=/, 'W:').replace(/^data:.*/, 'SILENT').slice(0, 70);
-  const P = { ctx: null, g: new Audio(), plain: new Audio(), use: null, want: 0, playing: false, buffering: false, startedAt: 0, nodes: null };
+  const P = { ctx: null, g: new Audio(), plain: new Audio(), use: null, want: 0, playing: false, buffering: false, startedAt: 0, nodes: null, wireless: false };
+  // 0.1.74: AirPlay: the iPhone says when the sound goes to another device, and the meters wait for it there (Tap's lag)
+  const AIRPLAY_LAG = 2.0, LAGS = ['auto', 0.2, 0.4, 0.7, 1, 1.5, 2, 2.5];
+  for (const el of [P.g, P.plain]) {
+    el.setAttribute('x-webkit-airplay', 'allow');
+    el.addEventListener('webkitcurrentplaybacktargetiswireless', () => {
+      const w = !!el.webkitCurrentPlaybackTargetIsWireless;
+      if (w === P.wireless) return;
+      P.wireless = w; log('airplay', w ? 'on' : 'off');
+      if (K.vuLag == null || K.vuLag === 'auto') toast(w ? 'AIRPLAY · el VU y el espectro esperan 2 s, con la música' : 'ESTE iPHONE · el VU y el espectro, sin esperar');
+      if (typeof airPaint === 'function') airPaint();
+    });
+  }
   // 0.1.64: on the iPhone (and iPad) Safari never lets a stream's sound into Web Audio (WebKit bug 180696, open since 2017:
   // the analysers read zeros and the sound goes mute): everything plays on the plain element there, and the meters come
   // from a copy of the stream decoded apart (Tap, below)
@@ -1237,6 +1249,10 @@
       log('tap', live ? 'live' : 'file', short(url), 'at', r.at0.toFixed(1));
       read(r, url, kind).catch(e => { if (run === r && e.name !== 'AbortError') { r.why = e.message; log('tap', e.name, e.message); setTimeout(() => { if (run === r) run = null; }, 5000); } });
     }
+    // 0.1.74: the meters as late as the sound. AirPlay (to the Volumio, a speaker, the TV) plays the sound about 2 s
+    // after the iPhone gives it, Bluetooth a little: AUTO waits 2 s while it goes by AirPlay and nothing otherwise, or
+    // what's chosen in MENÚ → VU · SINCRONÍA
+    const lag = () => K.vuLag == null || K.vuLag === 'auto' ? (P.wireless ? AIRPLAY_LAG : 0) : +K.vuLag || 0;
     // which measure goes with the player's time
     function at() {
       const r = run, a = P.use; if (!r || !a || !r.entries.length || !isPlaying()) return null;
@@ -1247,6 +1263,7 @@
       if (r.live && (t > e[e.length - 1].t + 0.5 || t < e[0].t - 0.5) && e[e.length - 1].t - e[0].t > 2) {
         const to = t > e[e.length - 1].t ? e[e.length - 1].t - 0.3 : e[0].t + 0.3; r.shift += to - t; t = to; r.moved++;
       }
+      t -= lag();                                               // what's heard now (0.1.74), after the copy is kept in time
       if (t < e[0].t - 0.05 || t > e[e.length - 1].t + 0.5) return null;
       let lo = 0, hi = e.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (e[m].t < t) lo = m + 1; else hi = m; }
       return lo;
@@ -1268,7 +1285,7 @@
     on(document, 'visibilitychange', () => { if (document.visibilityState !== 'visible') stop(); });
     return {
       stop, on: () => !!run && run.entries.length > 0,
-      say: () => !run ? (P.use === P.plain ? (K.tap === false ? 'apagado en MENÚ' : 'en espera') : 'Web Audio') : run.why ? run.why : run.entries.length + ' medidas · ' + (run.live ? 'en vivo, copia desde ' + run.at0.toFixed(1) + ' s' + (run.moved ? ', corrida ' + run.shift.toFixed(1) + ' s' : '') : 'tema') + (at() == null ? ' · fuera de tiempo' : ''),
+      say: () => !run ? (P.use === P.plain ? (K.tap === false ? 'apagado en MENÚ' : 'en espera') : 'Web Audio') : run.why ? run.why : run.entries.length + ' medidas · ' + (run.live ? 'en vivo, copia desde ' + run.at0.toFixed(1) + ' s' + (run.moved ? ', corrida ' + run.shift.toFixed(1) + ' s' : '') : 'tema') + (lag() ? ' · ' + lag().toFixed(1) + ' s atrás' + (P.wireless ? ' (AirPlay)' : '') : '') + (at() == null ? ' · fuera de tiempo' : ''),
       levels() {
         const i = at(); if (i == null) return '0,0,0,0';
         const e = run.entries[i]; let l = 0, r = 0, n = 0;
@@ -1433,6 +1450,17 @@
     } catch (e) { probe.text = 'falló: ' + e.name + ' ' + e.message; }
     probe.busy = false;
   }
+  // what VU · SINCRONÍA says: AUTO (as the sound goes now) or the delay chosen, with where it fits
+  function syncSay() {
+    const v = K.vuLag == null ? 'auto' : K.vuLag;
+    if (v === 'auto') return 'AUTO · ' + (P.wireless ? 'AIRPLAY, ' + AIRPLAY_LAG + ' S' : 'SIN ESPERA');
+    return '+' + String(v).replace('.', ',') + ' S' + (v <= 0.4 ? ' · BLUETOOTH' : v >= 1.5 ? ' · AIRPLAY' : '');
+  }
+  function airPaint() {
+    const a = document.getElementById('menuAirState'), s = document.getElementById('menuSyncState');
+    if (a) a.textContent = P.wireless ? 'SUENA EN OTRO EQUIPO' : 'VOLUMIO, UN PARLANTE, LA TELE';
+    if (s) s.textContent = syncSay();
+  }
   function diagBuild() {
     const card = document.querySelector('#menuBox .menu-card'), even = document.getElementById('menuEven');
     if (!card || !even || document.getElementById('menuDiag')) return;
@@ -1451,6 +1479,22 @@
     box.addEventListener('click', e => { if (e.target === box) close(); });
     document.getElementById('diagClose').addEventListener('click', close);
     document.getElementById('diagCopy').addEventListener('click', () => { const txt = diag(); (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('DIAGNÓSTICO · copiado'), () => toast('DIAGNÓSTICO · sacale una captura')); });
+    // 0.1.74: AIRPLAY (the iPhone's list of devices, from here) and VU · SINCRONÍA (how long the meters wait)
+    if ('webkitShowPlaybackTargetPicker' in HTMLMediaElement.prototype) {
+      const ap = document.createElement('button'); ap.type = 'button'; ap.className = 'menu-go'; ap.id = 'menuAir';
+      ap.innerHTML = 'AIRPLAY <small id="menuAirState">—</small>';
+      b.before(ap);
+      ap.addEventListener('click', () => { try { (P.use || P.plain).webkitShowPlaybackTargetPicker(); } catch (e) { toast('AIRPLAY · ' + e.message); } });
+    }
+    const sy = document.createElement('button'); sy.type = 'button'; sy.className = 'menu-go'; sy.id = 'menuSync';
+    sy.innerHTML = 'VU · SINCRONÍA <small id="menuSyncState">—</small>';
+    b.before(sy);
+    sy.addEventListener('click', () => {
+      const i = LAGS.indexOf(K.vuLag == null ? 'auto' : K.vuLag);
+      K.vuLag = LAGS[(i + 1) % LAGS.length]; save(); airPaint();
+      toast('VU · ' + syncSay() + (K.vuLag === 'auto' ? '' : ' · si va adelantado, uno más; si atrasado, uno menos'));
+    });
+    airPaint();
     const tapPaint = () => { document.getElementById('diagTap').textContent = 'VU EN EL iPHONE: ' + (K.tap === false ? 'APAGADO' : 'PRENDIDO'); };
     tapPaint();
     document.getElementById('diagTap').addEventListener('click', () => { K.tap = K.tap === false; save(); tapPaint(); if (K.tap === false) Tap.stop(); toast(K.tap === false ? 'VU · apagado: no se lee la copia del stream' : 'VU · prendido: el VU y el espectro siguen la radio con la pantalla prendida'); });

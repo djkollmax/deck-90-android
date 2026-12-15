@@ -1,5 +1,14 @@
 # Novedades
 
+## 0.1.74 — 2026-12-15
+
+### Nuevo
+- **iPhone · AIRPLAY** en el MENÚ: abre la lista de equipos del iPhone para mandar el sonido al Volumio, a un parlante
+  o a la tele, sin la compresión extra del Bluetooth.
+- **VU · SINCRONÍA** en el MENÚ: el VU y el espectro esperan al sonido. En AUTO esperan 2 segundos cuando suena por
+  AirPlay y nada en el iPhone. Si con Bluetooth o AirPlay ves que van adelantados o atrasados, tocalo para elegir otra
+  espera (+0,2 s Bluetooth … +2,5 s).
+
 ## 0.1.73 — 2026-12-14
 
 ### Corregido

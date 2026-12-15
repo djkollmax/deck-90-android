@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.74
+
+- iPhone (web): MENÚ → AIRPLAY opens the iPhone's list of devices from the playing element
+  (webkitShowPlaybackTargetPicker; only where Safari has it), to send the sound to the Volumio, a speaker or the TV
+  without Bluetooth's second compression. The meters wait for the sound: the Tap's time minus a lag, after the copy is
+  kept in time. AUTO waits 2 s while the sound goes by AirPlay (the elements' webkitcurrentplaybacktargetiswireless,
+  with a word when it changes) and nothing otherwise; MENÚ → VU · SINCRONÍA cycles AUTO, +0.2 s (Bluetooth), +0.4,
+  +0.7, +1, +1.5, +2 (AirPlay) and +2.5 s, kept. DIAGNÓSTICO says the wait. Android's meters already wait for the
+  output, Bluetooth included (Levels' lead, from the renderer).
+
 ## 0.1.73
 
 - iPhone (web): the home-screen app on iOS 26 and later gets a frosted veil over its top from the system (WebKit bug

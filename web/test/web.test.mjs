@@ -249,6 +249,18 @@ test('the iPhone\'s way: the radio plays straight and the VU moves from the copy
   const sp = await until(async () => { const v = (await p2.evaluate(() => Deck90Android.spectrum())).split(',').map(Number); return v.length === 28 ? v : null; }, 8000, 'the spectrum from the copy');
   assert.ok(Math.max(...sp) > -40, String(sp));
   assert.match((await p2.evaluate(() => JSON.parse(Deck90Android.state()))).path, /SAFARI → iPHONE · VU/);
+  // 0.1.74: by AirPlay the meters wait 2 s for the sound (AUTO), and still move; VU · SINCRONÍA chooses another wait
+  assert.match(await p2.evaluate(() => document.getElementById('menuSyncState').textContent), /AUTO · SIN ESPERA/);
+  await p2.evaluate(() => { const w = window.__deck90web; w.P.wireless = true; });
+  assert.match(await p2.evaluate(() => window.__deck90web.Tap.say()), /2\.0 s atrás \(AirPlay\)/);
+  await until(async () => Number((await p2.evaluate(() => Deck90Android.levels())).split(',')[0]) > 0.01, 8000, 'the VU, 2 s later');
+  await p2.evaluate(() => { window.__deck90web.P.wireless = false; menuOpen(); });
+  await p2.click('#menuSync');
+  assert.match(await p2.evaluate(() => document.getElementById('menuSyncState').textContent), /\+0,2 S · BLUETOOTH/);
+  assert.match(await p2.evaluate(() => window.__deck90web.Tap.say()), /0\.2 s atrás/);
+  for (let i = 0; i < 7; i++) await p2.click('#menuSync');                               // round to AUTO again
+  assert.match(await p2.evaluate(() => document.getElementById('menuSyncState').textContent), /AUTO/);
+  await p2.evaluate(() => { const m = document.getElementById('menuBox'); m && m.classList.remove('show'); });
   // what the iPhone can't: said, not done
   await p2.evaluate(() => Deck90Android.eqOn(true));
   assert.equal(JSON.parse(await p2.evaluate(() => Deck90Android.eq())).on, false);
