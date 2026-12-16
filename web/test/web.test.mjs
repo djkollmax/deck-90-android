@@ -239,7 +239,7 @@ test('kept on the phone: a reload comes back where it was (the memory kept, the 
 test('the iPhone\'s way: the radio plays straight and the VU moves from the copy of the stream', async () => {
   const p2 = await page.context().newPage();
   p2.on('pageerror', e => errors.push(e.message));
-  await p2.goto(web.url + '/?ios=1');
+  await p2.goto(web.url + '/?ios=1&vollock=1');      // vollock: the element's volume kept at 1, as the iPhone does
   await p2.waitForFunction(() => window.Deck90Android && window.faceToast);
   await p2.evaluate(() => { Deck90Android.key('mode:radio', false); Deck90Android.key('mem1', false); });
   await until(async () => p2.evaluate(() => { const w = window.__deck90web; return JSON.parse(Deck90Android.state()).playing && w.P.use === w.P.plain; }), 20000, 'playing straight');
@@ -261,6 +261,15 @@ test('the iPhone\'s way: the radio plays straight and the VU moves from the copy
   for (let i = 0; i < 7; i++) await p2.click('#menuSync');                               // round to AUTO again
   assert.match(await p2.evaluate(() => document.getElementById('menuSyncState').textContent), /AUTO/);
   await p2.evaluate(() => { const m = document.getElementById('menuBox'); m && m.classList.remove('show'); });
+  // 0.1.76: VOL on the iPhone: said on the display and in a toast (the phone's own buttons); ATT silences and sounds again
+  await p2.evaluate(() => Deck90Android.key('voldown', false));
+  assert.equal(JSON.parse(await p2.evaluate(() => Deck90Android.state())).flash, 'VOL iPHONE');
+  assert.match(await p2.textContent('#toast'), /botones del costado/);
+  await p2.evaluate(() => Deck90Android.key('att', false));
+  assert.equal(await p2.evaluate(() => window.__deck90web.P.plain.muted), true, 'ATT silences');
+  assert.equal(JSON.parse(await p2.evaluate(() => Deck90Android.state())).flash, 'ATT');
+  await p2.evaluate(() => Deck90Android.key('att', false));
+  assert.equal(await p2.evaluate(() => window.__deck90web.P.plain.muted), false, 'ATT again sounds');
   // what the iPhone can't: said, not done
   await p2.evaluate(() => Deck90Android.eqOn(true));
   assert.equal(JSON.parse(await p2.evaluate(() => Deck90Android.eq())).on, false);

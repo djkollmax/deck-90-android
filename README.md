@@ -274,13 +274,13 @@ un mes por equipo).
 2. **Compartir → Agregar a inicio**. Abrila siempre desde ese ícono (puede pedirte el código una vez más).
 3. La primera vez, tocá cualquier tecla: el iPhone deja sonar una página recién después de un toque.
 
-Tiene la radio (memorias, bandas, SCAN, la búsqueda del mundo, LOC), SERVER, el VU y el espectro, el ecualizador,
-VOLUMEN PAREJO, SLEEP, el clima, Last.fm y ListenBrainz, las tapas de los temas (también en la pantalla bloqueada), y los frentes y looks del display. Las radios pasan por el
+Tiene la radio (memorias, bandas, SCAN, la búsqueda del mundo, LOC), SERVER, el VU y el espectro, ATT, AIRPLAY,
+SLEEP, el clima, Last.fm y ListenBrainz, las tapas de los temas (también en la pantalla bloqueada), y los frentes y looks del display. Las radios pasan por el
 servidor de la página, así suenan también las que no tienen https y se ven en el VU; las HLS suenan directo, sin VU ni
 ecualizador. **SERVER** necesita que tu Jellyfin tenga https: en la PC, `tailscale serve --bg 8096` (una vez) y en el
 iPhone la dirección `https://max-3090.<tu red>.ts.net`, con Tailscale prendido.
 
-Lo que el iPhone no deja: USB, el CD, TEL (la app Música), AUX, CarPlay y Siri. Todo lo que guarda (memorias, el
+Lo que el iPhone no deja: que una página cambie el volumen (VOL lo avisa: se usan los botones del costado; ATT sí silencia), el ecualizador y VOLUMEN PAREJO, USB, el CD, TEL (la app Música), AUX, CarPlay y Siri. En un iPad con iPadOS 26 VOL sí anda. Todo lo que guarda (memorias, el
 permiso del servidor, Last.fm y ListenBrainz) queda solo en ese iPhone. El código está en `web/`: `node web/build.mjs`
 arma el sitio desde el mismo frente de la app y `node --test web/test/web.test.mjs` lo prueba.
 

@@ -33,9 +33,13 @@ const bad = (code, msg) => new Response(JSON.stringify({ error: msg }), { status
 async function where(req, t, local) {
   let at = t;
   for (let hop = 0; hop < 5; hop++) {
-    const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 6000);
+    // 0.1.76: past the first hop the address found is already a server; one slow to answer its own stream (StreamTheWorld's
+    // edges take 1-3 s) is that server, not a failure: the lookup used to run out of time and the sound and the copy
+    // went to two different edges
+    const ac = new AbortController(), timer = setTimeout(() => ac.abort(), hop ? 2500 : 4000);
     let r;
     try { r = await fetch(at.toString(), { headers: { 'User-Agent': UA, 'Icy-MetaData': '0', Accept: '*/*' }, redirect: 'manual', signal: ac.signal }); }
+    catch (e) { if (hop) break; throw e; }
     finally { clearTimeout(timer); }
     const next = r.status >= 300 && r.status < 400 ? r.headers.get('location') : null;
     try { r.body && r.body.cancel(); } catch (_) {}

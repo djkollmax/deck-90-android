@@ -243,7 +243,7 @@
     const kS = ctx.createBiquadFilter(), kH = ctx.createBiquadFilter(), kSplit = ctx.createChannelSplitter(2), kL = ctx.createAnalyser(), kR = ctx.createAnalyser();
     kS.type = 'highshelf'; kS.frequency.value = 1681; kS.gain.value = 4; kH.type = 'highpass'; kH.frequency.value = 38; kH.Q.value = 0.5; kL.fftSize = kR.fftSize = 16384;
     lim.connect(kS); kS.connect(kH); kH.connect(kSplit); kSplit.connect(kL, 0); kSplit.connect(kR, 1);
-    vol.gain.value = K.vol;
+    vol.gain.value = K.muted ? 0 : K.vol;
     P.nodes = { pre, eq, lim, even, vol, fade, aL, aR, aMix, kL, kR, bufL: new Float32Array(8192), bufR: new Float32Array(8192), spec: new Float32Array(2048), kb: new Float32Array(16384) };
     on(ctx, 'statechange', () => { log('ctx', ctx.state); if (ctx.state !== 'running' && P.playing && P.use === P.g) ctx.resume().catch(e => log('ctx resume', e.name)); });
     eqApply(true);
@@ -262,6 +262,7 @@
     Tap.stop();
     if (P.ctx && P.ctx.state !== 'running') P.ctx.resume().catch(() => {});
     a.src = url; P.srcAt = now(); P.firstData = 0;
+    if (plain) plainVol();
     // 0.1.75: the meters' copy asked for at the same moment as the sound: stations that send a burst of what they
     // played (Vorterix: some 20 s) start it at steps, and a copy asked a second or two later could start a step apart
     if (plain && K.mode === 'radio' && K.tap !== false && document.visibilityState === 'visible' && /^\/api\/stream\?u=/.test(url)) Tap.early(url);
@@ -538,7 +539,7 @@
 
   // ═══ SLEEP (Sleep.kt): 15 → 30 → 60 → 90 → off; the last 10 s fade out ═══
   const SLEEP = { steps: [15, 30, 60, 90], at: 0, chosen: 0, t: 0 };
-  function fadeTo(v) { if (P.nodes) ramp(P.nodes.fade.gain, v, 0.02); else if (P.use) P.use.volume = v; }
+  function fadeTo(v) { P.fadeV = v; if (P.nodes) ramp(P.nodes.fade.gain, v, 0.02); plainVol(); }
   function sleepStep() {
     const next = !SLEEP.at ? 15 : SLEEP.steps[SLEEP.steps.indexOf(SLEEP.chosen) + 1] || 0;
     clearInterval(SLEEP.t); fadeTo(1);
@@ -554,13 +555,27 @@
   const sleepLeft = () => SLEEP.at ? Math.max(1, Math.ceil((SLEEP.at - now()) / 60000)) : 0;
   function sleepCancel() { clearInterval(SLEEP.t); if (SLEEP.at) fadeTo(1); SLEEP.at = 0; SLEEP.chosen = 0; }
 
-  // ═══ THE VOLUME: the page's own (the iPhone's buttons are the phone's); on the graph only ═══
+  // ═══ THE VOLUME: the page's own. On the graph, its gain; on the plain element (all of the iPhone's sound), the
+  //  element's: ATT (muted) works everywhere, the level only where the browser lets a page set it (an iPad with
+  //  iPadOS 26, a computer). 0.1.76: the iPhone keeps an element's volume at 1 whatever a page says (Safari's
+  //  :volume-locked): VOL says so on the display and ATT still silences ═══
+  const VOL_LOCKED = /[?&]vollock=1\b/.test(location.search) || (() => { try { const t = document.createElement('audio'); t.volume = 0.5; return Math.abs(t.volume - 0.5) > 0.01; } catch (_) { return true; } })();
+  K.muted = false;   // ATT is for now: a restart sounds
+  P.fadeV = 1;
+  function plainVol() {
+    P.plain.muted = !!K.muted; if (!P.graphOff) P.g.muted = false;
+    if (!VOL_LOCKED) try { P.plain.volume = Math.max(0, Math.min(1, K.vol * P.fadeV)); } catch (_) {}
+  }
   function volume(d) {
-    if (P.graphOff) { toast('VOLUMEN · en el iPhone, con sus botones (Safari no deja que una página cambie el volumen)'); return; }
-    if (d === 'att') K.muted = !K.muted; else { K.muted = false; K.vol = Math.min(1, Math.max(0, Math.round((K.vol + d) * 100) / 100)); }
-    save(); if (P.nodes) ramp(P.nodes.vol.gain, K.muted ? 0 : K.vol);
+    if (d === 'att') K.muted = !K.muted;
+    else if (P.graphOff && VOL_LOCKED) {
+      if (K.muted) { K.muted = false; plainVol(); }
+      flashSet('VOL iPHONE');
+      toast('VOLUMEN · el iPhone no deja que una página cambie el volumen: con los botones del costado. ATT sí silencia desde acá', 3500);
+      return;
+    } else { K.muted = false; K.vol = Math.min(1, Math.max(0, Math.round((K.vol + d) * 100) / 100)); }
+    save(); if (P.nodes) ramp(P.nodes.vol.gain, K.muted ? 0 : K.vol); plainVol();
     flashSet(K.muted ? 'ATT' : 'VOL ' + Math.round(K.vol * 100));
-    if (P.use === P.plain) toast('VOLUMEN · esta radio suena directo: el volumen, con los botones del iPhone');
   }
 
   // ═══ THE EQUALIZER (Eq.kt, the PC's DE-90) ═══
@@ -1186,6 +1201,13 @@
       return { len: Math.floor(samples / 8 * br / sr) + pad, samples, sr, br };
     }
     function stop() { if (run) { try { run.ac.abort(); } catch (_) {} run = null; } }
+    // 0.1.75: the copy's start in the player's time from when each got its first bytes. 0.1.76: also when the copy's came
+    // first (the player's start was slower): then the copy began before the player, and its time runs ahead of the
+    // player's (it was clamped at 0, and 1.FM Country's meters went 3.5 s late)
+    function firstSync(r) {
+      if (!r || !r.live || r.firstSync || !r.firstAt || !(P.firstData && P.firstData >= P.srcAt) || r.key.split('|').pop() !== String(P.srcAt)) return;
+      const was = r.at0; r.at0 = (r.firstAt - P.firstData) / 1000; r.firstSync = true; log('tap first bytes', was.toFixed(2), '→', r.at0.toFixed(2));
+    }
     // the measures of a decoded piece, appended at its time in the stream
     function measure(r, buf, t0) {
       const L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L, rate = buf.sampleRate;
@@ -1227,9 +1249,7 @@
         const { done, value } = await rd.read(); if (done) break;
         if (!firstAt) {
           firstAt = now();
-          // 0.1.75: the copy's start in the player's time from when each got its first bytes, not from when each was
-          // asked for: a slow answer (a redirect, a far server) on one of the two put the meters a second or two off
-          if (r.live && P.firstData && P.firstData >= P.srcAt) { const was = r.at0; r.at0 = Math.max(0, (firstAt - P.firstData) / 1000); r.firstSync = true; log('tap first bytes', was.toFixed(2), '→', r.at0.toFixed(2)); }
+          r.firstAt = firstAt; firstSync(r);
         }
         got += value.length;
         if (!r.burst && now() - firstAt > 300) r.burst = Math.max(0, got / Math.max(1, r.byteRate || 16000) - 0.3);   // what came at once: the server's buffer
@@ -1281,6 +1301,7 @@
     // which measure goes with the player's time
     function at() {
       const r = run, a = P.use; if (!r || !a || !r.entries.length || !isPlaying()) return null;
+      if (!r.firstSync) firstSync(r);
       let t = r.live ? a.currentTime - r.at0 + r.shift : a.currentTime;
       const e = r.entries;
       // out of what's measured (the player stalled a while, a burst unlike the copy's): the nearest end, and the copy's

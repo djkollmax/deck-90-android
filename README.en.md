@@ -278,13 +278,13 @@ It's protected: only the allowed email gets in, with a code Cloudflare sends (go
 2. **Share → Add to Home Screen**. Always open it from that icon (it may ask for the code once more).
 3. The first time, touch any key: the iPhone lets a page play sound only after a touch.
 
-It has the radio (memories, bands, SCAN, the world search, LOC), SERVER, the VU and the spectrum, the equalizer, EVEN
-LEVEL, SLEEP, the weather, Last.fm and ListenBrainz, the songs' covers (on the lock screen too), and the display's fronts and looks. Stations go through the page's
+It has the radio (memories, bands, SCAN, the world search, LOC), SERVER, the VU and the spectrum, ATT, AIRPLAY,
+SLEEP, the weather, Last.fm and ListenBrainz, the songs' covers (on the lock screen too), and the display's fronts and looks. Stations go through the page's
 own server, so those without https play too and show on the VU; HLS stations play straight, without the VU or the
 equalizer. **SERVER** needs your Jellyfin on https: on the PC, `tailscale serve --bg 8096` (once), and on the iPhone the
 address `https://max-3090.<your tailnet>.ts.net`, with Tailscale on.
 
-What the iPhone doesn't allow: USB, the CD, TEL (the Music app), AUX, CarPlay and Siri. Everything kept (memories, the
+What the iPhone doesn't allow: a page setting the volume (VOL says so: the side buttons do it; ATT does mute), the equalizer and EVEN LEVEL, USB, the CD, TEL (the Music app), AUX, CarPlay and Siri. On an iPad with iPadOS 26, VOL works. Everything kept (memories, the
 server's permission, Last.fm and ListenBrainz) stays on that iPhone only. The code is in `web/`: `node web/build.mjs`
 builds the site from the app's own face and `node --test web/test/web.test.mjs` tests it.
 

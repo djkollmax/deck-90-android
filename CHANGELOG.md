@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.76
+
+- iPhone (web): VOL did nothing there but a toast: Safari keeps a page's audio element at full volume on the iPhone
+  (its :volume-locked), and the iPhone's sound all plays on that element. VOL now says so on the display (VOL iPHONE)
+  and in the toast, and ATT really silences and sounds again (the element's muted, which the iPhone does honour).
+  Where the browser lets a page set the volume (an iPad with iPadOS 26, a computer) the plain element follows VOL and
+  SLEEP's fade too. ATT no longer outlives a restart. README: the iPhone has neither the equalizer nor EVEN LEVEL.
+- iPhone (web): the meters' sync, measured again on 16 real stations: two more causes fixed.
+  - The worker's /api/where gave up on StreamTheWorld when the edge was slow to answer its own stream (1-3 s), and the
+    sound and the copy went to different edges again (Rock & Pop: 3.4 s off). Past the first hop, a slow answer is
+    taken as the server found.
+  - When the copy got its first bytes before the player did, its start was clamped at 0 and the meters ran late
+    (1.FM Country: 3.5 s). The copy's place counts from the first bytes either way now, also when the player's arrive
+    after the copy's.
+  After: every station measured within 0.2 s (Aspen, 80s80s, Metro, Rock & Pop, La 100, Vorterix, 1.FM Country,
+  RADIO BOB!, Left Coast, Radio Swiss Classic and Jazz).
+
 ## 0.1.75
 
 - iPhone (web): the VU and the spectrum in time on every station, measured against real stations (the player's sound
