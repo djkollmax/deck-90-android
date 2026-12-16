@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.78
+
+- iPhone (web): SONIDO DECK 90 went quiet some seconds after the screen turned itself off (Damián's iPhone): the iPhone
+  stops the page when it locks, nothing of it runs to hand the sound back to the <audio>, and the context played only
+  what was already decoded. While Deck 90 sounds, the screen is kept on (Screen Wake Lock), the menu says to turn it
+  off for listening locked, and if the iPhone paused the <audio> meanwhile it's played again on the hand-off.
+  DIAGNÓSTICO's log now says when the page went out of sight and back, and how long the iPhone kept it stopped.
+
 ## 0.1.77
 
 - iPhone (web): MENÚ → SONIDO DECK 90 (off at first). With it on and the face in sight, the radio sounds from Deck 90's

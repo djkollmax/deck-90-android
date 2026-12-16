@@ -1404,14 +1404,24 @@
       if (out.length === 1) out.push(out[0]);
       return out;
     }
+    // 0.1.78: the screen kept on while Deck 90 sounds: when the iPhone locks it, the page stops at once (nothing of it
+    // runs to hand the sound to the <audio>), and the radio went on only for what was already decoded, then quiet
+    let wake = null;
+    function wakeOn() {
+      if (wake || !navigator.wakeLock) return;
+      navigator.wakeLock.request('screen').then(w => { if (!run) { w.release().catch(() => {}); return; } wake = w; log('own', 'pantalla prendida'); w.addEventListener('release', () => { if (wake === w) wake = null; }); }, e => log('own', 'pantalla: ' + e.name));
+    }
+    function wakeOff() { const w = wake; wake = null; if (w) w.release().catch(() => {}); }
     function stop(why) {
       const r = run; if (!r) return;
-      run = null; try { r.ac.abort(); } catch (_) {}
+      run = null; wakeOff(); try { r.ac.abort(); } catch (_) {}
       try { if (r.dec && r.dec.state !== 'closed') r.dec.close(); } catch (_) {}
       for (const s of r.srcs) try { s.stop(); } catch (_) {}
       clearTimeout(r.holdT); clearTimeout(r.soundT);
       if (why) { r.why = why; bad[r.key] = now(); log('own', why); }
       plainVol();
+      // the <audio> sounds again: if the iPhone paused it meanwhile, played again (it was playing for the person)
+      if (r.sounding && P.use === P.plain && P.plain.paused && P.playing !== false && Now.power) P.plain.play().catch(e => log('own', 'el <audio> no siguió: ' + e.name));
     }
     // the decoded pieces (about 0.4 s), resampled and placed one after the other on the context's clock
     function flush(r) {
@@ -1426,7 +1436,7 @@
       if (!r.next || r.next < t + 0.02) {                       // the start, or the stream fell behind: some room first
         if (r.next) { r.under++; log('own', 'falta sonido', r.under); }
         r.next = t + (r.next ? 0.8 : 0.35);
-        if (!r.firstStart) { r.firstStart = r.next; r.soundT = setTimeout(() => { if (run === r && P.ctx.state === 'running') { r.sounding = true; log('own', 'suena'); plainVol(); } }, Math.max(0, (r.next - t) * 1000)); }
+        if (!r.firstStart) { r.firstStart = r.next; r.soundT = setTimeout(() => { if (run === r && P.ctx.state === 'running') { r.sounding = true; log('own', 'suena'); plainVol(); wakeOn(); } }, Math.max(0, (r.next - t) * 1000)); }
       }
       const s = ctx.createBufferSource(); s.buffer = buf; s.connect(P.nodes.pre); s.start(r.next); r.next += buf.duration;
       r.srcs.add(s); s.onended = () => r.srcs.delete(s);
@@ -1725,14 +1735,14 @@
       const ow = document.createElement('button'); ow.type = 'button'; ow.className = 'menu-go'; ow.id = 'menuOwn';
       ow.innerHTML = 'SONIDO DECK 90 <small id="menuOwnState">—</small>';
       b.before(ow);
-      const paintOwn = () => { document.getElementById('menuOwnState').textContent = !P.own.can() ? 'ESTE iPHONE NO PUEDE: HACE FALTA iOS 26' : K.own === true ? 'PRENDIDO · VOL, EQ Y VU CON LA PANTALLA PRENDIDA' : 'APAGADO · SUENA DIRECTO'; };
+      const paintOwn = () => { document.getElementById('menuOwnState').textContent = !P.own.can() ? 'ESTE iPHONE NO PUEDE: HACE FALTA iOS 26' : K.own === true ? 'PRENDIDO · LA PANTALLA QUEDA PRENDIDA' : 'APAGADO · SUENA DIRECTO'; };
       paintOwn();
       ow.addEventListener('click', () => {
         if (!P.own.can()) { toast('SONIDO DECK 90 · este iPhone no tiene WebCodecs: hace falta iOS 26', 3500); return; }
         K.own = K.own !== true; save(); paintOwn();
         if (K.own) {
           graph(); if (P.ctx && P.ctx.state !== 'running') P.ctx.resume().catch(() => {});
-          toast('SONIDO DECK 90 · con la pantalla prendida la radio suena por Deck 90: VOL, EQ, VOLUMEN PAREJO y el VU justo. Apagada o por AirPlay, directo, con el volumen del iPhone', 6000);
+          toast('SONIDO DECK 90 · la radio suena por Deck 90 y la pantalla queda prendida: VOL, EQ, VOLUMEN PAREJO y el VU justo. Para escucharla con el iPhone bloqueado, apagalo: bloqueado, el iPhone frena a Deck 90 y la radio se corta', 7000);
         } else { P.own.stop(); toast('SONIDO DECK 90 · apagado: la radio suena directo', 3000); }
       });
     }
@@ -1759,6 +1769,9 @@
   const refit = () => { fitHeight(); for (const ms of [100, 350, 800]) setTimeout(fitHeight, ms); };
   for (const ev of ['resize', 'orientationchange', 'pageshow', 'focus']) on(window, ev, refit);
   on(document, 'visibilitychange', () => { if (document.visibilityState === 'visible') refit(); });
+  // 0.1.78: for DIAGNÓSTICO: when the page went out of sight and back, and how long the iPhone kept it stopped
+  on(document, 'visibilitychange', () => log('pantalla', document.visibilityState === 'visible' ? 'a la vista' : 'oculta'));
+  { let last = now(); setInterval(() => { const t = now(); if (t - last > 3000) log('página detenida', ((t - last) / 1000).toFixed(0) + ' s'); last = t; }, 1000); }
   on(document, 'focusout', refit);
   refit();
 

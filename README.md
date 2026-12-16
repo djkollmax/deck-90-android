@@ -280,7 +280,7 @@ servidor de la página, así suenan también las que no tienen https y se ven en
 ecualizador. **SERVER** necesita que tu Jellyfin tenga https: en la PC, `tailscale serve --bg 8096` (una vez) y en el
 iPhone la dirección `https://max-3090.<tu red>.ts.net`, con Tailscale prendido.
 
-Lo que el iPhone no deja: que una página cambie el volumen (VOL lo avisa: se usan los botones del costado; ATT sí silencia), el ecualizador y VOLUMEN PAREJO, USB, el CD, TEL (la app Música), AUX, CarPlay y Siri. En un iPad con iPadOS 26 VOL sí anda. **MENÚ → SONIDO DECK 90** (apagado de entrada) hace sonar la radio por Deck 90 mientras la pantalla está prendida, y ahí andan VOL, el ecualizador, VOLUMEN PAREJO y el VU justo; con la pantalla apagada o por AirPlay vuelve a sonar directo, con el volumen del iPhone. Necesita iOS 26. Todo lo que guarda (memorias, el
+Lo que el iPhone no deja: que una página cambie el volumen (VOL lo avisa: se usan los botones del costado; ATT sí silencia), el ecualizador y VOLUMEN PAREJO, USB, el CD, TEL (la app Música), AUX, CarPlay y Siri. En un iPad con iPadOS 26 VOL sí anda. **MENÚ → SONIDO DECK 90** (apagado de entrada) hace sonar la radio por Deck 90 mientras la pantalla está prendida, y ahí andan VOL, el ecualizador, VOLUMEN PAREJO y el VU justo; mientras suena así la pantalla queda prendida; por AirPlay vuelve a sonar directo, con el volumen del iPhone, y para escucharla con el iPhone bloqueado hay que apagarlo (bloqueado, el iPhone frena la página). Necesita iOS 26. Todo lo que guarda (memorias, el
 permiso del servidor, Last.fm y ListenBrainz) queda solo en ese iPhone. El código está en `web/`: `node web/build.mjs`
 arma el sitio desde el mismo frente de la app y `node --test web/test/web.test.mjs` lo prueba.
 
