@@ -282,3 +282,41 @@ test('the iPhone\'s way: the radio plays straight and the VU moves from the copy
   await p2.evaluate(() => Deck90Android.key('pwr', false));
   await p2.close();
 });
+
+// 0.1.77: SONIDO DECK 90 (MENÚ): on the iPhone, with the face in sight, the radio from Deck 90's own player (WebCodecs):
+// the <audio> muted under it, VOL, the EQ and the meters on what's heard; out of sight, the <audio> sounds again
+test('SONIDO DECK 90: the iPhone\'s radio through Deck 90, VOL and the EQ working, the <audio> back when hidden', async () => {
+  const p3 = await page.context().newPage();
+  p3.on('pageerror', e => errors.push(e.message));
+  await p3.goto(web.url + '/?ios=1&vollock=1');
+  await p3.waitForFunction(() => window.Deck90Android && window.faceToast);
+  await p3.evaluate(() => menuOpen());
+  assert.match(await p3.textContent('#menuOwnState'), /APAGADO/);
+  await p3.click('#menuOwn');
+  assert.match(await p3.textContent('#menuOwnState'), /PRENDIDO/);
+  await p3.evaluate(() => { const m = document.getElementById('menuBox'); m && m.classList.remove('show'); });
+  await p3.evaluate(() => { Deck90Android.key('mode:radio', false); Deck90Android.key('mem1', false); });
+  await until(async () => p3.evaluate(() => window.__deck90web.P.own.sounding()), 20000, 'Deck 90\'s own sound');
+  const w = () => p3.evaluate(() => { const w = window.__deck90web; return { muted: w.P.plain.muted, playing: !w.P.plain.paused, say: w.P.own.say(), vol: w.P.nodes.vol.gain.value }; });
+  let o = await w();
+  assert.equal(o.muted, true, 'the <audio> muted under it'); assert.equal(o.playing, true, 'and still playing');
+  assert.match(o.say, /SUENA · mp3/);
+  const l = await until(async () => { const v = (await p3.evaluate(() => Deck90Android.levels())).split(',').map(Number); return v[0] > 0.01 ? v : null; }, 8000, 'the VU on what\'s heard');
+  assert.ok(l[2] > 0.001, String(l));
+  assert.match((await p3.evaluate(() => JSON.parse(Deck90Android.state()))).path, /DECK 90 .* kHz/);
+  await p3.evaluate(() => Deck90Android.key('voldown', false));
+  assert.equal(JSON.parse(await p3.evaluate(() => Deck90Android.state())).flash, 'VOL 85');
+  await until(async () => Math.abs((await w()).vol - 0.85) < 0.02, 3000, 'the volume down');
+  await p3.evaluate(() => Deck90Android.eqOn(true));
+  assert.equal(JSON.parse(await p3.evaluate(() => Deck90Android.eq())).on, true, 'the EQ allowed');
+  // out of sight: the <audio> sounds again at once; back, Deck 90 takes it again
+  await p3.evaluate(() => { Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  o = await w(); assert.equal(o.muted, false, 'the <audio> sounds when hidden'); assert.match(o.say, /^directo/);
+  await p3.evaluate(() => { Object.defineProperty(document, 'visibilityState', { get: () => 'visible', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  await until(async () => p3.evaluate(() => window.__deck90web.P.own.sounding()), 15000, 'Deck 90 again');
+  assert.equal((await w()).muted, true);
+  await p3.evaluate(() => Deck90Android.eqOn(false));
+  await p3.evaluate(() => Deck90Android.key('pwr', false));
+  assert.equal((await w()).muted, false, 'off: nothing left muted');
+  await p3.close();
+});

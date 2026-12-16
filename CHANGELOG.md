@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.77
+
+- iPhone (web): MENÚ → SONIDO DECK 90 (off at first). With it on and the face in sight, the radio sounds from Deck 90's
+  own player: the station's stream read by the page, its MP3 or ADTS AAC frames (HE-AAC too) decoded by WebCodecs'
+  AudioDecoder (Safari 26), resampled to the context's rate by a 32-tap windowed sinc that carries on across pieces
+  (no clicks at the joins; 99 dB SNR at 1 kHz, 76 dB at 15 kHz) and played on the context's clock through the graph:
+  VOL, ATT, the EQ, EVEN LEVEL and SLEEP's fade work there, and the meters read what's heard. The <audio> keeps
+  playing the same station muted underneath: out of sight (iOS stops a page's work), by AirPlay, paused, or when this
+  player fails (an unsupported codec, 4 s without sound, no start in 8 s), it sounds again at once, so the lock
+  screen and AirPlay go on as before, with the iPhone's own volume. Tuned with it on, both start together at the
+  same place of the stream. HLS stations and SERVER songs still play straight. Checked on real stations (Aspen,
+  80s80s, Metro, Rock & Pop, La 100, Vorterix, WFMT): sounding in about 2 s, no gaps.
+
 ## 0.1.76
 
 - iPhone (web): VOL did nothing there but a toast: Safari keeps a page's audio element at full volume on the iPhone

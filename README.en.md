@@ -284,7 +284,7 @@ own server, so those without https play too and show on the VU; HLS stations pla
 equalizer. **SERVER** needs your Jellyfin on https: on the PC, `tailscale serve --bg 8096` (once), and on the iPhone the
 address `https://max-3090.<your tailnet>.ts.net`, with Tailscale on.
 
-What the iPhone doesn't allow: a page setting the volume (VOL says so: the side buttons do it; ATT does mute), the equalizer and EVEN LEVEL, USB, the CD, TEL (the Music app), AUX, CarPlay and Siri. On an iPad with iPadOS 26, VOL works. Everything kept (memories, the
+What the iPhone doesn't allow: a page setting the volume (VOL says so: the side buttons do it; ATT does mute), the equalizer and EVEN LEVEL, USB, the CD, TEL (the Music app), AUX, CarPlay and Siri. On an iPad with iPadOS 26, VOL works. **MENÚ → SONIDO DECK 90** (off at first) plays the radio through Deck 90 while the screen is on, and there VOL, the equalizer, EVEN LEVEL and the exact VU work; with the screen off or by AirPlay it plays straight again, with the iPhone's volume. It needs iOS 26. Everything kept (memories, the
 server's permission, Last.fm and ListenBrainz) stays on that iPhone only. The code is in `web/`: `node web/build.mjs`
 builds the site from the app's own face and `node --test web/test/web.test.mjs` tests it.
 
