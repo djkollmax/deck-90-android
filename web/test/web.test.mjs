@@ -320,3 +320,22 @@ test('SONIDO DECK 90: the iPhone\'s radio through Deck 90, VOL and the EQ workin
   assert.equal((await w()).muted, false, 'off: nothing left muted');
   await p3.close();
 });
+
+// 0.1.79 (as deck-90 7.10.51): ads and slogans aren't songs; a station keeps its own address, not a passing one
+test('ads, a station\'s site and its slogans are not songs; a station keeps an address that lasts', async () => {
+  const r = await page.evaluate(() => {
+    const RB = window.__deck90web.RB;
+    return {
+      not: [['AD 4', 'Absolute Radio 80s'], ['STOP ADBREAK 1', 'Absolute Radio 80s'], ['Radio Swiss Jazz - www.radioswissjazz.ch', 'Swiss Jazz'], ['Intense Radio - We love Dance', 'Intense'],
+        ['80s80s Digital Web', '80s80s'], ['Du hörst HIT RADIO FFH', 'HIT RADIO FFH']].map(([t, s]) => RB.notSong(t, s)),
+      songs: [['AC/DC - Back In Black', 'Aspen'], ['will.i.am - Scream & Shout', 'Metro'], ['Kiss - I Was Made For Lovin\' You', 'Kiss FM'], ['Queen - Radio Ga Ga', '80s80s']].map(([t, s]) => RB.notSong(t, s)),
+      urls: RB.parse([{ name: 'FM ASPEN', url: 'http://playerservices.streamtheworld.com/api/livestream-redirect/ASPENAAC', url_resolved: 'http://24503.live.streamtheworld.com/ASPENAAC.aac' },
+        { name: '80s80s Radio', url: 'http://streams.80s80s.de/web/mp3-192/play.m3u', url_resolved: 'http://regiocast.streamabc.net/regc-80s80smweb2517500-mp3-192-1672667?sABC=6o21%230%23&x=1' }]).filter(Boolean).map(f => f.url),
+      kept: RB.stable('https://24493.live.streamtheworld.com:443/ASPENAAC.aac'),
+    };
+  });
+  assert.deepEqual(r.not, [true, true, true, true, true, true]);
+  assert.deepEqual(r.songs, [false, false, false, false]);
+  assert.deepEqual(r.urls, ['http://playerservices.streamtheworld.com/api/livestream-redirect/ASPENAAC', 'http://regiocast.streamabc.net/regc-80s80smweb2517500-mp3-192-1672667']);
+  assert.equal(r.kept, 'https://playerservices.streamtheworld.com/api/livestream-redirect/ASPENAAC.aac');
+});

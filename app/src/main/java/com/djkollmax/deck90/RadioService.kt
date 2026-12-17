@@ -201,7 +201,7 @@ class RadioService : MediaLibraryService() {
             override fun onMetadata(metadata: Metadata) {
                 for (i in 0 until metadata.length()) {
                     val e = metadata.get(i)
-                    if (e is IcyInfo) { Now.song = (e.title ?: "").trim(); Now.changed() }
+                    if (e is IcyInfo) { val t = (e.title ?: "").trim(); Now.song = if (RadioBrowser.notSong(t, radioStation()?.name)) "" else t; Now.changed() }
                 }
             }
             // 0.1.12: the last station of the list (or one tuned from LOCALES) ending by itself: tuned again
@@ -896,7 +896,7 @@ class Resolver(private val store: Store) : ResolvingDataSource.Resolver {
         val bad = failed.remove(key)                                 // what failed last time is tried last
         // 0.1.57: the address that played last first (it's kept only when it isn't the memory's own): a memory whose own
         // address died tried it first every time, seconds of silence before the one that plays
-        val url = (listOfNotNull(store.resolved(st), st.url.ifEmpty { null }).filter { it != bad }.firstOrNull())
+        val url = (listOfNotNull(store.resolved(st), st.url.ifEmpty { null }).map(RadioBrowser::stable).filter { it != bad }.firstOrNull())
             ?: RadioBrowser.find(st.q, st.cc).filter { RadioBrowser.fits(st.q, it.name) }.map { it.url }.firstOrNull { it != bad }   // 0.1.26: that station only
             ?: bad ?: throw IOException("no station found for " + st.q)
         if (url != st.url) store.resolvedSet(st, url)

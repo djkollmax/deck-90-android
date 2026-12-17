@@ -11,7 +11,7 @@ class RadioBrowserTest {
         val found = RadioBrowser.parse("""[
           {"name":"Jazz Uno 128k","url":"http://a/mp3","codec":"MP3","bitrate":128},
           {"name":"Otra radio","url":"http://b","codec":"FLAC","bitrate":0},
-          {"name":"Jazz Uno FLAC","url_resolved":"http://a/flac","url":"http://x","codec":"FLAC","bitrate":0},
+          {"name":"Jazz Uno FLAC","url_resolved":"http://a/flac","url":"http://x/play.pls","codec":"FLAC","bitrate":0},
           {"name":"Jazz Uno","url":"http://a/aac","codec":"AAC","bitrate":192},
           {"name":"","url":"http://nope"},{"name":"Sin dirección","url":"ftp://x"}]""")
         assertEquals(listOf("http://a/mp3", "http://b", "http://a/flac", "http://a/aac"), found.map { it.url })
@@ -138,5 +138,25 @@ class RadioBrowserTest {
         assertEquals(-1, RadioBrowser.rpChannel("http://radioparadise.com.evil.net/flac"))
         assertEquals("Nine Inch Nails - Down In It", RadioBrowser.rpSong("""{"time":129,"artist":"Nine Inch Nails","title":" Down  In It","album":"x"}"""))
         assertEquals(null, RadioBrowser.rpSong("""{"artist":"","title":"x"}"""))
+    }
+
+    // 0.1.79 (as deck-90 7.10.51)
+    @Test fun `the own address of a station is kept, not one StreamTheWorld server or an address with a token`() {
+        val found = RadioBrowser.parse("""[
+          {"name":"FM ASPEN","url":"http://playerservices.streamtheworld.com/api/livestream-redirect/ASPENAAC","url_resolved":"http://24503.live.streamtheworld.com/ASPENAAC.aac","codec":"AAC","bitrate":64},
+          {"name":"80s80s Radio","url":"http://streams.80s80s.de/web/mp3-192/play.m3u","url_resolved":"http://regiocast.streamabc.net/regc-80s80smweb2517500-mp3-192-1672667?sABC=6o21%230%23&amsparams=playerid:","codec":"MP3","bitrate":192}]""")
+        assertEquals(listOf("http://playerservices.streamtheworld.com/api/livestream-redirect/ASPENAAC", "http://regiocast.streamabc.net/regc-80s80smweb2517500-mp3-192-1672667"), found.map { it.url })
+        assertEquals("https://playerservices.streamtheworld.com/api/livestream-redirect/ASPENAAC.aac", RadioBrowser.stable("http://24503.live.streamtheworld.com/ASPENAAC.aac"))
+        assertEquals("http://stream.srg-ssr.ch/m/rsj/aacp_96", RadioBrowser.stable("http://stream.srg-ssr.ch/m/rsj/aacp_96"))
+    }
+
+    @Test fun `ads, the site of a station and its slogans are not songs, the songs are`() {
+        for ((t, st) in listOf("AD 4" to "Absolute Radio 80s", "STOP ADBREAK 1" to "Absolute Radio 80s", "Radio Swiss Jazz - www.radioswissjazz.ch" to "Swiss Jazz",
+                "www.radioswissclassic.ch" to "SwissClassic", "Intense Radio - We love Dance" to "Intense", "80s80s Digital Web" to "80s80s",
+                "Du hörst HIT RADIO FFH" to "HIT RADIO FFH", "Aspen" to "Aspen", "" to "Aspen"))
+            assertTrue(t, RadioBrowser.notSong(t, st))
+        for ((t, st) in listOf("AC/DC - Back In Black" to "Aspen", "will.i.am - Scream & Shout" to "Metro", "Metro Station - Shake It" to "Metro",
+                "Kiss - I Was Made For Lovin' You" to "Kiss FM", "Queen - Radio Ga Ga" to "80s80s", "Commodores - Easy" to "La 100", "Soda Stereo - Ella usó mi cabeza como un revólver" to null))
+            assertFalse(t, RadioBrowser.notSong(t, st))
     }
 }

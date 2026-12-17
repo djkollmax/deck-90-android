@@ -72,6 +72,44 @@ object RadioBrowser {
         return same.sortedByDescending { score(it.codec, it.bitrate) } + rest
     }
 
+    // 0.1.79 (as deck-90 7.10.51): the address kept is the station's own. Radio Browser's url_resolved is where the
+    // station sent its checker the day it checked: one of StreamTheWorld's servers, which come and go (Aspen failed
+    // for days at 24503.live…), or an address with that listener's token (80s80s' ?sABC=…). url_resolved only for a
+    // playlist the player can't open (.pls, .m3u); an address kept from before is made lasting the same way
+    private val STW = Regex("^https?://\\d+\\.live\\.streamtheworld\\.com(?::\\d+)?/([A-Za-z0-9_]+?)(?:_SC)?(\\.(?:aac|mp3))?(?:[?#].*)?$", RegexOption.IGNORE_CASE)
+    private val ABC = Regex("^(https?://[^/?#]*streamabc\\.net/[^?#]+)\\?.*\\bsABC=", RegexOption.IGNORE_CASE)
+    fun stable(u: String): String {
+        STW.find(u)?.let { return "https://playerservices.streamtheworld.com/api/livestream-redirect/" + it.groupValues[1] + it.groupValues[2] }
+        ABC.find(u)?.let { return it.groupValues[1] }
+        return u
+    }
+    fun addr(url: String, resolved: String): String {
+        val list = Regex("\\.(pls|m3u|asx|xspf)(\\?|$)", RegexOption.IGNORE_CASE).containsMatchIn(url) && !Regex("\\.m3u8(\\?|$)", RegexOption.IGNORE_CASE).containsMatchIn(url)
+        return stable(if (url.isEmpty() || list && resolved.isNotEmpty()) resolved else url)
+    }
+
+    // 0.1.79 (as deck-90 7.10.51): what a station sends between its songs isn't a song: its name, an ad's mark ("AD 4",
+    // "STOP ADBREAK 1"), its site ("Radio Swiss Jazz - www.radioswissjazz.ch"), a slogan under its name ("Intense Radio -
+    // We love Dance", "80s80s Digital Web"), "you're listening to…" ("Du hörst HIT RADIO FFH"). They showed as the song
+    // and went to Last.fm. Kiss FM playing Kiss stays a song
+    private fun bare(s: String?): String = java.text.Normalizer.normalize((s ?: "").lowercase(), java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "").replace(Regex("\\b(radio|fm|am|the|la|el)\\b"), "").replace(Regex("[^a-z0-9]"), "")
+    private val AD = Regex("^(stop\\s*)?ad\\s*-?\\s*break\\b|^ads?\\b\\s*\\d*\\s*$|^advert|^commercials?\\b|^(publicidad|tanda|comerciales)\\b|^spot\\s*\\d*\\s*$", RegexOption.IGNORE_CASE)
+    private val HEAR = Regex("^(du h(ö|oe|o)rst|you('| a)?re listening|now on air|est[aá]s escuchando|escuch[aá]s)\\b", RegexOption.IGNORE_CASE)
+    private val SITE = Regex("^(https?://|www\\.)\\S+$", RegexOption.IGNORE_CASE)
+    private val DOMAIN = Regex("^[a-z0-9-]{2,}(\\.[a-z0-9-]{2,})*\\.(com|net|org|info|radio|live|online|stream|fm|de|ch|at|ar|uy|cl|mx|br|es|it|fr|nl|be|uk|co\\.uk|us|ca|au)(/\\S*)?$", RegexOption.IGNORE_CASE)
+    fun notSong(said: String, station: String?): Boolean {
+        val t = said.trim(); if (t.isEmpty()) return true
+        val name = bare(station); val b = bare(t)
+        if (b.isEmpty() || name.isNotEmpty() && b == name) return true
+        if (AD.containsMatchIn(t) || HEAR.containsMatchIn(t)) return true
+        val parts = t.split(Regex("\\s+[-–—|]\\s+")).map { it.trim() }
+        if (parts.any { SITE.matches(it) || DOMAIN.matches(it) }) return true
+        val head = parts[0]
+        return name.length >= 3 && (if (parts.size > 1) bare(head) == name && (Regex("\\b(radio|fm)\\b", RegexOption.IGNORE_CASE).containsMatchIn(head) ||
+            head.equals((station ?: "").trim(), ignoreCase = true)) else b.startsWith(name))
+    }
+
     // 0.1.57: a FLAC stream Radio Browser calls OGG (Naim Radio's flac.flac): its address or its name says so
     fun codecOf(codec: String, url: String, name: String): String =
         if (Regex("^(OGG|UNKNOWN|)$", RegexOption.IGNORE_CASE).matches(codec) &&
@@ -81,7 +119,7 @@ object RadioBrowser {
         val a = JSONArray(text)
         return (0 until a.length()).mapNotNull { i ->
             val o = a.optJSONObject(i) ?: return@mapNotNull null
-            val url = o.optString("url_resolved").ifBlank { o.optString("url") }
+            val url = addr(o.optString("url"), o.optString("url_resolved"))
             val name = o.optString("name").trim()
             val codec = codecOf(o.optString("codec"), url, name)
             // what the player can't play: video, TV. 0.1.26: HLS (playlists of short pieces) plays now

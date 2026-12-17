@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.79
+
+- Android and iPhone (as deck-90 7.10.51, from Damián's PC log): what a radio station sends between its songs is no
+  longer a song (`RadioBrowser.notSong`, `RB.notSong`): its name, an ad's mark ("AD 4", "STOP ADBREAK 1"), its site
+  ("Radio Swiss Jazz - www.radioswissjazz.ch"), a slogan under its name ("Intense Radio - We love Dance", "80s80s
+  Digital Web"), "you're listening to…" ("Du hörst HIT RADIO FFH"). They showed as the song, on the lock screen and
+  in the car, and the ones with an artist went to Last.fm and ListenBrainz. Kiss FM playing Kiss stays a song.
+- A station keeps its own address, not Radio Browser's url_resolved (where it sent the checker the day it checked:
+  one of StreamTheWorld's servers, which come and go, or an address with a listener's token, 80s80s' `?sABC=…`).
+  url_resolved only for a playlist (.pls, .m3u). Addresses kept from before are made lasting when they're used
+  (`stable`: a StreamTheWorld server → its livestream-redirect; streamabc.net without its token).
+
 ## 0.1.78
 
 - iPhone (web): SONIDO DECK 90 went quiet some seconds after the screen turned itself off (Damián's iPhone): the iPhone

@@ -112,6 +112,37 @@
 
   // ═══ RADIO BROWSER (RadioBrowser.kt) ═══
   const RB = {
+    // 0.1.79 (as deck-90 7.10.51): the address kept is the station's own, not where it sent Radio Browser's checker
+    // the day it checked (url_resolved): one of StreamTheWorld's servers, which come and go, or an address with that
+    // listener's token (80s80s' ?sABC=…). url_resolved only for a playlist (.pls, .m3u); kept ones made lasting too
+    stable(u) {
+      u = String(u || '');
+      const e = /^https?:\/\/\d+\.live\.streamtheworld\.com(?::\d+)?\/([A-Za-z0-9_]+?)(?:_SC)?(\.(?:aac|mp3))?(?:[?#].*)?$/i.exec(u);
+      if (e) return 'https://playerservices.streamtheworld.com/api/livestream-redirect/' + e[1] + (e[2] || '');
+      const a = /^(https?:\/\/[^/?#]*streamabc\.net\/[^?#]+)\?.*\bsABC=/i.exec(u);
+      return a ? a[1] : u;
+    },
+    addr(o) {
+      const u = String(o.url || ''), res = String(o.url_resolved || '');
+      const list = /\.(pls|m3u|asx|xspf)(\?|$)/i.test(u) && !/\.m3u8(\?|$)/i.test(u);
+      return this.stable(!u || list && res ? res : u);
+    },
+    // 0.1.79 (as deck-90 7.10.51): what a station sends between its songs isn't a song: its name, an ad's mark ("AD 4",
+    // "STOP ADBREAK 1"), its site ("Radio Swiss Jazz - www.radioswissjazz.ch"), a slogan under its name ("Intense Radio -
+    // We love Dance", "80s80s Digital Web"), "you're listening to…" ("Du hörst HIT RADIO FFH"). Kiss FM playing Kiss stays
+    notSong(t, station) {
+      const bare = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\b(radio|fm|am|the|la|el)\b/g, '').replace(/[^a-z0-9]/g, '');
+      t = String(t || '').trim(); if (!t) return true;
+      const name = bare(station), b = bare(t);
+      if (!b || name && b === name) return true;
+      if (/^(stop\s*)?ad\s*-?\s*break\b|^ads?\b\s*\d*\s*$|^advert|^commercials?\b|^(publicidad|tanda|comerciales)\b|^spot\s*\d*\s*$/i.test(t)) return true;
+      if (/^(du h(ö|oe|o)rst|you('| a)?re listening|now on air|est[aá]s escuchando|escuch[aá]s)\b/i.test(t)) return true;
+      const parts = t.split(/\s+[-–—|]\s+/).map(x => x.trim());
+      const site = x => /^(https?:\/\/|www\.)\S+$/i.test(x) || /^[a-z0-9-]{2,}(\.[a-z0-9-]{2,})*\.(com|net|org|info|radio|live|online|stream|fm|de|ch|at|ar|uy|cl|mx|br|es|it|fr|nl|be|uk|co\.uk|us|ca|au)(\/\S*)?$/i.test(x);
+      if (parts.some(site)) return true;
+      const head = parts[0];
+      return name.length >= 3 && (parts.length > 1 ? bare(head) === name && (/\b(radio|fm)\b/i.test(head) || head.toLowerCase() === String(station || '').trim().toLowerCase()) : b.startsWith(name));
+    },
     known: ['de1', 'de2', 'all'].map(h => 'https://' + h + '.api.radio-browser.info'), hosts: null, good: 0, listAt: 0,
     worth: { FLAC: 20, OPUS: 1.7, 'AAC+': 1.6, AAC: 1.5, OGG: 1.3, MP3: 1 },
     score(codec, kbps) { return (kbps > 0 ? kbps : 64) * (this.worth[String(codec).toUpperCase()] || 1); },
@@ -134,7 +165,7 @@
     },
     parse(a) {
       return (Array.isArray(a) ? a : []).map(o => {
-        const url = o.url_resolved || o.url || '', name = String(o.name || '').trim(), codec = this.codecOf(String(o.codec || ''), url, name);
+        const url = this.addr(o), name = String(o.name || '').trim(), codec = this.codecOf(String(o.codec || ''), url, name);
         if (!name || /H\.?26[45]|VIDEO|MP4V/i.test(codec) || /\b(720p|1080p|tv)\b/i.test(name) || !/^https?:\/\//i.test(url) || url.length >= 600) return null;
         return { name: name.slice(0, 80), url, codec: codec.slice(0, 12), bitrate: o.bitrate | 0, cc: /^[A-Z]{2}$/.test(o.countrycode) ? o.countrycode : '',
           place: String(o.state || '').trim().slice(0, 40), clicks: o.clickcount | 0, hls: o.hls === 1 };
@@ -347,7 +378,7 @@
   let radioEdge = '', radioTry = 0, radioUrl = '', radioCodec = { codec: '', bitrate: 0 }, playingSince = 0, retried = '', reTries = 0;
   async function addresses(st) {
     const key = stKey(st), bad = failed[key]; delete failed[key];
-    let list = [K.url[key], st.url].filter(Boolean).map(rpFallback);
+    let list = [K.url[key], st.url].filter(Boolean).map(u => RB.stable(rpFallback(u)));
     let found = [];
     try { found = (await RB.find(st.q, st.cc)).filter(f => RB.fits(st.q, f.name)); } catch (_) {}
     if (!found.length && /flac/i.test(st.q)) { try { found = (await RB.find(st.q.replace(/\s*flac\s*/i, ' ').trim(), st.cc)).filter(f => RB.fits(st.q.replace(/flac/i, ''), f.name)); } catch (_) {} }
@@ -370,7 +401,7 @@
     icySeen = ''; icyTrack = null;
     const key = stKey(st);
     // the address that played last plays at once (still inside the touch: iOS lets it start)
-    const first = [K.url[key], st.url].filter(Boolean).map(rpFallback).find(u => playable(u, ''));
+    const first = [K.url[key], st.url].filter(Boolean).map(u => RB.stable(rpFallback(u))).find(u => playable(u, ''));
     const tried = new Set();
     if (first) { tried.add(first); if (await attempt(first)) { if (my === radioTry) played(st, first); return; } }
     if (my !== radioTry) return;
@@ -387,7 +418,7 @@
   function played(st, url) {
     radioUrl = url; playingSince = now(); reTries = 0;
     const key = stKey(st);
-    if (url !== st.url) K.url[key] = url; else delete K.url[key];
+    if (url !== st.url) K.url[key] = RB.stable(url); else delete K.url[key];
     save();
     const c = radioCodec[url]; Now.quality = c ? [c.codec === 'FLAC' ? 'FLAC' : c.codec.toUpperCase(), c.codec === 'FLAC' ? '' : c.bitrate || ''].filter(Boolean).join(' ') : '';
     icyAt = 0; icyTick(); media();
@@ -452,7 +483,7 @@
       if (!WORKER || RB.isHls(url)) return;
       const o = await (await get('/api/icy?u=' + enc(url), {}, 9000)).json();
       if (url !== radioUrl) return;
-      if (chan < 0 && typeof o.title === 'string') Now.song = o.title.slice(0, 200);
+      if (chan < 0 && typeof o.title === 'string') { const st = current(); Now.song = RB.notSong(o.title, st && st.name) ? '' : o.title.slice(0, 200); }
       const codec = /flac/i.test(o.type || '') ? 'FLAC' : /aac|mp4/i.test(o.type || '') ? 'AAC' : /mpeg|mp3/i.test(o.type || '') ? 'MP3' : /ogg|opus/i.test(o.type || '') ? 'OGG' : '';
       if (codec) Now.quality = codec === 'FLAC' ? 'FLAC' : codec + (o.br ? ' ' + o.br : '');
       const st = current(); if (st && Now.quality) { K.heard[stKey(st)] = Now.quality; save(); }
