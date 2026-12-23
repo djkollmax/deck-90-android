@@ -39,12 +39,13 @@ jobs:
           if [ -n "$KEYSTORE_B64" ]; then echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/deck90.jks"; echo "DECK90_KEYSTORE=$RUNNER_TEMP/deck90.jks" >> "$GITHUB_ENV"; fi
           # a release signed with any other key couldn't update the one installed: none is published without it
           if [ -z "$KEYSTORE_B64" ] && [ "${{ steps.v.outputs.new }}" = "true" ]; then echo "::error::No signing key in the secrets (DECK90_KEYSTORE_B64): not publishing"; exit 1; fi
-      - name: Tests and APK
+      - name: Tests, lint and APK
         env:
           DECK90_KEYSTORE_PASSWORD: ${{ secrets.DECK90_KEYSTORE_PASSWORD }}
           DECK90_KEY_ALIAS: ${{ secrets.DECK90_KEY_ALIAS }}
           DECK90_KEY_PASSWORD: ${{ secrets.DECK90_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
+        # 0.1.81: Android's lint too: an error of it stops the release (its warnings don't)
+        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleRelease
       - name: Check the signature
         run: |
           apk=app/build/outputs/apk/release/app-release.apk

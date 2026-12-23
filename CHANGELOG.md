@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.81
+
+- media3 1.5.1 → 1.11.2 (a year of its fixes: Android Auto no longer shows a position on a live stream, several
+  ForegroundServiceStartNotAllowedException and notification crashes fixed, HLS fixes). It needs compileSdk 36 and
+  Kotlin 2.2: AGP 8.7.3 → 8.10.1, Kotlin 2.0.21 → 2.2.10, compileSdk 35 → 36 (targetSdk stays 35, so Android treats
+  the app as before). Checked against its release notes: device volume through a MediaController is gone in 1.10,
+  but VOL uses AudioManager; the deprecated forms moved to the new ones (`AudioProcessor.onFlush(StreamMetadata)`,
+  `onPlaybackResumption(…, isForPlayback)`, `AcceptedResultBuilder(session, controller)`), whose defaults still
+  called the old ones.
+- The launcher icon has a monochrome layer (Android 13's themed icons): the cassette in one color.
+- CI runs Android's lint: an error stops the release.
+
 ## 0.1.80
 
 An audit of the Android app (Android lint, the unit tests, the manifest, the WebView, the threads, the car's provider).

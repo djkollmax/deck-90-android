@@ -1,5 +1,14 @@
 # Novedades
 
+## 0.1.81 — 2026-12-23
+
+### Mejorado
+- **El reproductor de la app, actualizado** (Media3, de la versión 1.5 a la 1.11): un año de arreglos de Google para la
+  música en segundo plano, la notificación y Android Auto. En el auto ya no aparece una barra de avance en las radios
+  en vivo.
+- **Ícono con los colores del tema:** en Android 13 o más nuevo, si usás íconos temáticos, el de Deck 90 toma el color
+  de tu fondo de pantalla como los demás.
+
 ## 0.1.80 — 2026-12-23
 
 ### Corregido

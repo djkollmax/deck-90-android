@@ -210,6 +210,6 @@ class EqProcessor : BaseAudioProcessor() {
         out.flip()
     }
 
-    override fun onFlush() { dsp.reset() }
+    override fun onFlush(streamMetadata: androidx.media3.common.audio.AudioProcessor.StreamMetadata) { dsp.reset() }   // 0.1.81: media3 1.11's form
     override fun onReset() { dsp.reset() }
 }

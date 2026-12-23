@@ -28,7 +28,7 @@ README.md) is in that Spanish (README.en.md is its English twin: change both); c
 
 ## Checks
 
-`./gradlew testDebugUnitTest assembleDebug` (needs an Android SDK: `local.properties` with `sdk.dir`). The web version:
+`./gradlew testDebugUnitTest lintDebug assembleDebug` (CI runs the same: a lint error stops the release; needs an Android SDK: `local.properties` with `sdk.dir`). The web version:
 `node web/build.mjs && node --test web/test/web.test.mjs` (Playwright; PW_DIR at a folder with node_modules/playwright). The face can
 be looked at in a browser (face.js stands in for the app when `Deck90Android` isn't there).
 
