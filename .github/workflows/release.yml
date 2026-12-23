@@ -70,9 +70,11 @@ jobs:
         run: |
           node web/build.mjs
           mv web/deck-90-web.zip "web/deck-90-web-$(tr -d '[:space:]' < version.txt).zip"
+      # 0.1.80: Playwright pinned: 1.66.1's Chromium (161) doesn't start an MP3 stream that comes at a station's pace (the
+      # test station, and real radios), and every web test after the first failed. 1.66.0 (Chromium 160) plays it
       - name: Tests
         run: |
-          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i --no-save playwright >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm i --no-save playwright@1.66.0 >/dev/null && npx playwright install --with-deps chromium >/dev/null
           cd "$GITHUB_WORKSPACE" && PW_DIR="$RUNNER_TEMP/pw" node --test web/test/web.test.mjs
       - uses: actions/upload-artifact@v6
         with:

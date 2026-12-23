@@ -9,6 +9,10 @@ An audit of the Android app (Android lint, the unit tests, the manifest, the Web
   stops if a part passes 999.
 - When Android ends the WebView's renderer (short of memory on a long session), the face is made again
   (`onRenderProcessGone`): unanswered, Android ends the whole app with it, and the radio stopped.
+- CI: Playwright pinned to 1.66.0 for the web tests. 1.66.1 (17 Dec) brought Chromium 161, which doesn't start an MP3
+  stream arriving at a station's pace (no content length, ~16 KB/s): it stays at readyState 0 for 40 s and more, where
+  Chromium 159-160 plays in about 2 s. Safari and ExoPlayer aren't affected; Deck 90 for the PC will be when Electron
+  takes that Chromium, unless it's fixed by then.
 - Lint's errors, none of them felt in use: media3's unstable APIs opted in at file level (RadioService, Aux, Ripper),
   and onGetItem's error is `SessionError.ERROR_BAD_VALUE` (the same value; the constant it replaces is deprecated).
 
