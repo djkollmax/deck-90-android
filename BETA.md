@@ -18,4 +18,10 @@ así Deck 90 nunca toma una beta.
 
 ## Qué trae esta beta
 
-(Lo que se está probando, la versión de Deck 90 en la que se basa y qué mirar.)
+Basada en Deck 90 0.1.82.
+
+- **El reproductor nuevo** (Media3 1.11, el de la 0.1.81 con el que no se escuchaba). Probá una radio, una canción del
+  servidor y, si podés, en el auto.
+- **Diagnóstico:** si apretás play y a los 6 segundos no se escucha nada, aparece abajo un cartel que empieza con
+  *BETA · sin sonido* y dice qué está haciendo el reproductor. **Sacale una captura y mandámela**: con eso se ve dónde
+  se pierde el sonido. Fijate también si las agujas del VU se mueven o no.

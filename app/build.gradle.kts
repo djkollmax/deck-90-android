@@ -17,7 +17,7 @@ val betaCode = (project.findProperty("betaCode") as String?)?.toIntOrNull() ?: 1
 
 android {
     namespace = "com.djkollmax.deck90"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.djkollmax.deck90"
@@ -60,7 +60,7 @@ android {
 }
 
 dependencies {
-    val media3 = "1.5.1"   // 0.1.82: 1.11.2 (0.1.81) left the app without sound on Damián's tablet and phone
+    val media3 = "1.11.2"   // Deck 90 Beta: 1.11.2 tried again (0.1.81 had no sound with it; the beta says why)
     implementation("androidx.media3:media3-exoplayer:$media3")
     implementation("androidx.media3:media3-exoplayer-hls:$media3")   // 0.1.26: HLS stations (Delta, Urbana)
     implementation("androidx.media3:media3-session:$media3")
