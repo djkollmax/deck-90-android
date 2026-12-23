@@ -559,7 +559,7 @@ class RadioService : MediaLibraryService() {
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
             val r = super.onConnect(session, controller)
             if (!r.isAccepted) return r
-            return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(r.availableSessionCommands.buildUpon().add(cmdBand).add(cmdCopy).build())
                 .setAvailablePlayerCommands(r.availablePlayerCommands).build()
         }
@@ -826,7 +826,7 @@ class RadioService : MediaLibraryService() {
         }
 
         // the car starts (or "play" on the headphones): the last station heard
-        override fun onPlaybackResumption(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, isForPlayback: Boolean): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
+        override fun onPlaybackResumption(mediaSession: MediaSession, controller: MediaSession.ControllerInfo): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
             Futures.immediateFuture(resume())
         private fun resume(): MediaSession.MediaItemsWithStartPosition {
             if (store.mode == "server" && (Jf.signedIn || Tel.ready)) {

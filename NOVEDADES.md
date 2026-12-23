@@ -1,5 +1,11 @@
 # Novedades
 
+## 0.1.82 — 2026-12-23
+
+### Corregido
+- **Vuelve a sonar.** La 0.1.81 traía una versión nueva del reproductor (Media3) con la que la app no se escuchaba.
+  Volví al reproductor de antes, el que andaba. El ícono con los colores del tema queda.
+
 ## 0.1.81 — 2026-12-23
 
 ### Mejorado

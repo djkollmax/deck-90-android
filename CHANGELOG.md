@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.82
+
+- Back to media3 1.5.1 with 0.1.80's build (AGP 8.7.3, Kotlin 2.0.21, compileSdk 35): with 0.1.81's media3 1.11.2 the
+  app played nothing on Damián's tablet and phone. The cause isn't found yet (it built, the unit tests and lint
+  passed; nothing here plays sound on a device); 1.11 waits until it can be tried on one. 0.1.81's themed icon and
+  lint in CI stay.
+
 ## 0.1.81
 
 - media3 1.5.1 → 1.11.2 (a year of its fixes: Android Auto no longer shows a position on a live stream, several

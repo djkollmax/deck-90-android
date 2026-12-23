@@ -12,7 +12,7 @@ check(vMinor < 1000 && vPatch < 1000) { "version.txt: minor and patch go up to 9
 
 android {
     namespace = "com.djkollmax.deck90"
-    compileSdk = 36
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.djkollmax.deck90"
@@ -51,7 +51,7 @@ android {
 }
 
 dependencies {
-    val media3 = "1.11.2"
+    val media3 = "1.5.1"   // 0.1.82: 1.11.2 (0.1.81) left the app without sound on Damián's tablet and phone
     implementation("androidx.media3:media3-exoplayer:$media3")
     implementation("androidx.media3:media3-exoplayer-hls:$media3")   // 0.1.26: HLS stations (Delta, Urbana)
     implementation("androidx.media3:media3-session:$media3")
