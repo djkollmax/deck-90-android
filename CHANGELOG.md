@@ -10,6 +10,13 @@
   add it to Obtainium (prereleases on, release title `Beta`, APK `beta`).
 - In the Beta only: when the player should sound and nothing is heard for 6 s, a toast says its state, the input
   format, the decoder, the output, the level, the volume and the error (every 30 s at most).
+  Also the sink's and the decoder's errors the player recovers from, the underruns, and whether Android plays any
+  music (AudioPath). MENÚ → REPRODUCTOR · BETA picks the player's chain (MeterRenderers: all of it, without the
+  equalizer, without the meters' tap, media3's own) to find a piece that silences media3 1.11; the Beta closes to
+  build it.
+- PlaybackTest (Robolectric 4.16, media3's helpers): the player as RadioService builds it plays a WAV through the
+  sink to Android's AudioTrack as sound, and an MP3 through the decoder renderer to its end. Android's image for it
+  can be given offline (`-ProbolectricJars=<dir>`).
 
 ## 0.1.82
 

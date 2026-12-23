@@ -56,7 +56,12 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     // only the 64-bit phones and cars: no native code, so this is just a statement of what's tried
-    testOptions { unitTests.isReturnDefaultValues = true }
+    testOptions {
+        unitTests.isReturnDefaultValues = true; unitTests.isIncludeAndroidResources = true
+        // PlaybackTest's Android (Robolectric's android-all): from a folder when one's given (-ProbolectricJars, offline),
+        // else Robolectric downloads it
+        unitTests.all { t -> (project.findProperty("robolectricJars") as String?)?.let { t.systemProperty("robolectric.offline", "true"); t.systemProperty("robolectric.dependency.dir", it) } }
+    }
 }
 
 dependencies {
@@ -73,4 +78,10 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.9.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+    // the player as the app builds it, played on the JVM (PlaybackTest): Robolectric and media3's helpers for it
+    testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("androidx.media3:media3-test-utils-robolectric:$media3")
+    testImplementation("androidx.media3:media3-test-utils:$media3")
+    testImplementation("androidx.test:core:1.6.1")
+    testImplementation("androidx.test.ext:junit:1.2.1")
 }

@@ -84,15 +84,19 @@ class RadioService : MediaLibraryService() {
             if (!::player.isInitialized) return
             val p = player
             val lv = Levels.now().split(",").mapNotNull { it.toFloatOrNull() }.maxOrNull() ?: 0f
-            if (!(p.playWhenReady && (!p.isPlaying || lv < 0.0005f))) { betaSince = 0; return }
+            val chain = store.betaChain                                   // 2 and 3 have no meters' tap: only "not playing" counts
+            if (!(p.playWhenReady && (!p.isPlaying || chain < 2 && lv < 0.0005f))) { betaSince = 0; return }
             val now = System.currentTimeMillis()
             if (betaSince == 0L) { betaSince = now; return }
             if (now - betaSince < 6000 || now - betaToldAt < 30000) return
             betaToldAt = now
             val st = when (p.playbackState) { Player.STATE_IDLE -> "IDLE"; Player.STATE_BUFFERING -> "CARGANDO"; Player.STATE_READY -> "LISTO"; else -> "TERMINÓ" }
-            val text = "BETA · sin sonido · $st · tocando ${p.isPlaying} · supr ${p.playbackSuppressionReason} · entra ${AudioPath.mime.ifEmpty { "—" }} ${AudioPath.inRate}" +
+            val text = "BETA · sin sonido · reproductor ${MeterRenderers.NAMES[chain]} · $st · tocando ${p.isPlaying} · supr ${p.playbackSuppressionReason} · entra ${AudioPath.mime.ifEmpty { "—" }} ${AudioPath.inRate}" +
                 " · deco ${AudioPath.decoder.ifEmpty { "—" }} · sale ${AudioPath.outRate} enc ${AudioPath.outEncoding}${if (AudioPath.offload) " offload" else ""}" +
-                " · nivel $lv · vol ${p.volume} · ${p.playerError?.errorCodeName ?: "sin error"}"
+                " · nivel $lv · vol ${p.volume} · ${p.playerError?.errorCodeName ?: "sin error"}" +
+                " · Android suena ${getSystemService(android.media.AudioManager::class.java)?.isMusicActive}" +
+                " · cortes ${AudioPath.underruns}" + AudioPath.sinkError.let { if (it.isEmpty()) "" else " · salida: $it" } +
+                AudioPath.codecError.let { if (it.isEmpty()) "" else " · deco: $it" }
             android.util.Log.w("Deck90", text)
             android.widget.Toast.makeText(this@RadioService, text, android.widget.Toast.LENGTH_LONG).show()
         }
@@ -182,7 +186,7 @@ class RadioService : MediaLibraryService() {
         val http = DefaultHttpDataSource.Factory().setUserAgent("Deck90-Android/" + BuildConfigInfo.version)
             .setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(10_000).setReadTimeoutMs(15_000)
         val data = ResolvingDataSource.Factory(CdOrDefault.Factory(DefaultDataSource.Factory(this, http)), Resolver(store))   // the CD's own (Cd.kt)
-        player = ExoPlayer.Builder(this, MeterRenderers(this))
+        player = ExoPlayer.Builder(this, MeterRenderers(this, if (BETA) store.betaChain else 0))
             .setMediaSourceFactory(DefaultMediaSourceFactory(data))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
             .setHandleAudioBecomingNoisy(true)
@@ -875,14 +879,25 @@ class RadioService : MediaLibraryService() {
     }
 
     // the player's speakers, with the equalizer (0.1.28: Eq.kt) and then the meters' tap (Levels) in between
-    private class MeterRenderers(context: Context) : DefaultRenderersFactory(context) {
-        override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink =
-            DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(EqProcessor(), TeeAudioProcessor(Levels))).build()
+    // 0.1.83: Deck 90 Beta's chains, to find a piece that silences the player (MENÚ → REPRODUCTOR · BETA): 0 all of it,
+    // 1 without the equalizer, 2 without the meters' tap either, 3 media3's own renderers and sink. Deck 90 is always 0
+    internal class MeterRenderers(context: Context, private val chain: Int = 0) : DefaultRenderersFactory(context) {   // internal: PlaybackTest builds the same player
+        override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink? = when (chain) {
+            0 -> DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(EqProcessor(), TeeAudioProcessor(Levels))).build()
+            1 -> DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(TeeAudioProcessor(Levels))).build()
+            2 -> DefaultAudioSink.Builder(context).build()
+            else -> super.buildAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams)
+        }
 
         override fun buildAudioRenderers(context: Context, extensionRendererMode: Int, mediaCodecSelector: MediaCodecSelector,
             enableDecoderFallback: Boolean, audioSink: AudioSink, eventHandler: Handler, eventListener: AudioRendererEventListener,
             out: ArrayList<Renderer>) {
+            if (chain >= 3) return super.buildAudioRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, audioSink, eventHandler, eventListener, out)
             out.add(TimedAudioRenderer(context, codecAdapterFactory, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, audioSink))
+        }
+
+        companion object {
+            val NAMES = listOf("COMPLETO", "SIN ECUALIZADOR", "SIN EQ NI VÚMETROS", "MEDIA3 SOLO")
         }
     }
 

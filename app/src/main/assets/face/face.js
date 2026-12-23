@@ -1265,8 +1265,14 @@ function srcOpen() {
 })();
 // 0.1.57: VOLUMEN PAREJO's state in MENÚ
 function menuEven() { const s = view || {}; el('menuEvenState').textContent = s.even === false ? 'APAGADO · CADA RADIO CON SU VOLUMEN' : 'PRENDIDO · LAS RADIOS IGUALADAS'; }
+// 0.1.83: Deck 90 Beta's player, to find a piece that silences it (Deck 90 and the iPhone have no app.beta, or say "")
+function menuBeta() {
+  let b = null; try { b = app.beta && app.beta() ? JSON.parse(app.beta()) : null; } catch (_) {}
+  el('menuBeta').hidden = !b;
+  if (b) el('menuBetaState').textContent = (b.chain + 1) + ' DE ' + b.n + ' · ' + b.name + ' · TOCÁ PARA EL SIGUIENTE';
+}
 function menuOpen() {
-  menuEven();
+  menuEven(); menuBeta();
   try { lfmPaint(JSON.parse(app.lfm ? app.lfm() : 'null'), ''); } catch (_) {}
   try { lbzPaint(JSON.parse(app.lbz ? app.lbz() : 'null'), ''); } catch (_) {}
   el('menuBox').classList.add('show');
@@ -1276,6 +1282,7 @@ function menuOpen() {
   el('menuBox').addEventListener('click', e => { if (e.target.id === 'menuBox') el('menuBox').classList.remove('show'); });
   el('menuEq').addEventListener('click', () => { el('menuBox').classList.remove('show'); eqOpen(); });
   el('menuEven').addEventListener('click', () => { app.key('even', false); setTimeout(() => { read(); menuEven(); }, 120); });
+  el('menuBeta').addEventListener('click', () => { app.key('betachain', false); setTimeout(menuBeta, 150); });
   el('lfmGo').addEventListener('click', () => {
     if (!app.lfmBegin) return;
     el('lfmGo').disabled = true; el('lfmMsg').textContent = 'Pidiéndole permiso a Last.fm…';

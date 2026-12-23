@@ -353,6 +353,13 @@ class MainActivity : AppCompatActivity() {
         if (k.startsWith("src:")) { val off = !Now.power; if (off) Now.on(); sourceGo(k.removePrefix("src:"), cycling = off); tap(); return }
         if (k == "usbpick") { usbChoose(); tap(); return }
         // 0.1.57: MENÚ → VOLUMEN PAREJO: the radio's stations brought to one level (RadioService), or each at its own
+        // 0.1.83: Deck 90 Beta: the next player; the Beta closes (its player is made when it starts)
+        if (k == "betachain" && BuildConfig.APPLICATION_ID.endsWith(".beta")) {
+            store.betaChain = (store.betaChain + 1) % RadioService.MeterRenderers.NAMES.size
+            toast("REPRODUCTOR · " + RadioService.MeterRenderers.NAMES[store.betaChain] + " · la Beta se cierra: abrila de nuevo y probá", 3500)
+            main.postDelayed({ stopService(android.content.Intent(this, RadioService::class.java)); finishAffinity(); android.os.Process.killProcess(android.os.Process.myPid()) }, 3000)
+            return
+        }
         if (k == "even") { store.even = !store.even; toast("VOLUMEN PAREJO · " + if (store.even) "las radios suenan parejas" else "cada radio con su volumen"); tap(); refresh(); return }
         if (k == "aux") { if (!Now.power) Now.on(); toAux(); tap(); return }   // 0.1.20: the other apps' music
         if (store.mode == "aux" && Now.power && auxKey(k)) { tap(); return }
@@ -1034,6 +1041,9 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface fun spectrum(): String = if (AuxMeter.on) AuxMeter.spectrumNow() else Levels.spectrumNow()
         @JavascriptInterface fun key(k: String, hold: Boolean) { main.post { this@MainActivity.key(k, hold) } }
         @JavascriptInterface fun version(): String = BuildConfigInfo.version
+        // 0.1.83: Deck 90 Beta's player (MENÚ → REPRODUCTOR · BETA); "" in Deck 90
+        @JavascriptInterface fun beta(): String = if (!BuildConfig.APPLICATION_ID.endsWith(".beta")) "" else
+            JSONObject().put("chain", store.betaChain).put("name", RadioService.MeterRenderers.NAMES[store.betaChain]).put("n", RadioService.MeterRenderers.NAMES.size).toString()
         // 0.1.69: COPIAR: the song, for Spotify's search, on Android's clipboard
         @JavascriptInterface fun copy(text: String) {
             val t = text.take(300)

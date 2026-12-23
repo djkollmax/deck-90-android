@@ -43,6 +43,15 @@ object AudioPath : AnalyticsListener {
     }
     override fun onAudioDisabled(eventTime: AnalyticsListener.EventTime, decoderCounters: androidx.media3.exoplayer.DecoderCounters) { decoder = ""; mime = "" }
 
+    // 0.1.83: what the player gets over without saying (the sink's and the decoder's errors it recovers from, the
+    // underruns), for Deck 90 Beta's diagnosis of silence
+    @Volatile var sinkError = ""; private set
+    @Volatile var codecError = ""; private set
+    @Volatile var underruns = 0; private set
+    override fun onAudioSinkError(eventTime: AnalyticsListener.EventTime, audioSinkError: Exception) { sinkError = (audioSinkError.javaClass.simpleName + ": " + audioSinkError.message).take(160) }
+    override fun onAudioCodecError(eventTime: AnalyticsListener.EventTime, audioCodecError: Exception) { codecError = (audioCodecError.javaClass.simpleName + ": " + audioCodecError.message).take(160) }
+    override fun onAudioUnderrun(eventTime: AnalyticsListener.EventTime, bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) { underruns++ }
+
     // the format's name as the display says it
     fun codecOf(mime: String): String = when (mime.lowercase()) {
         "audio/mp4a-latm", "audio/aac" -> "AAC"; "audio/mpeg" -> "MP3"; "audio/flac" -> "FLAC"; "audio/opus" -> "OPUS"
