@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.80
+
+An audit of the Android app (Android lint, the unit tests, the manifest, the WebView, the threads, the car's provider).
+- versionCode had room for 99 in each part (major·10000 + minor·100 + patch): 0.1.100 would have been 200, the same as
+  0.2.0, and from then on a new version could be lower than the installed one, which Android refuses to install (and
+  Obtainium with it). Now major·1000000 + minor·1000 + patch (0.1.80 is 1080, above 0.1.79's 179), and the build
+  stops if a part passes 999.
+- When Android ends the WebView's renderer (short of memory on a long session), the face is made again
+  (`onRenderProcessGone`): unanswered, Android ends the whole app with it, and the radio stopped.
+- Lint's errors, none of them felt in use: media3's unstable APIs opted in at file level (RadioService, Aux, Ripper),
+  and onGetItem's error is `SessionError.ERROR_BAD_VALUE` (the same value; the constant it replaces is deprecated).
+
 ## 0.1.79
 
 - Android and iPhone (as deck-90 7.10.51, from Damián's PC log): what a radio station sends between its songs is no

@@ -6,6 +6,9 @@ plugins {
 // The version comes from version.txt (one line, e.g. 0.1.0): the release workflow tags and publishes it
 val appVersion = rootProject.file("version.txt").readText().trim()
 val (vMajor, vMinor, vPatch) = appVersion.split(".").map { it.toInt() }
+// 0.1.80: each part has room for 999 (it was 99: 0.1.100 would have been 200, the same as 0.2.0, and from then on a new
+// version could be lower than the installed one, which Android refuses to install). 0.1.80 is 1080, above 0.1.79's 179
+check(vMinor < 1000 && vPatch < 1000) { "version.txt: minor and patch go up to 999" }
 
 android {
     namespace = "com.djkollmax.deck90"
@@ -15,7 +18,7 @@ android {
         applicationId = "com.djkollmax.deck90"
         minSdk = 26
         targetSdk = 35
-        versionCode = vMajor * 10000 + vMinor * 100 + vPatch
+        versionCode = vMajor * 1_000_000 + vMinor * 1000 + vPatch
         versionName = appVersion
     }
 

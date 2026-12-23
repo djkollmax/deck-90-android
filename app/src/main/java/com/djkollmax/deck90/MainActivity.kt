@@ -119,6 +119,13 @@ class MainActivity : AppCompatActivity() {
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = assets.shouldInterceptRequest(request.url)
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true   // the face never leaves
+                // 0.1.80: Android ended the face's renderer (short of memory, on a long session): unanswered, that ends
+                // the whole app, the radio too. The face is made again; the radio (RadioService) goes on
+                override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                    android.util.Log.w("Deck90", "face: its renderer ended (crashed: " + detail.didCrash() + "), made again")
+                    (view.parent as? android.view.ViewGroup)?.removeView(view); runCatching { view.destroy() }
+                    recreate(); return true
+                }
             }
             addJavascriptInterface(Bridge(), "Deck90Android")
         }
@@ -139,7 +146,7 @@ class MainActivity : AppCompatActivity() {
     // the tag over the song: where the songs go
     private fun lfmName() = when { LastFm.signedIn && ListenBrainz.signedIn -> "SCROBBLE"; ListenBrainz.signedIn -> "LISTENBRAINZ"; else -> "LAST.FM" }
     override fun onPause() { web.onPause(); web.pauseTimers(); super.onPause() }
-    override fun onDestroy() { web.destroy(); super.onDestroy() }
+    override fun onDestroy() { runCatching { web.destroy() }; super.onDestroy() }
 
     // 0.1.37: "Ok Google, poné Metro en Deck 90": the Assistant opens the app with what was said; the session finds it
     // (RadioService's said(), Voice.kt), as it does when the car asks

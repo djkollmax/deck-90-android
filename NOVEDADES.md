@@ -1,5 +1,14 @@
 # Novedades
 
+## 0.1.80 — 2026-12-23
+
+### Corregido
+- **Las actualizaciones van a seguir instalándose.** La forma en que la app numeraba sus versiones para Android se
+  iba a trabar en unas semanas (al pasar de la 0.1.99): desde ahí Android podía rechazar la actualización y Obtainium
+  no iba a poder instalarla. Ya está arreglado.
+- **Si Android cierra la pantalla de Deck 90 por falta de memoria** (puede pasar en sesiones muy largas), ahora se
+  vuelve a abrir sola y la radio sigue sonando. Antes se cerraba la app entera y se cortaba la música.
+
 ## 0.1.75 — 2026-12-15
 
 ### Corregido

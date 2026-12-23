@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)   // media3's APIs marked unstable, used knowingly
+
 package com.djkollmax.deck90
 
 import android.app.Notification
