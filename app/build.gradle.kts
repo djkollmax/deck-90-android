@@ -9,6 +9,11 @@ val (vMajor, vMinor, vPatch) = appVersion.split(".").map { it.toInt() }
 // 0.1.80: each part has room for 999 (it was 99: 0.1.100 would have been 200, the same as 0.2.0, and from then on a new
 // version could be lower than the installed one, which Android refuses to install). 0.1.80 is 1080, above 0.1.79's 179
 check(vMinor < 1000 && vPatch < 1000) { "version.txt: minor and patch go up to 999" }
+// 0.1.83: Deck 90 Beta, built with -Pbeta (the beta branch, .github/workflows/beta.yml): its own app beside Deck 90
+// (com.djkollmax.deck90.beta, its own memories and settings), "Deck 90 Beta" with an amber mark, for what's tried
+// before it reaches Deck 90. Its versionCode is its own count (-PbetaCode, the beta workflow's run number)
+val beta = project.hasProperty("beta")
+val betaCode = (project.findProperty("betaCode") as String?)?.toIntOrNull() ?: 1
 
 android {
     namespace = "com.djkollmax.deck90"
@@ -18,9 +23,13 @@ android {
         applicationId = "com.djkollmax.deck90"
         minSdk = 26
         targetSdk = 35
-        versionCode = vMajor * 1_000_000 + vMinor * 1000 + vPatch
+        versionCode = if (beta) betaCode else vMajor * 1_000_000 + vMinor * 1000 + vPatch
         versionName = appVersion
+        if (beta) { applicationIdSuffix = ".beta"; versionNameSuffix = "-beta.$betaCode" }
+        manifestPlaceholders["appLabel"] = if (beta) "Deck 90 Beta" else "Deck 90"
+        resValue("color", "deck90_mark", if (beta) "#FFFFB547" else "#FF7FF6E6")   // the icon's mark: aqua, amber for the Beta
     }
+    buildFeatures { buildConfig = true }   // 0.1.83: BuildConfig.APPLICATION_ID (the car's pictures' address, per app)
 
     // Release builds are signed with the key in the repository's secrets (see .github/workflows/release.yml);
     // without it (a local build) the release falls back to the debug key, so it still installs for a try

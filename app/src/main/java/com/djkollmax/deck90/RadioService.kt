@@ -71,6 +71,32 @@ class RadioService : MediaLibraryService() {
     // apart, as the PC's RECONECTANDO; playing well for a while, the count starts over
     private var radioTries = 0
     private var playingSince = 0L
+
+    // 0.1.83: Deck 90 Beta (app/build.gradle.kts) says what the player is doing when it should sound and nothing is heard:
+    // a toast every 30 s at most while it lasts. A screenshot of it says where the sound is lost (not started, decoded
+    // but quiet, or out to nowhere). Deck 90 itself never runs it
+    private val BETA = BuildConfig.APPLICATION_ID.endsWith(".beta")
+    private var betaSince = 0L
+    private var betaToldAt = 0L
+    private val betaCheck: Runnable = object : Runnable {
+        override fun run() {
+            main.postDelayed(this, 3000)
+            if (!::player.isInitialized) return
+            val p = player
+            val lv = Levels.now().split(",").mapNotNull { it.toFloatOrNull() }.maxOrNull() ?: 0f
+            if (!(p.playWhenReady && (!p.isPlaying || lv < 0.0005f))) { betaSince = 0; return }
+            val now = System.currentTimeMillis()
+            if (betaSince == 0L) { betaSince = now; return }
+            if (now - betaSince < 6000 || now - betaToldAt < 30000) return
+            betaToldAt = now
+            val st = when (p.playbackState) { Player.STATE_IDLE -> "IDLE"; Player.STATE_BUFFERING -> "CARGANDO"; Player.STATE_READY -> "LISTO"; else -> "TERMINÓ" }
+            val text = "BETA · sin sonido · $st · tocando ${p.isPlaying} · supr ${p.playbackSuppressionReason} · entra ${AudioPath.mime.ifEmpty { "—" }} ${AudioPath.inRate}" +
+                " · deco ${AudioPath.decoder.ifEmpty { "—" }} · sale ${AudioPath.outRate} enc ${AudioPath.outEncoding}${if (AudioPath.offload) " offload" else ""}" +
+                " · nivel $lv · vol ${p.volume} · ${p.playerError?.errorCodeName ?: "sin error"}"
+            android.util.Log.w("Deck90", text)
+            android.widget.Toast.makeText(this@RadioService, text, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
     private val main = Handler(android.os.Looper.getMainLooper())
     private val RETRY_MS = longArrayOf(2_000, 4_000, 8_000, 15_000, 30_000, 60_000)
     // 0.1.12: then once a minute, for half an hour (it gave up after two minutes: a long cut with the screen off was the end)
@@ -164,6 +190,7 @@ class RadioService : MediaLibraryService() {
             .build()
         Sleep.attach(player)
         player.addAnalyticsListener(AudioPath)                            // 0.1.30: the decoder and the PCM, for the line under the station
+        if (BETA) main.postDelayed(betaCheck, 3000)
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
                 // 0.1.12: a station's stream that ended by itself (its server closed it: some do every so often) went

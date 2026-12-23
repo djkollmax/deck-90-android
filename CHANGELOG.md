@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.83
+
+- Deck 90 Beta: the same app built with `-Pbeta` as its own (com.djkollmax.deck90.beta, "Deck 90 Beta", an amber mark:
+  `resValue` deck90_mark), so what's tried goes there first. The manifest's label and the car pictures' provider
+  authority come from the build (`${appLabel}`, `${applicationId}.art`; CarArt.AUTH from BuildConfig.APPLICATION_ID),
+  so both install side by side; the beta's versionCode is its own count. `.github/workflows/beta.yml` publishes every
+  push to the beta branch as a prerelease "Deck 90 Beta …" (tag beta-N, BETA.md as its notes). BETA.md says how to
+  add it to Obtainium (prereleases on, release title `Beta`, APK `beta`).
+- In the Beta only: when the player should sound and nothing is heard for 6 s, a toast says its state, the input
+  format, the decoder, the output, the level, the volume and the error (every 30 s at most).
+
 ## 0.1.82
 
 - Back to media3 1.5.1 with 0.1.80's build (AGP 8.7.3, Kotlin 2.0.21, compileSdk 35): with 0.1.81's media3 1.11.2 the

@@ -39,3 +39,9 @@ release yet, the APK is signed with the app's key (the secrets DECK90_KEYSTORE_B
 DECK90_KEY_ALIAS, DECK90_KEY_PASSWORD) and published, where Obtainium finds it. Without the key nothing is
 published: a release signed with another key couldn't update the installed app. Damián lets Claude push and publish
 on its own (said 2026-11-28): commit, push, and watch the run until the release is out.
+
+Deck 90 Beta (since 0.1.83, Damián asked for it 2026-12-23): big or experimental changes go first to the `beta` branch,
+which `.github/workflows/beta.yml` builds with `-Pbeta` (com.djkollmax.deck90.beta, beside Deck 90) and publishes as a
+prerelease "Deck 90 Beta <version>-beta.N" (tag beta-N), with BETA.md's "Qué trae esta beta" as its notes. Damián tries
+it on his tablet and phone (Claude can't hear a device); what works is merged into main and released as Deck 90. Keep
+the beta branch main plus its experiments: merge main into it before each beta.

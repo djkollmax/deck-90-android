@@ -30,7 +30,7 @@ import java.net.URL
 //  - the server's and the phone's album covers and the CD's, fetched and kept, a display when there's none.
 // ═══════════════════════════════════════
 object CarArt {
-    const val AUTH = "com.djkollmax.deck90.art"
+    const val AUTH = BuildConfig.APPLICATION_ID + ".art"   // 0.1.83: Deck 90 Beta has its own
 
     // what a memory's display says: the band and the memory on top, the frequency (or the name) big, the unit (or
     // the country) under it. "FM2   P1", "104.3", "MHZ"

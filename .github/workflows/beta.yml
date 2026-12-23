@@ -1,0 +1,51 @@
+name: beta
+
+# 0.1.83: Deck 90 Beta. Every push to the beta branch: the unit tests, lint, and the APK built with -Pbeta (its own app,
+# com.djkollmax.deck90.beta, beside Deck 90), published as a prerelease "Deck 90 Beta …" tagged beta-N, with BETA.md
+# as its notes. Deck 90's own Obtainium entry never takes it (prereleases are off there); Deck 90 Beta's takes only these
+on:
+  push:
+    branches: [beta]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  beta:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.DECK90_KEYSTORE_B64 }}
+        run: |
+          # the same key as Deck 90's: each beta must be signed alike to update the one installed
+          if [ -z "$KEYSTORE_B64" ]; then echo "::error::No signing key in the secrets (DECK90_KEYSTORE_B64)"; exit 1; fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/deck90.jks"; echo "DECK90_KEYSTORE=$RUNNER_TEMP/deck90.jks" >> "$GITHUB_ENV"
+      - name: Tests, lint and the Beta's APK
+        env:
+          DECK90_KEYSTORE_PASSWORD: ${{ secrets.DECK90_KEYSTORE_PASSWORD }}
+          DECK90_KEY_ALIAS: ${{ secrets.DECK90_KEY_ALIAS }}
+          DECK90_KEY_PASSWORD: ${{ secrets.DECK90_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleRelease -Pbeta -PbetaCode=${{ github.run_number }}
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          N: ${{ github.run_number }}
+        run: |
+          v="$(tr -d '[:space:]' < version.txt)-beta.$N"
+          apk=app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$apk" | head -3
+          cp "$apk" "deck-90-beta-$N.apk"
+          { cat BETA.md; printf '\n\n**Instalarla:** en Obtainium, como una app aparte (los pasos, en BETA.md del repositorio). Es `com.djkollmax.deck90.beta`: convive con Deck 90 y tiene sus propias memorias.\n'; } > notes.md
+          gh release create "beta-$N" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Deck 90 Beta $v" --notes-file notes.md "deck-90-beta-$N.apk"
