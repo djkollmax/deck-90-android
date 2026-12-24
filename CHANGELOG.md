@@ -14,6 +14,18 @@
   music (AudioPath). MENÚ → REPRODUCTOR · BETA picks the player's chain (MeterRenderers: all of it, without the
   equalizer, without the meters' tap, media3's own) to find a piece that silences media3 1.11; the Beta closes to
   build it.
+- The silence of media3 1.11 (0.1.81 and the first betas): since 1.11, `MediaSession.Callback.onConnect()`'s
+  default is an empty mark ("not overridden", no command at all) that the session swaps for its defaults. Library's
+  onConnect built its result on it, so every controller (the face's MediaController, Android Auto, the notification)
+  was accepted with no player command: setMediaItem, prepare and play were dropped and nothing ever started. It's
+  built on `AcceptedResultBuilder(session, controller)` now: trusted controllers (Deck 90 itself, the system, Android
+  Auto) get every command plus BAND and COPIAR; others only read, as media3's own default.
+- media3 1.11 updates the notification from `onUpdateNotificationAsync` with its own `startInForegroundRequired`, so
+  0.1.12's "reconnecting counts as playing" (passed on by the old `onUpdateNotification`) was lost: it overrides the
+  async one now.
+- ServiceTest (Robolectric): RadioService as Android starts it, a MediaController connected through its binder asking
+  for FM1's memory 1 by its id as MainActivity does, and the memory's sound (a WAV) reaching Android's AudioTrack. It
+  failed on 0.1.81's onConnect ("Controller isn't allowed to call command 31").
 - PlaybackTest (Robolectric 4.16, media3's helpers): the player as RadioService builds it plays a WAV through the
   sink to Android's AudioTrack as sound, and an MP3 through the decoder renderer to its end. Android's image for it
   can be given offline (`-ProbolectricJars=<dir>`).

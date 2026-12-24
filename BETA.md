@@ -18,18 +18,14 @@ así Deck 90 nunca toma una beta.
 
 ## Qué trae esta beta
 
-Basada en Deck 90 0.1.82, con el reproductor nuevo (Media3 1.11), el de la 0.1.81 con el que no se escuchaba.
+**Encontré por qué no se escuchaba.** Con el reproductor nuevo (Media3 1.11), Google cambió cómo se conecta la pantalla
+de Deck 90 con el reproductor: lo que Deck 90 le pedía de arriba le llegaba vacío, sin ningún permiso. Entonces los
+botones de la cara, del auto y de la notificación no podían elegir ni poner una radio: nada arrancaba. Ahora Deck 90
+le da los permisos completos a sí misma, a Android Auto y al sistema (las demás apps solo pueden mirar qué suena, como
+pide Google ahora). Lo probé con la app entera en la computadora: una memoria elegida como la elige la cara suena.
 
-**Lo que te pido probar:** encontrar qué pieza lo deja mudo. En **MENÚ** (mantené apretado DISP) hay un botón nuevo,
-**REPRODUCTOR · BETA**, con cuatro armados del reproductor:
+También vuelve a andar lo de mantener la notificación prendida mientras una radio se reconecta (con 1.11 se perdía).
 
-1. **COMPLETO**: con el ecualizador y los vúmetros, como Deck 90.
-2. **SIN ECUALIZADOR**.
-3. **SIN EQ NI VÚMETROS**: las agujas no se van a mover, es normal.
-4. **MEDIA3 SOLO**: el reproductor de Google, tal cual viene, sin nada de Deck 90.
-
-Tocá el botón para pasar al siguiente: la Beta se cierra sola; abrila de nuevo y poné una radio. Decime **con cuál
-empieza a sonar** (por ejemplo: "1 y 2 mudos, 3 suena"). Con eso sé qué pieza hay que arreglar.
-
-Si en alguno no suena, a los 6 segundos aparece un cartel que empieza con *BETA · sin sonido*: una captura de ese cartel
-también me sirve.
+**Lo que te pido probar:** poné una radio y fijate que suene, en la tablet y en el teléfono. Si querés, también en el
+auto. Ya no hace falta probar los cuatro armados de **REPRODUCTOR · BETA** (en MENÚ): dejalo en el que está. Si aun así
+no sonara, a los 6 segundos aparece un cartel que empieza con *BETA · sin sonido*: mandame una captura.

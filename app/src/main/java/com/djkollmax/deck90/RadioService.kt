@@ -555,10 +555,10 @@ class RadioService : MediaLibraryService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
-    // 0.1.12: reconnecting counts as playing for the notification, so the service isn't sent to the background
-    override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
-        super.onUpdateNotification(session, startInForegroundRequired || (reconnecting && player.playWhenReady))
-    }
+    // 0.1.12: reconnecting counts as playing for the notification, so the service isn't sent to the background.
+    // 0.1.83: media3 1.11 updates the notification from the async one, with its own value whatever the old one passed on
+    override fun onUpdateNotificationAsync(session: MediaSession, startInForegroundRequired: Boolean): ListenableFuture<Void?> =
+        super.onUpdateNotificationAsync(session, startInForegroundRequired || (reconnecting && player.playWhenReady))
 
     override fun onTaskRemoved(rootIntent: android.content.Intent?) {
         if (!player.playWhenReady || player.mediaItemCount == 0) stopSelf()   // swiped away while silent: gone
@@ -587,12 +587,15 @@ class RadioService : MediaLibraryService() {
     // CD, SERVER, TEL). Every row has its picture (CarArt), the memories and the albums go as a grid
     private inner class Library : MediaLibrarySession.Callback {
         // 0.1.72: BAND and COPIAR, the notification's own keys
+        // 0.1.83: on the controller's own defaults, not on super.onConnect(): since media3 1.11 that one is an empty mark
+        // (no command at all, "not overridden"), so built on it the face's keys, the car's and the notification's could
+        // neither choose nor play a station: 0.1.81 and the first betas, silent. Everything for Deck 90 itself, Android
+        // Auto and the system (trusted); any other app only reads, as media3 does now
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-            val r = super.onConnect(session, controller)
-            if (!r.isAccepted) return r
-            return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
-                .setAvailableSessionCommands(r.availableSessionCommands.buildUpon().add(cmdBand).add(cmdCopy).build())
-                .setAvailablePlayerCommands(r.availablePlayerCommands).build()
+            val b = MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
+            if (!controller.isTrusted) return b.build()
+            return b.setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(cmdBand).add(cmdCopy).build())
+                .setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS).build()
         }
         override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
             when (customCommand.customAction) { cmdBand.customAction -> main.post { bandNext() }; cmdCopy.customAction -> main.post { copySong() } }
