@@ -13,10 +13,6 @@ import org.json.JSONObject
 // played, and the stream addresses Radio Browser gave (so a station starts at once the next time)
 class Store(context: Context) {
     private val p: SharedPreferences = context.getSharedPreferences("deck90", Context.MODE_PRIVATE)
-    // 0.1.83: Deck 90 Beta's player (RadioService.MeterRenderers' chains, MENÚ → REPRODUCTOR · BETA): 0 the whole one
-    var betaChain: Int
-        get() = p.getInt("betaChain", 0).coerceIn(0, 3)
-        set(v) { p.edit().putInt("betaChain", v.coerceIn(0, 3)).commit() }   // commit: the Beta closes right after
 
     var band: String
         get() = p.getString("band", "FM1")!!.let { if (it in Bands.all) it else "FM1" }

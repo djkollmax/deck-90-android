@@ -32,7 +32,7 @@ const DDIN = { img: 'img/front-ddin.jpg', w: 1683, h: 935, display: [466, 297, 9
 const el = id => document.getElementById(id);
 const app = window.Deck90Android || {                              // a browser: a stand-in, for a look at the face
   state: () => JSON.stringify({ band: 'FM1', slot: 3, freq: '95.1', station: 'Metro', song: 'Un tema de prueba', playing: true, power: true, quality: 'AAC 128', path: 'FLAC · c2.android.flac.decoder · SOFTWARE → PCM 16/44.1 → BLUETOOTH EDIFIER S1000MK II',
-    memories: ['Aspen', '80s80s', 'Metro', 'Rock & Pop', 'La 100', 'Vorterix', '', '', '', '', '', ''], wx: { t: 24.3, max: 28, min: 17, code: 1, place: 'Buenos Aires' } }),
+    memories: ['Aspen', '80s80s', 'Metro', 'Rock & Pop', 'La 100', 'Vorterix', '', '', '', '', '', ''], ends: ['AAC 64 AR', 'MP3 128 DE', 'AAC 128 AR', 'AAC 64 AR', 'AR', 'MP3 128 AR'], wx: { t: 24.3, max: 28, min: 17, code: 1, place: 'Buenos Aires' } }),
   search: (q, cc) => setTimeout(() => faceFound([{ name: 'Radio de prueba ' + (q || cc), url: 'http://x', codec: 'FLAC', bitrate: 0, cc: cc || 'AR', place: 'Buenos Aires' },
     { name: 'Otra radio', url: 'http://y', codec: 'MP3', bitrate: 128, cc: 'UY', place: '' }]), 300),
   tune: j => toast('sintonizo ' + JSON.parse(j).name),
@@ -264,7 +264,7 @@ function key(k, hold) {
 const BANDS = ['FM1', 'FM2', 'FM3', 'FM4', 'FM5', 'HI-FI', 'AM', 'LOCAL'];   // LOCAL: LOC's, the radios of the place
 (function pad() {
   el('padBands').append(...BANDS.map(b => { const x = document.createElement('button'); x.textContent = b; x.dataset.band = b; return x; }));
-  el('padMems').append(...Array.from({ length: 12 }, (_, i) => { const x = document.createElement('button'); x.dataset.m = i + 1; x.innerHTML = '<b>' + (i + 1) + '</b><small>—</small>'; return x; }));
+  el('padMems').append(...Array.from({ length: 12 }, (_, i) => { const x = document.createElement('button'); x.dataset.m = i + 1; x.innerHTML = '<b>' + (i + 1) + '</b><small>—</small><i></i>'; return x; }));
   let holdT = 0, held = false;
   const pad = el('pad');
   pad.addEventListener('pointerdown', e => {
@@ -301,7 +301,7 @@ function padKeys(count) {
   if (box.children.length !== count) {
     const keep = [...box.children];
     while (keep.length > count) keep.pop().remove();
-    for (let i = keep.length; i < count; i++) { const x = document.createElement('button'); x.dataset.m = i + 1; x.innerHTML = '<b>' + (i + 1) + '</b><small>—</small>'; box.append(x); }
+    for (let i = keep.length; i < count; i++) { const x = document.createElement('button'); x.dataset.m = i + 1; x.innerHTML = '<b>' + (i + 1) + '</b><small>—</small><i></i>'; box.append(x); }
     padShown = 0;
   }
   box.classList.toggle('many', count > 12);
@@ -341,8 +341,10 @@ function padSync(s) {
     if (rip) { rip.classList.add('held'); rip.classList.toggle('lit', !!r.busy); rip.textContent = r.busy ? 'RIP ' + r.pct + '%' : r.ripped === 'yes' ? 'RIP ✓' : 'RIP'; }   // 0.1.42: ✓ already ripped
     const u = s.usb || s.cd || s.jf || {}, names = s.memories || [], n = (s.mode === 'cd' ? u.at : u.n) || 0;   // 0.1.24: the CD's by its place
     padKeys(Math.max(12, names.length));                              // 0.1.11: a key for every song, scrolling three rows at a time
+    const ends = s.ends || [];
     el('padMems').querySelectorAll('button').forEach((b, i) => {
       const x = names[i] || ''; b.querySelector('small').textContent = x || '—'; b.classList.toggle('empty', !x); b.classList.toggle('on', i + 1 === n);
+      padEnd(b, x ? ends[i] : '', false);
     });
     if (n && n !== padShown) { padShown = n; const b = el('padMems').children[n - 1]; if (b) b.scrollIntoView({ block: 'nearest' }); }
     return;
@@ -350,11 +352,23 @@ function padSync(s) {
   padKeys(12);
   const aux = s.mode === 'aux';                                      // 0.1.20: on AUX no band or memory is the one playing
   el('padBands').querySelectorAll('button').forEach(b => b.classList.toggle('on', !aux && b.dataset.band === s.band));
-  const names = s.memories || [];
+  const names = s.memories || [], ends = s.ends || [];
   el('padMems').querySelectorAll('button').forEach((b, i) => {
     const n = names[i] || '';
     b.querySelector('small').textContent = n || '—'; b.classList.toggle('empty', !n); b.classList.toggle('on', !aux && i + 1 === s.slot);   // 0.1.39: an empty one, quiet
+    padEnd(b, n ? ends[i] : '', true);
   });
+}
+
+// 0.1.83: under a memory's name, the quality it was last heard at (and its country, when it isn't Argentina's), as the
+// DM-90's list says it at each row's right; under a song, its length. Only where the key has room (face.css)
+function padEnd(b, e, radio) {
+  let t = String(e || '').trim(), cc = '';
+  if (!radio) t = (t.match(/^\d+:\d\d\b/) || [''])[0];            // a song: its length (its quality is the same for all: the panel says it)
+  else { const m = t.match(/^(.*?)\s*\b([A-Za-z]{2})$/); if (m) { t = m[1]; cc = m[2].toUpperCase() === 'AR' ? '' : m[2].toUpperCase(); } }
+  const i = b.querySelector('i'), key = t + '|' + cc; if (!i || i.dataset.k === key) return;
+  i.dataset.k = key; i.textContent = t || cc;
+  if (cc && t) { const c = document.createElement('span'); c.textContent = ' · ' + cc; i.append(c); }   // beside the quality: only on a wide key
 }
 
 // the app's state on the display, as the PC's stereo writes it (stereoText, radio mode), and under it
@@ -1265,14 +1279,8 @@ function srcOpen() {
 })();
 // 0.1.57: VOLUMEN PAREJO's state in MENÚ
 function menuEven() { const s = view || {}; el('menuEvenState').textContent = s.even === false ? 'APAGADO · CADA RADIO CON SU VOLUMEN' : 'PRENDIDO · LAS RADIOS IGUALADAS'; }
-// 0.1.83: Deck 90 Beta's player, to find a piece that silences it (Deck 90 and the iPhone have no app.beta, or say "")
-function menuBeta() {
-  let b = null; try { b = app.beta && app.beta() ? JSON.parse(app.beta()) : null; } catch (_) {}
-  el('menuBeta').hidden = !b;
-  if (b) el('menuBetaState').textContent = (b.chain + 1) + ' DE ' + b.n + ' · ' + b.name + ' · TOCÁ PARA EL SIGUIENTE';
-}
 function menuOpen() {
-  menuEven(); menuBeta();
+  menuEven();
   try { lfmPaint(JSON.parse(app.lfm ? app.lfm() : 'null'), ''); } catch (_) {}
   try { lbzPaint(JSON.parse(app.lbz ? app.lbz() : 'null'), ''); } catch (_) {}
   el('menuBox').classList.add('show');
@@ -1282,7 +1290,6 @@ function menuOpen() {
   el('menuBox').addEventListener('click', e => { if (e.target.id === 'menuBox') el('menuBox').classList.remove('show'); });
   el('menuEq').addEventListener('click', () => { el('menuBox').classList.remove('show'); eqOpen(); });
   el('menuEven').addEventListener('click', () => { app.key('even', false); setTimeout(() => { read(); menuEven(); }, 120); });
-  el('menuBeta').addEventListener('click', () => { app.key('betachain', false); setTimeout(menuBeta, 150); });
   el('lfmGo').addEventListener('click', () => {
     if (!app.lfmBegin) return;
     el('lfmGo').disabled = true; el('lfmMsg').textContent = 'Pidiéndole permiso a Last.fm…';

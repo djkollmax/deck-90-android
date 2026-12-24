@@ -26,6 +26,12 @@
 - ServiceTest (Robolectric): RadioService as Android starts it, a MediaController connected through its binder asking
   for FM1's memory 1 by its id as MainActivity does, and the memory's sound (a WAV) reaching Android's AudioTrack. It
   failed on 0.1.81's onConnect ("Controller isn't allowed to call command 31").
+- MENÚ → REPRODUCTOR · BETA and its chains are gone (the silence's cause was the connection, not a piece of the
+  chain): the Beta always builds the whole one, whatever was chosen before.
+- The big keys: under a memory's name, the quality it was last heard at (`ends`, as the DM-90's list), with its
+  country when it isn't AR and the key is wide; under a song, its length. Only on keys tall enough (a container
+  query); the names stay at one height. Lying down, the playing light sits in the key's corner, clear of a long name.
+  MENÚ's keys keep their name on one line, what they say beside it wraps.
 - PlaybackTest (Robolectric 4.16, media3's helpers): the player as RadioService builds it plays a WAV through the
   sink to Android's AudioTrack as sound, and an MP3 through the decoder renderer to its end. Android's image for it
   can be given offline (`-ProbolectricJars=<dir>`).

@@ -18,14 +18,20 @@ así Deck 90 nunca toma una beta.
 
 ## Qué trae esta beta
 
-**Encontré por qué no se escuchaba.** Con el reproductor nuevo (Media3 1.11), Google cambió cómo se conecta la pantalla
-de Deck 90 con el reproductor: lo que Deck 90 le pedía de arriba le llegaba vacío, sin ningún permiso. Entonces los
-botones de la cara, del auto y de la notificación no podían elegir ni poner una radio: nada arrancaba. Ahora Deck 90
-le da los permisos completos a sí misma, a Android Auto y al sistema (las demás apps solo pueden mirar qué suena, como
-pide Google ahora). Lo probé con la app entera en la computadora: una memoria elegida como la elige la cara suena.
+**Vuelve a sonar.** Con el reproductor nuevo (Media3 1.11), Google cambió cómo se conecta la pantalla de Deck 90 con el
+reproductor: lo que Deck 90 le pedía de arriba le llegaba vacío, sin ningún permiso. Entonces los botones de la cara,
+del auto y de la notificación no podían elegir ni poner una radio: nada arrancaba. Ahora Deck 90 se da los permisos
+completos a sí misma, a Android Auto y al sistema (las demás apps solo pueden mirar qué suena, como pide Google ahora).
+Lo probé con la app entera en la computadora: una memoria elegida como la elige la cara suena. También vuelve a andar
+lo de mantener la notificación prendida mientras una radio se reconecta (con 1.11 se perdía).
 
-También vuelve a andar lo de mantener la notificación prendida mientras una radio se reconecta (con 1.11 se perdía).
+**REPRODUCTOR · BETA ya no está** en MENÚ: la Beta usa siempre el reproductor completo (ecualizador y vúmetros), aunque
+antes hayas elegido otro.
 
-**Lo que te pido probar:** poné una radio y fijate que suene, en la tablet y en el teléfono. Si querés, también en el
-auto. Ya no hace falta probar los cuatro armados de **REPRODUCTOR · BETA** (en MENÚ): dejalo en el que está. Si aun así
-no sonara, a los 6 segundos aparece un cartel que empieza con *BETA · sin sonido*: mandame una captura.
+**Las teclas grandes dicen más:** debajo del nombre de cada memoria, la calidad con la que se escuchó la última vez
+(*AAC 64*, *MP3 128*), y el país cuando no es de Argentina y la tecla es ancha; debajo de un tema del CD o del
+servidor, lo que dura. La luz del que suena va en su rincón, sin pisar un nombre largo. En MENÚ, los nombres quedan en
+una sola línea (*VOLUMEN PAREJO* se partía en dos en el teléfono).
+
+**Lo que te pido probar:** poné una radio y fijate que suene, en la tablet y en el teléfono; si podés, también en el
+auto. Si aun así no sonara, a los 6 segundos aparece un cartel que empieza con *BETA · sin sonido*: mandame una captura.
