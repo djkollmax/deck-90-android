@@ -2,6 +2,8 @@
 
 ## 0.1.83
 
+- media3 1.11.2 again, with 0.1.81's build (AGP 8.10.1, Kotlin 2.2.10, compileSdk 36), now that the cause of
+  0.1.81's silence is found and fixed (below) and the Beta played on Damián's tablet and phone.
 - Deck 90 Beta: the same app built with `-Pbeta` as its own (com.djkollmax.deck90.beta, "Deck 90 Beta", an amber mark:
   `resValue` deck90_mark), so what's tried goes there first. The manifest's label and the car pictures' provider
   authority come from the build (`${appLabel}`, `${applicationId}.art`; CarArt.AUTH from BuildConfig.APPLICATION_ID),

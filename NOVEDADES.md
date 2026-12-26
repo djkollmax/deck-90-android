@@ -1,5 +1,23 @@
 # Novedades
 
+## 0.1.83 — 2026-12-26
+
+### Corregido
+- **El reproductor nuevo, ahora sí con sonido.** Lo que en la 0.1.81 dejaba la app muda no era el sonido: con la
+  versión nueva del reproductor (Media3 1.11), Google cambió cómo se conecta la pantalla con el reproductor, y Deck 90
+  quedaba sin permiso para elegir y poner una radio, desde la cara, el auto o la notificación. Ya está arreglado y
+  probado en la Deck 90 Beta. Vuelven las mejoras de la 0.1.81: un año de arreglos de Google para la música en segundo
+  plano, la notificación y Android Auto (en el auto, sin barra de avance en las radios en vivo).
+- **La notificación sigue prendida mientras una radio se reconecta**, también con el reproductor nuevo.
+
+### Mejorado
+- **Las teclas grandes dicen más:** debajo del nombre de cada memoria, la calidad con la que se escuchó la última vez
+  (*AAC 64*, *MP3 128*), y el país cuando no es de Argentina y la tecla es ancha; debajo de un tema del CD o del
+  servidor, lo que dura.
+- **La luz del que suena** va en el rincón de la tecla, sin pisar un nombre largo. En MENÚ, los nombres quedan en una
+  sola línea.
+- **Deck 90 Beta:** una app aparte, al lado de Deck 90, para probar primero lo nuevo (ver BETA.md).
+
 ## 0.1.82 — 2026-12-23
 
 ### Corregido

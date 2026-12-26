@@ -65,7 +65,7 @@ android {
 }
 
 dependencies {
-    val media3 = "1.11.2"   // Deck 90 Beta: 1.11.2 tried again (0.1.81 had no sound with it; the beta says why)
+    val media3 = "1.11.2"   // 0.1.83: back to 1.11 (0.1.81 was silent: RadioService.Library.onConnect says why)
     implementation("androidx.media3:media3-exoplayer:$media3")
     implementation("androidx.media3:media3-exoplayer-hls:$media3")   // 0.1.26: HLS stations (Delta, Urbana)
     implementation("androidx.media3:media3-session:$media3")
